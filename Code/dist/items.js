@@ -14,6 +14,8 @@ class Stats {
     maxCarry = 0;
     maxEquip = 0;
     maxEnergy = 0;
+    range = 0; // a weapon's range in tiles (for a robot: its longest-range equipped weapon)
+    shotEnergy = 0; // a weapon's energy per shot
     permissiveTerrain = [];
 }
 class Item {
@@ -29,9 +31,9 @@ class Item {
 }
 const GEAR = [
     { name: 'Scanner', worth: 10, bulk: 3, set: s => s.scanRange = 4 },
-    { name: 'Blaster', worth: 20, bulk: 2, set: s => s.attack[1] = 4 },
-    { name: 'Railgun', worth: 25, bulk: 4, set: s => s.attack[0] = 6 },
-    { name: 'Ion Gun', worth: 15, bulk: 1, set: s => s.attack[2] = 3 },
+    { name: 'Blaster', worth: 20, bulk: 2, set: s => { s.attack[1] = 4; s.range = 8; s.shotEnergy = 2; } },
+    { name: 'Railgun', worth: 25, bulk: 4, set: s => { s.attack[0] = 6; s.range = 12; s.shotEnergy = 4; } },
+    { name: 'Ion Gun', worth: 15, bulk: 1, set: s => { s.attack[2] = 3; s.range = 6; s.shotEnergy = 1; } },
     { name: 'Thermal Shield', worth: 8, bulk: 1, set: s => s.shield[1] = 4 },
     { name: 'Kinetic Shield', worth: 8, bulk: 1, set: s => s.shield[0] = 4 },
     { name: 'EM Shield', worth: 8, bulk: 1, set: s => s.shield[2] = 3 },
@@ -49,10 +51,14 @@ const TREASURE = [
     { name: 'Ancient AI Core', worth: 70, bulk: 1 },
     { name: 'Dragon Egg', worth: 90, bulk: 6 },
 ].map(t => ({ ...t, treasure: true }));
-const ITEM_NAMES = [...GEAR, ...TREASURE].map(k => k.name);
+// Dropped by monsters, never found lying around.
+const SALVAGE = [
+    { name: 'Scrap', worth: 8, bulk: 1, treasure: true },
+];
+const ITEM_NAMES = [...GEAR, ...TREASURE, ...SALVAGE].map(k => k.name);
 /** A new item of the named kind, worth more the deeper it's found. */
 function makeItem(name, depth = 0) {
-    const kind = [...GEAR, ...TREASURE].find(k => k.name === name);
+    const kind = [...GEAR, ...TREASURE, ...SALVAGE].find(k => k.name === name);
     if (!kind)
         throw new Error(`no item called ${name}`);
     const stats = new Stats();

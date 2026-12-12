@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 3 (updated with what Milestone 1 measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 4 (updated with what Milestones 1–3 measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
@@ -141,13 +141,15 @@ Every monster type is a program with a `run(my)` function, exactly like a robot.
 ```javascript
 // @name Rust Hound
 // @depth 4-12
-// @bulk 3
-// @armor 30
-// @attack kinetic 5
-// @shield thermal 2
-// @senses scan 6, hearing 10
-// @loot 1 item, Scrap
-// @description Hunts by sound. Fast, but gives up the chase after a while.
+// @bulk 5
+// @armor 16
+// @attack kinetic 2, range 1
+// @senses sight 6, hearing 10
+// @weight 2
+// @loot item
+// @description Hunts by sound: it hears twice as far as other monsters, and
+//   walks to the last noise it heard. Gives up the chase after 200 ticks
+//   without a new noise or a sight of the robot.
 ```
 
 The engine runs monster programs for every monster on the robot's current level (levels above are sealed, and levels below don't exist yet). Monster programs:
@@ -155,6 +157,8 @@ The engine runs monster programs for every monster on the robot's current level 
 - return the same actions as robots (`Move`, `Attack`, `Take`, `Drop`, `Scan`, `Say`), plus `Ability(name, target)` for the monster's special move, and `Wait(ticks)`;
 - use the same action-time rules: a monster's bulk is its action time, so a monster with bulk 3 gets a turn every 4 ticks;
 - are deterministic: their `random` is seeded from the expedition, like a robot's.
+
+*As built (Milestone 3):* monster programs are trusted code from this repository, so they run in the page rather than in a worker: each monster gets its own copy of its program (its own variables) and its own seeded `Math.random`. Monsters and the robot share one clock: before each robot turn, every monster whose turn comes first plays. A library of monster helpers (`goTo`, `wander`, `fleeFrom`, `canShoot`, `friends`, `loudestNoise`, …) keeps the programs short enough to read in the Bestiary. Header fields also include `@pack` (how many appear together), `@weight` (how often the kind is picked) and `@moves never` (shown to robots as `stationary`). Each level has 1 + depth ÷ 3 groups of monsters (at most 8), none within 8 steps of the Landing.
 
 The **Bestiary** (a workshop panel) lists every monster the robot has met on any of your expeditions, with its stats, the depths it appears at, and **its full source code**. Reading the Rust Hound's code and noticing that it gives up after losing the trail for 200 ticks is exactly the kind of insight Descent rewards.
 
@@ -175,7 +179,18 @@ Monster behaviours deliberately echo the Advolition samples, so players recognis
 | **Wisp** | 16+ | 2 | 10 | EM 4, range 6 | Cloaked: invisible to scans beyond 2 tiles unless the robot has a Sensor. Hit and run | Sprinter |
 | **Archive Spider** | 16+ | 4 | 40 | Kinetic 4 + EM 4 | Lays traps (`Ability('trap')`) on corridors it patrols | — |
 
-Monster stats scale with depth beyond their first band: **+10% armor and attack per level below their lowest depth**, so a Rust Hound on Depth 12 is noticeably worse than one on Depth 4.
+Monster stats scale with depth beyond their first band: **+5% armor and attack per level below their lowest depth**, so a Rust Hound on Depth 12 is noticeably worse than one on Depth 4.
+
+*As built (Milestone 3)*, the first four monsters had to be weaker than the table above, or no robot got past Depth 4 (the starting kit is Armor 30 and a Blaster doing Thermal 4 every 11 ticks, and Armor only repairs at Stations):
+
+| Monster | Depths | Bulk | Armor | Attack | Senses | Notes |
+|---|---|---|---|---|---|---|
+| Rust Mite | 1+ | 5 | 3 | Kinetic 1, range 1 | sight 4, hearing 5 | Packs of 2–4; chases for 60 ticks what it saw; the last of a pack flees. Drops Scrap (worth 8) |
+| Sentry Turret | 1+ | 6 | 24 | Thermal 2, range 7 | sight 7 | Never moves. Aims for one turn, then fires where it saw the robot, so a robot that keeps moving is hard to hit. Fires back where a shot came from |
+| Scavenger | 2+ | 3 | 15 | none | sight 6 | Snatches an item from a robot carrying loot, runs, and hoards at its den |
+| Rust Hound | 4+ | 5 | 16 | Kinetic 2, range 1 | sight 6, hearing 10 | Follows noises and sightings for 200 ticks. Faster than any robot, so it can't simply be outrun |
+
+`@depth`'s upper end is ignored until Milestone 5 brings the next band's monsters: until then, these four keep appearing deeper, stronger.
 
 ### 5.3 Senses and noise
 
@@ -303,7 +318,9 @@ Heavy, valuable treasure bites twice in Descent: it slows the robot (as in Advol
 
 Combat uses Advolition's rules unchanged (§ "Fighting" in its README): per-element attack and shield, shields block at most half of each element, armor absorbs damage of every element, EM slows. Changes:
 
-- **Range.** A shot only reaches as far as the shortest range among the weapons fired; weapons whose range is too short for the target are not fired (and cost no energy). `Attack(target)` beyond every weapon's range fails with `out of range`.
+- **Range and energy.** Each weapon has a range (Blaster 8, Railgun 12, Ion Gun 6; distances are straight-line) and an energy cost per shot (2, 4, 1). `Attack(target)` fires every equipped weapon that reaches the target, and only those cost energy; beyond every weapon's range it fails with `out of range`. A shot needs a clear line. A Railgun shot goes on through its target to the next monster in line.
+- **Being shot reveals the shooter.** A robot always learns where a shot came from (`my.lastHit`), and the shooter appears in `my.monsters`. Monsters learn the same.
+- **The starting kit starts equipped** (Scanner, Armor, Blaster), so a robot that never calls `gear_up` can still fight.
 - **Destroyed means destroyed.** When the robot's armor runs out and damage gets through, the expedition ends. There is no respawn.
 - **Monster drops.** A destroyed monster drops what it carried plus its `@loot`.
 - **Repair** happens on Stations and with Repair Kits, and nowhere else.
@@ -341,9 +358,11 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `lastScanPos` | Vector or None | Where the robot last scanned on this level |
 | `nextStation` | number | The depth of the next Station at or below this level |
 | `vault` | Item[] | Items banked so far |
-| `monsterMap[x][y]` | number | ID of the monster seen at x, y, or -1 (Milestone 3) |
-| `monsters[n]` | MonsterData | What the robot knows about monster `n` on this level: same fields as RobotData, plus `kind` (Milestone 3) |
-| `noises` | Noise[] | Noises heard in the last 500 ticks, newest first: `pos` (rounded), `time`, `loudness` (Milestone 3) |
+| `monsterMap[x][y]` | number | ID of the monster last seen at x, y, or -1 |
+| `monsters[n]` | MonsterData | The monsters the robot has seen on this level: `id`, `name`, `pos`, `stats`, `isAlive`, `stationary`, `lastSeen` (where and when it last saw them) |
+| `noises` | Noise[] | Noises heard in the last 500 ticks, newest first: `pos` (rounded), `time`, `loudness` |
+| `lastHit` | object or None | The last time the robot was hit: `time`, `attackerID`, `kind`, `from`, `direction`, `damage` |
+| `lastScanTime` | number | When the robot last scanned on this level (game time), or -1 |
 | `rules` | object | The game's settings: `maxEnergy`, `scanEnergy`, `stationEvery`, `stationCharge`, `waitEnergy`, `typicalCrossing`, `depthWorthBonus`, … |
 
 `robots` holds only the robot itself, so `me(my)` reads the same as in Advolition.
@@ -359,10 +378,14 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `can_afford(my, target, extra_bulk=0, margin=1.3, spare=200)` | `True` if there's energy to go to `target` (picking up `extra_bulk` there) and still reach the next Station. The Descent counterpart of `has_time` |
 | `should_move_on(my, margin=1.3, spare=200)` | `True` when it's time to stop exploring this level and head down (or to the Station) |
 | `way_down(my)` | This level's Drop Shaft if known, else `None` |
-| `known_monsters(my, max_age=INFINITY)` | Monsters on this level seen within `max_age` ticks, nearest first (Milestone 3) |
-| `threat(my, monster)` | The `duel` result plus `reach` (ticks until it could hit us) (Milestone 3) |
-| `heard(my, within_ticks=200)` | Recent noises, nearest first (Milestone 3) |
-| `bestiary(name)` | A monster type's header fields (Milestone 3) |
+| `known_monsters(my, max_age=INFINITY)` | Monsters on this level seen within `max_age` ticks, nearest first, with `age` and `distance` |
+| `threat(my, monster)` | The `duel` result plus `reach` (ticks until it could hit us) and `harmless` |
+| `defend(my, max_age=30)` | Shoots the nearest monster it can hit, or `None` |
+| `flee(my, monster)` | A step away from the monster, or `None` |
+| `look_around(my, every=80)` | Scans if it hasn't for `every` ticks, or was just hit |
+| `danger_map(my)` | The tiles known monsters can hit. `find_path` and `go_to` walk around them (each such step counts as 8) and around monsters |
+| `heard(my, within_ticks=200)` | Recent noises, nearest first |
+| `bestiary(name)` | A monster type's header fields (not built yet: `my.monsters` gives each monster's stats) |
 | `is_trap(my, x, y)` | `True` for a detected trap (Milestone 4) |
 
 `find_items` and `best_item` gain `affordable=True`, which leaves out items the robot can't fetch and still reach the next Station.
@@ -534,6 +557,17 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 3. Banker | 21.0 (15–25) | 1,633 | 6,158 |
 | 4. Budgeter | 30.1 (24–35) | 3,611 | 12,801 |
 
+*As built (Milestone 3):* Lesson 5 (Survivor) came early, with the monsters, because every earlier lesson is now destroyed within the first few levels. It fights what `threat` says it can beat, flees from the rest unless they're faster, scans when it hears something or is hit, and otherwise plays as Lesson 4. With monsters, on 20 seeds:
+
+| Lesson | Average depth | Average banked | Average score |
+|---|---|---|---|
+| 0. First steps | 3.6 (1–7) | 0 | 170 |
+| 1. Recharger | 3.8 (1–8) | 0 | 190 |
+| 2. Collector | 2.9 (1–6) | 0 | 98 |
+| 3. Banker | 3.6 (1–8) | 15 | 186 |
+| 4. Budgeter | 3.4 (1–6) | 0 | 134 |
+| 5. Survivor | 8.6 (5–14) | 187 | 985 |
+
 ## 15. Building it from Advolition
 
 | Advolition | In Descent |
@@ -550,7 +584,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 
 1. **The descent.** *(Done.)* Levels from (seed, depth) with Landing, Shaft and Stations; the survey plate; energy and depth pressure; `Descend`, `Send`, `Wait`; vault and score; death stops the game; seeds (random or typed, shareable link); JavaScript robots in the sandbox; Expedition and Race (2–4 robots side by side) views; depth gauge; recap with tips; three sample robots; a headless runner, tests and a measuring tool.
 2. **Python and Trials.** *(Done.)* Python robots (`from descent import *`) with Pyodide, every helper in snake_case, parity checked turn by turn; Python twins of the samples; Trials with seed-by-seed comparison and Watch; lessons 0–4 in both languages.
-3. **Monsters.** Monster programs in a worker; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise; weapon range and energy; the Bestiary.
+3. **Monsters.** *(Done.)* Monster programs with their own seeded randomness, on one clock with the robot; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise, hearing and waking; weapon range, shot energy and piercing; the robot learns who shot it; fight helpers and danger-aware paths; monsters, shots and noises in the arena; the Bestiary with each monster's code; Lesson 5.
 4. **Devices.** `Use`, the device table, traps and the Sensor, unknown devices and the Analyzer, room types.
 5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
 6. **Together.** Shared dungeon mode, cards with records, the class tournament.
@@ -567,7 +601,17 @@ Measured in Milestone 1 (no monsters), on 20 seeds (`node tools/run.js Samples/d
 | Diver | 28.8 (24–35) | 2,355 | 10,724 |
 | Delver | 28.8 (24–35) | 3,861 | 12,221 |
 
-Every expedition ends stranded: depth pressure always wins in the end, and the question is how deep. Without monsters, the Blaster and Armor are dead weight, so a robot that drops them goes much deeper (about 49). Once monsters arrive (Milestone 3), the targets are:
+Every expedition ends stranded: depth pressure always wins in the end, and the question is how deep. Without monsters, the Blaster and Armor are dead weight, so a robot that drops them goes much deeper (about 49).
+
+Measured in Milestone 3 (with the four monsters), on 20 seeds:
+
+| Robot | Average depth | Average banked | Average score | Destroyed |
+|---|---|---|---|---|
+| First Steps | 3.8 (1–8) | 0 | 190 | 20 of 20 |
+| Diver | 8.1 (4–14) | 59 | 748 | 20 of 20 |
+| Delver (and Lesson 5) | 8.6 (5–14) | 187 | 985 | 15 of 20 |
+
+Monsters now end most expeditions, which is where the room for better code is: most deaths are to Rust Hounds (the robot fights them while slowed by heavy loot) and Sentry Turrets (it walks into their range). Without Repair Kits (Milestone 4) a robot can only repair at Stations, so every fight costs armor for good until the next one. Milestone 4's devices should push the samples toward the targets below. The targets:
 
 | Robot | Average depth | How it usually ends |
 |---|---|---|

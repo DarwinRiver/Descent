@@ -1,62 +1,86 @@
-# Delver: a sample robot that dives, and searches each Station level (Python).
+# Delver: a sample robot that dives, survives, and searches each Station level (Python).
 #
 # @name Delver (Python)
 # @description Dives through ordinary levels. On each Station level it
 #   scans, collects the best loot it can afford, banks it at the Station,
-#   recharges, and dives on.
+#   recharges and repairs, and dives on. It fights the monsters it can beat
+#   and keeps away from the rest.
 # @designer Descent samples
-# @version 1.1
+# @version 2.0
 # @colour teal
 #
-# Why only on Station levels? Every item it carries makes each step cost
-# more energy, on every level until it's banked, and deeper levels drain
-# more (depth pressure). Loot picked up on a Station level is banked a few
-# steps later, so it costs almost nothing to carry.
+# Why collect only on Station levels? Every item it carries makes each step
+# cost more energy, and makes it slower in a fight, on every level until
+# it's banked. Loot picked up on a Station level is banked a few steps later.
 #
 # What it does, in order:
-#   1. Equips its Scanner, Armor and Blaster.
-#   2. On a Station: banks its loot, then charges up to full.
-#   3. On a Station level it hasn't banked on yet, while it can afford to:
-#      picks up loot here, scans new ground, fetches the best loot it knows
-#      of, and explores.
-#   4. Otherwise heads on: to the Station, or down the shaft.
+#   1. Equips what it has (a Railgun, if it finds one).
+#   2. On a Station: banks its loot.
+#   3. Fires at any monster it has seen lately that it would beat.
+#   4. Gets away from monsters it wouldn't beat (but fights back against
+#      ones too fast to outrun).
+#   5. Scans when it hears something, or has just been hit.
+#   6. On a Station: charges up to full (that repairs its armor too).
+#   7. On a Station level, while it can afford to: collects loot.
+#   8. Otherwise heads on: to the Station, or down the shaft.
 #
 # TRY THIS
-#   - COLLECT_BEFORE = 1 also collects on the level above each Station.
-#     Does the extra loot pay for carrying it one level further?
 #   - MARGIN and SPARE decide how careful it is with energy.
-#   - MIN_WORTH skips cheap loot (it's multiplied by the depth's drain, so
-#     it rises as loot gets more valuable deeper down).
-#   - There are no monsters yet, but it carries its Blaster and Armor
-#     everywhere (bulk 4 on every step). What if it dropped them?
+#   - LISTEN: how recent a noise must be to make it scan. Scans make noise
+#     too, and Rust Hounds hunt by sound.
+#   - Equip a Thermal Shield against Sentry Turrets: which item would you
+#     give up for it? (4 can be equipped.)
 
 from descent import *
 
-COLLECT_BEFORE = 0   # collect on levels this many above a Station, and on the Station level
 MARGIN = 1.3         # plan for this many times the energy it expects to need
 SPARE = 300          # and keep this much on top
-MIN_WORTH = 10
+MIN_WORTH = 10       # skip loot worth less than this (times the depth's drain)
+LISTEN = 40          # scan when it has heard a noise in the last this many ticks
+
+
+def danger(my):
+    for m in known_monsters(my, 40):
+        t = threat(my, m)
+        if not t.iWin and not t.harmless and t.reach < 40:
+            return m
+    return None
 
 
 def run(my):
-    action = gear_up(my) or bank(my) or recharge(my)
+    action = gear_up(my) or bank(my) or defend(my)
     if action:
         return action
 
-    collecting = my.nextStation - my.depth <= COLLECT_BEFORE
-    if collecting:
+    bad = danger(my)
+    if bad:
+        faster = not bad.stationary and bad.stats.bulk < me(my).stats.bulk
+        if faster and can_hit(my, bad.pos):
+            return Attack(bad.pos)
+        away = flee(my, bad)
+        if away and not faster:
+            return away
+
+    hit = me(my).lastHit
+    just_hit = hit is not None and hit.time - my.gameTime < 30
+    if (len(heard(my, LISTEN)) > 0 or just_hit) and my.lastScanTime != my.gameTime:
+        look = look_around(my, 20)
+        if look:
+            return look
+
+    charge = recharge(my)
+    if charge:
+        return charge
+
+    if my.nextStation == my.depth and not should_move_on(my, MARGIN, SPARE):
         min_worth = MIN_WORTH * my.drain
-        take = pick_up_here(my, min_worth)
-        if take:
-            return take
-        if not should_move_on(my, MARGIN, SPARE):
-            scan = scan_when_useful(my)
-            if scan:
-                return scan
-            best = best_item(my, min_worth=min_worth, affordable=True)
-            if best:
-                return go_to(my, best.pos, best.item.name)
-            edge = explore_target(my)
-            if edge and can_afford(my, edge, 0, MARGIN, SPARE):
-                return go_to(my, edge, 'explore')
+        work = pick_up_here(my, min_worth) or scan_when_useful(my)
+        if work:
+            return work
+        best = best_item(my, min_worth=min_worth, affordable=True)
+        if best:
+            return go_to(my, best.pos, best.item.name)
+        edge = explore_target(my)
+        if edge and can_afford(my, edge, 0, MARGIN, SPARE):
+            return go_to(my, edge, 'explore')
     return head_down(my)

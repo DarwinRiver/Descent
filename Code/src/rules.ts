@@ -28,7 +28,25 @@ const DescentRules = {
     depthScore: 10,             // score = wealth + depthScore × depth²
     minShaftDistance: 20,       // walking steps from Landing to Drop Shaft, at least
     typicalCrossing: 38,        // steps from Landing to Drop Shaft on a typical level (measured by tools/measure.js)
-    unknownStepCost: 5,         // without the survey map: a step through unseen ground costs about this many known steps (detours and scans)
+    unknownStepCost: 5,
+
+    // Monsters and fighting (Milestone 3)
+    monsterGroups: 1,           // groups of monsters on Depth 1 (a pack counts as one group)
+    monsterGroupEvery: 3,       // one more group every this many levels
+    monsterGroupsMax: 8,
+    monsterSafeDistance: 8,     // no monster starts closer than this many steps to the Landing
+    monsterScalePerLevel: 0.05, // below its first depth, a monster's armor and attack grow 5% a level
+    maxShieldBlock: 0.5,        // a shield blocks at most half of each element's attack (as in Advolition)
+    emSlowPerDamage: 2,         // each point of EM damage delays the target's next turn by this many ticks (once per action)
+    noiseMove: 2,               // a step's noise reaches 2 + bulk / 4 tiles
+    noiseScan: 4,
+    noiseAttack: 8,
+    noiseDescend: 6,
+    noiseMemory: 500,           // noises are remembered for this many ticks
+    wakeNoiseDistance: 4,       // a noise this close wakes a waiting robot
+    feelDistance: 1.5,
+    dangerStepCost: 8,          // findPath counts a step where a monster you can't beat could hit you as this many steps
+    dangerMemory: 300,          // ... for monsters seen within this many ticks          // a robot always notices monsters this close (on the next turn)         // without the survey map: a step through unseen ground costs about this many known steps (detours and scans)
 };
 
 type Rules = typeof DescentRules;

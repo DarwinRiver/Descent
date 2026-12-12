@@ -1,57 +1,79 @@
-// Delver: a sample robot that dives, and searches each Station level.
+// Delver: a sample robot that dives, survives, and searches each Station level.
 //
 // @name Delver
 // @description Dives through ordinary levels. On each Station level it
 //   scans, collects the best loot it can afford, banks it at the Station,
-//   recharges, and dives on.
+//   recharges and repairs, and dives on. It fights the monsters it can beat
+//   and keeps away from the rest.
 // @designer Descent samples
-// @version 1.1
+// @version 2.0
 // @colour teal
 //
-// Why only on Station levels? Every item it carries makes each step cost
-// more energy, on every level until it's banked, and deeper levels drain
-// more (depth pressure). Loot picked up on a Station level is banked a few
-// steps later, so it costs almost nothing to carry.
+// Why collect only on Station levels? Every item it carries makes each step
+// cost more energy, and makes it slower in a fight, on every level until
+// it's banked. Loot picked up on a Station level is banked a few steps later.
 //
 // What it does, in order:
-//   1. Equips its Scanner, Armor and Blaster.
-//   2. On a Station: banks its loot, then charges up to full.
-//   3. On a Station level it hasn't banked on yet, while it can afford to:
-//      picks up loot here, scans new ground, fetches the best loot it knows
-//      of, and explores.
-//   4. Otherwise heads on: to the Station, or down the shaft.
+//   1. Equips what it has (a Railgun, if it finds one).
+//   2. On a Station: banks its loot.
+//   3. Fires at any monster it has seen lately that it would beat.
+//   4. Gets away from monsters it wouldn't beat (but fights back against
+//      ones too fast to outrun).
+//   5. Scans when it hears something, or has just been hit.
+//   6. On a Station: charges up to full (that repairs its armor too).
+//   7. On a Station level, while it can afford to: collects loot.
+//   8. Otherwise heads on: to the Station, or down the shaft.
 //
 // TRY THIS
-//   - COLLECT_BEFORE = 1 also collects on the level above each Station.
-//     Does the extra loot pay for carrying it one level further?
 //   - MARGIN and SPARE decide how careful it is with energy.
-//   - MIN_WORTH skips cheap loot (it's multiplied by the depth's drain, so
-//     it rises as loot gets more valuable deeper down).
-//   - There are no monsters yet, but it carries its Blaster and Armor
-//     everywhere (bulk 4 on every step). What if it dropped them?
+//   - LISTEN: how recent a noise must be to make it scan. Scans make noise
+//     too, and Rust Hounds hunt by sound.
+//   - Equip a Thermal Shield against Sentry Turrets: which item would you
+//     give up for it? (4 can be equipped.)
 
-const COLLECT_BEFORE = 0;   // collect on levels this many above a Station, and on the Station level
 const MARGIN = 1.3;         // plan for this many times the energy it expects to need
 const SPARE = 300;          // and keep this much on top
-const MIN_WORTH = 10;
+const MIN_WORTH = 10;       // skip loot worth less than this (times the depth's drain)
+const LISTEN = 40;          // scan when it has heard a noise in the last this many ticks
+
+function danger(myData) {
+    for (const m of knownMonsters(myData, 40)) {
+        const t = threat(myData, m);
+        if (!t.iWin && !t.harmless && t.reach < 40) return m;
+    }
+    return null;
+}
 
 function run(myData) {
-    const action = gearUp(myData) || bank(myData) || recharge(myData);
+    const action = gearUp(myData) || bank(myData) || defend(myData);
     if (action) return action;
 
-    const collecting = myData.nextStation - myData.depth <= COLLECT_BEFORE;
-    if (collecting) {
+    const bad = danger(myData);
+    if (bad) {
+        const faster = !bad.stationary && bad.stats.bulk < me(myData).stats.bulk;
+        if (faster && canHit(myData, bad.pos)) return new Attack(bad.pos);
+        const away = flee(myData, bad);
+        if (away && !faster) return away;
+    }
+
+    const hit = me(myData).lastHit;
+    const justHit = hit && hit.time - myData.gameTime < 30;
+    if ((heard(myData, LISTEN).length > 0 || justHit) && myData.lastScanTime !== myData.gameTime) {
+        const look = lookAround(myData, 20);
+        if (look) return look;
+    }
+
+    const charge = recharge(myData);
+    if (charge) return charge;
+
+    if (myData.nextStation == myData.depth && !shouldMoveOn(myData, MARGIN, SPARE)) {
         const minWorth = MIN_WORTH * myData.drain;
-        const take = pickUpHere(myData, minWorth);
-        if (take) return take;
-        if (!shouldMoveOn(myData, MARGIN, SPARE)) {
-            const scan = scanWhenUseful(myData);
-            if (scan) return scan;
-            const best = bestItem(myData, { minWorth, affordable: true });
-            if (best) return goTo(myData, best.pos, best.item.name);
-            const edge = exploreTarget(myData);
-            if (edge && canAfford(myData, edge, 0, MARGIN, SPARE)) return goTo(myData, edge, 'explore');
-        }
+        const work = pickUpHere(myData, minWorth) || scanWhenUseful(myData);
+        if (work) return work;
+        const best = bestItem(myData, { minWorth, affordable: true });
+        if (best) return goTo(myData, best.pos, best.item.name);
+        const edge = exploreTarget(myData);
+        if (edge && canAfford(myData, edge, 0, MARGIN, SPARE)) return goTo(myData, edge, 'explore');
     }
     return headDown(myData);
 }

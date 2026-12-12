@@ -10,6 +10,16 @@ const COLOURS = {
 };
 const DEFAULT_COLOURS = ['teal', 'vermilion', 'gold', 'violet'];
 const TILE_PX = 16;
+// Each kind of monster has a letter and a colour on the map.
+const MONSTER_LOOKS = {
+    'Rust Mite': { letter: 'm', colour: '#d9822b' },
+    'Sentry Turret': { letter: 'T', colour: '#e5484d' },
+    'Scavenger': { letter: 's', colour: '#8bc34a' },
+    'Rust Hound': { letter: 'H', colour: '#c2563a' },
+};
+function monsterLook(name) { return MONSTER_LOOKS[name] || { letter: name[0] || '?', colour: '#d0d0d0' }; }
+const SHOT_TICKS = 14; // how long a shot stays drawn
+const NOISE_TICKS = 24; // ... and a noise ring
 function drawLevel(canvas, e, colour, showPlan) {
     const n = e.level.size;
     const px = TILE_PX;
@@ -101,6 +111,60 @@ function drawLevel(canvas, e, colour, showPlan) {
             }
             g.globalAlpha = 1;
         }
+    // Noises: rings that fade (the robot's in its colour, monsters' in grey).
+    for (const noise of e.noises) {
+        const age = e.time - noise.time;
+        if (age < 0 || age > NOISE_TICKS)
+            continue;
+        g.globalAlpha = 0.5 * (1 - age / NOISE_TICKS);
+        g.strokeStyle = noise.source < 0 ? colour : '#c8c8c8';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.arc(noise.x * px + px / 2, noise.y * px + px / 2, Math.max(2, noise.loudness * px * Math.min(1, age / 8 + 0.2)), 0, Math.PI * 2);
+        g.stroke();
+    }
+    g.globalAlpha = 1;
+    // Monsters, as they really are: dim ones the robot doesn't know about
+    // (or hasn't seen for a while).
+    for (const m of e.monsters) {
+        if (!m.alive)
+            continue;
+        const look = monsterLook(m.kind.name);
+        const info = e.knownMonsters.get(m.id);
+        const known = !!info && e.gameTime - info.lastSeen <= 60;
+        const X = m.pos.x * px, Y = m.pos.y * px;
+        g.globalAlpha = known ? 1 : 0.4;
+        g.fillStyle = look.colour;
+        g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+        glyph(g, look.letter, X, Y, '#111');
+        if (m.stats.armor < m.maxArmor) {
+            g.fillStyle = '#000';
+            g.fillRect(X + 1, Y + px - 3, px - 2, 2);
+            g.fillStyle = '#ff6b6b';
+            g.fillRect(X + 1, Y + px - 3, (px - 2) * Math.max(0, m.stats.armor) / m.maxArmor, 2);
+        }
+        g.globalAlpha = 1;
+    }
+    // Shots.
+    for (const shot of e.shots) {
+        const age = e.time - shot.time;
+        if (age < 0 || age > SHOT_TICKS)
+            continue;
+        g.globalAlpha = 1 - age / SHOT_TICKS;
+        g.strokeStyle = shot.byRobot ? colour : '#ff5a5a';
+        g.lineWidth = shot.hit ? 2.5 : 1.5;
+        g.beginPath();
+        g.moveTo(shot.from.x * px + px / 2, shot.from.y * px + px / 2);
+        g.lineTo(shot.to.x * px + px / 2, shot.to.y * px + px / 2);
+        g.stroke();
+        if (shot.hit) {
+            g.fillStyle = '#fff';
+            g.beginPath();
+            g.arc(shot.to.x * px + px / 2, shot.to.y * px + px / 2, 3, 0, Math.PI * 2);
+            g.fill();
+        }
+    }
+    g.globalAlpha = 1;
     // The robot's plan: its route and note.
     if (showPlan && e.shown && e.shown.target && !e.ended) {
         let route = [];

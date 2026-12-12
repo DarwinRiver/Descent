@@ -19,7 +19,7 @@
     <section id="setup">
       <div class="intro">
         <p>Your robot drops into a dungeon that goes down without end. The shafts only go <strong>down</strong>. Every 5th level has a <strong>Station</strong> <span class="station-key">◆</span>, where it recharges and sends its loot up to its vault. If its battery runs flat between Stations, the expedition is over. The deeper it goes, the faster the battery drains, and the more the loot is worth. Its score is its banked wealth plus 10 × depth².</p>
-        <p class="note">No monsters yet (they come in Milestone 3). Write robots in <strong>Python</strong> or <strong>JavaScript</strong>: the lessons start from scratch. Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
+        <p class="note"><strong>Monsters</strong> live down there too: programs like yours, whose code you can read in the Bestiary once your robot has met them. Write robots in <strong>Python</strong> or <strong>JavaScript</strong>: the lessons start from scratch. Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
       </div>
 
       <div class="row seed-row">
@@ -51,6 +51,11 @@
       </div>
       <section id="trials" hidden></section>
 
+      <details id="bestiary" class="reference">
+        <summary>Bestiary: the monsters your robots have met</summary>
+        <div id="bestiary-body" class="reference-body"></div>
+      </details>
+
       <details class="reference">
         <summary>Writing a robot: actions and helpers</summary>
         <div class="reference-body">
@@ -58,19 +63,21 @@
           <h4>Actions</h4>
           <table>
             <tr><td><code>new Move(pos)</code></td><td>One step toward <code>pos</code>. Takes the robot's action time (its bulk) and as much energy.</td></tr>
-            <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items and tiles. Costs 5 extra energy.</td></tr>
+            <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items, tiles and monsters. Costs 5 extra energy. Loud.</td></tr>
+            <tr><td><code>new Attack(id)</code></td><td>Fires every equipped weapon that reaches the monster (Blaster 8 tiles, Railgun 12 and pierces, Ion Gun 6 and slows). Each shot costs its weapon's energy. Shots need a clear line. Loud.</td></tr>
             <tr><td><code>new Take(name)</code>, <code>new Drop(name)</code></td><td>Picks up / puts down an item on the robot's tile.</td></tr>
-            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>The starting kit (Scanner, Armor, Blaster) isn't equipped at first.</td></tr>
+            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>The starting kit (Scanner, Armor, Blaster) starts equipped. A robot can equip 4 items.</td></tr>
             <tr><td><code>new Descend()</code></td><td>On the Drop Shaft <code>&gt;</code>: down to the next level. No way back up.</td></tr>
             <tr><td><code>new Send(name)</code></td><td>On a Station: sends the item up to the vault, where it's banked for good.</td></tr>
             <tr><td><code>new Wait(ticks)</code></td><td>1 to 500 ticks. 1 energy per 10 ticks; on a Station it charges 10 a tick.</td></tr>
             <tr><td><code>new Say(text)</code></td><td>Writes in the robot's log.</td></tr>
           </table>
           <h4>myData</h4>
-          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
+          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
+          <p><strong>Noise.</strong> Moving (heavier robots are louder), scanning, shooting and descending make noise; monsters hear it and come looking. You hear monsters move nearby. A noise within 4 tiles or a hit wakes a waiting robot.</p>
           <h4>Helpers</h4>
           <table>
-            <tr><td><code>gearUp(myData)</code></td><td>Equips the Scanner, Armor and Blaster.</td></tr>
+            <tr><td><code>gearUp(myData)</code></td><td>Equips, while there's a free slot, the first of the Scanner, Armor, Blaster, Railgun and Kinetic Shield that you carry.</td></tr>
             <tr><td><code>bank(myData)</code>, <code>recharge(myData)</code></td><td>On a Station: send loot up; wait to charge.</td></tr>
             <tr><td><code>pickUpHere(myData, minWorth)</code></td><td>Takes the best item here.</td></tr>
             <tr><td><code>headDown(myData)</code></td><td>To the Station (if this level has one to visit), else to the shaft and down. Always an action.</td></tr>
@@ -81,6 +88,14 @@
             <tr><td><code>energyTo(myData, pos)</code>, <code>energyToStation(myData)</code></td><td>Energy estimates.</td></tr>
             <tr><td><code>canAfford(myData, pos, extraBulk, margin, spare)</code></td><td>Can you go there and still reach the next Station?</td></tr>
             <tr><td><code>shouldMoveOn(myData, margin, spare)</code></td><td>Time to stop exploring and head on?</td></tr>
+            <tr><td><code>knownMonsters(myData, maxAge)</code></td><td>Monsters you've seen in the last <code>maxAge</code> ticks, nearest first, with <code>age</code> and <code>distance</code>.</td></tr>
+            <tr><td><code>threat(myData, monster)</code></td><td><code>{ reach, harmless, ... }</code>: how dangerous it is to you.</td></tr>
+            <tr><td><code>defend(myData, maxAge)</code></td><td>Shoots the nearest monster you can hit, if any. An action or null.</td></tr>
+            <tr><td><code>flee(myData, monster)</code></td><td>A step away from the monster. An action or null.</td></tr>
+            <tr><td><code>lookAround(myData, every)</code></td><td>Scans if you haven't for <code>every</code> ticks (or were just hit).</td></tr>
+            <tr><td><code>heard(myData, maxAge)</code></td><td>The noises you heard recently.</td></tr>
+            <tr><td><code>canHit(myData, monster)</code>, <code>hitDamage(attacker, target)</code>, <code>duel(myData, monster)</code>, <code>weaponRange(myData)</code></td><td>Fight sums, as in Advolition.</td></tr>
+            <tr><td><code>dangerMap(myData)</code></td><td>Tiles monsters you know can hit. <code>goTo</code> and <code>findPath</code> walk around them and around monsters.</td></tr>
             <tr><td><code>findPath</code>, <code>distanceMap</code>, <code>nearestTile</code>, <code>me</code>, <code>here</code>, <code>samePlace</code>, <code>itemNamed</code>, <code>lootItems</code>, <code>carriedWorth</code>, <code>onStation</code>, <code>wayDown</code></td><td>As in Advolition, plus a few new ones.</td></tr>
           </table>
         </div>
@@ -127,6 +142,7 @@
   <script src="Code/dist/actions.js"></script>
   <script src="Code/dist/helpers.js"></script>
   <script src="Code/dist/sandbox.js"></script>
+  <script src="Code/dist/monsters.js"></script>
   <script src="Code/dist/expedition.js"></script>
   <script src="Code/dist/trials.js"></script>
   <script src="Code/dist/render.js"></script>

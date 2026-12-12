@@ -53,8 +53,10 @@ __all__ = [
     'drain_at', 'step_energy', 'energy_to', 'energy_to_station', 'can_afford', 'should_move_on',
     # items
     'find_items', 'best_item',
+    # monsters and fighting
+    'known_monsters', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard',
     # one-line steps for common jobs
-    'go_to', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
+    'go_to', 'look_around', 'defend', 'flee', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
     'INFINITY', 'to_py',
 ]
 
@@ -661,6 +663,53 @@ def best_item(my, min_worth=None, max_steps=None, affordable=False):
     return _call('best_item', js.bestItem, my, _find_options(min_worth, max_steps, affordable))
 
 
+# ---------------------------------------------------------------- monsters and fighting
+# The robot knows of a monster once it has seen it: by scanning, by being hit
+# by it, or by bumping into it. my.monsters lists them as last seen (id, kind,
+# pos, stats, lastSeen, stationary); my.monsterMap[x][y] is the id of the
+# monster last seen on a tile, or -1.
+
+def known_monsters(my, max_age=INFINITY):
+    """Monsters you know are on this level, seen within max_age ticks, nearest first.
+    Each has age (ticks since you saw it) and distance (in a straight line)."""
+    return _call('known_monsters', js.knownMonsters, my, max_age)
+
+
+def weapon_range(my):
+    """The longest range of your equipped weapons (0 with none)."""
+    return _call('weapon_range', js.weaponRange, my)
+
+
+def can_hit(my, target):
+    """True if a shot at target would reach it: in range, with nothing in the way as far as you know."""
+    return _call('can_hit', js.canHit, my, target)
+
+
+def hit_damage(my, attacker, defender):
+    """The damage one hit from attacker does to defender (yours is me(my)), after shields."""
+    return _call('hit_damage', js.hitDamage, my, attacker, defender)
+
+
+def duel(my, other):
+    """How a stand-up fight with other would go: has iWin, myHits, theirHits, myTicks and theirTicks."""
+    return _call('duel', js.duel, my, other)
+
+
+def threat(my, monster):
+    """duel's result, plus reach (about how many ticks until it could hit you) and harmless (no weapon)."""
+    return _call('threat', js.threat, my, monster)
+
+
+def danger_map(my):
+    """danger[x][y] is True where a monster you can't beat could hit you. go_to and find_path avoid those tiles."""
+    return _call('danger_map', js.dangerMap, my)
+
+
+def heard(my, within_ticks=200):
+    """Noises you heard in the last within_ticks ticks, nearest first: each has pos, time and loudness."""
+    return _call('heard', js.heard, my, within_ticks)
+
+
 # ---------------------------------------------------------------- one-line steps
 # Each returns an action to take now, or None if it doesn't apply, so they
 # chain with `or`:  return gear_up(my) or bank(my) or recharge(my) or head_down(my)
@@ -671,8 +720,24 @@ def go_to(my, target, note=''):
     return _call('go_to', js.goTo, my, target, str(note))
 
 
-def gear_up(my, names=('Scanner', 'Armor', 'Blaster')):
-    """Equip the first of these items that you carry but haven't equipped yet."""
+def look_around(my, every=80):
+    """Scan if you haven't scanned on this level for every ticks (to see what's moving around)."""
+    return _call('look_around', js.lookAround, my, every)
+
+
+def defend(my, max_age=30):
+    """Fire at the nearest monster seen in the last max_age ticks that you can hit and would beat
+    (harmless ones only while you carry loot), else None."""
+    return _call('defend', js.defend, my, max_age)
+
+
+def flee(my, away_from):
+    """A step away from away_from (a monster or a position), or None if no step gets farther."""
+    return _call('flee', js.flee, my, away_from)
+
+
+def gear_up(my, names=('Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield')):
+    """Equip the first of these items that you carry but haven't equipped yet (a robot can equip 4)."""
     return _call('gear_up', js.gearUp, my, to_js(list(names)))
 
 

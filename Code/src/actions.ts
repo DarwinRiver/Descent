@@ -45,6 +45,11 @@ class Wait extends Action {
     constructor(ticks: number) { super(); this.command = 'wait'; this.ticks = ticks; }
 }
 
+/** A monster's special move, such as Ability('snatch', target). Monsters only. */
+class Ability extends Action {
+    constructor(name: string, target?: Vector) { super(); this.command = 'ability'; this.message = name; if (target) this.target = target; }
+}
+
 /** The base class for a robot written as a class (a plain run function works too). */
 class Program {
     shown: { target: { x: number, y: number } | null, note: string } | null = null;

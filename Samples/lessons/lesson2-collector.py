@@ -8,12 +8,11 @@
 # @colour gold
 #
 # The survey plate shows each level's layout, but not its loot. To see loot,
-# the robot equips its Scanner and scans (Scan(), 5 extra energy). What it
-# has seen is in my.itemMap[x][y]. (It equips its Armor and Blaster too:
-# monsters are coming.)
+# the robot scans with its Scanner (Scan(), 5 extra energy). What it has
+# seen is in my.itemMap[x][y].
 #
 # New helpers:
-#   gear_up(my)            equips the Scanner, Armor and Blaster (a turn each)
+#   gear_up(my)            equips a Railgun if it finds one (a turn)
 #   scan_when_useful(my)   scans if there's new ground in range
 #   pick_up_here(my)       takes the best item on this tile
 #   best_item(my, max_steps=12)  the best loot within 12 steps: it has

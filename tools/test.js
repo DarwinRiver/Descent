@@ -49,11 +49,11 @@ async function check(name, fn) {
     });
 
     for (const name of ['first-steps.js', 'diver.js', 'delver.js']) {
-        await check(`${name} plays without errors and gets past the first Station`, async () => {
-            const e = await runExpedition(game, sample(name), 'trial-1');
+        await check(`${name} plays without errors and gets past Depth 2`, async () => {
+            const e = await runExpedition(game, sample(name), 'trial-2');
             assert.strictEqual(e.errors, 0, e.firstError);
-            assert.ok(e.depth > R.stationEvery, `only reached depth ${e.depth}`);
-            assert.ok(['stranded', 'time'].includes(e.ended.reason), e.ended.text);
+            if (name !== 'first-steps.js') assert.ok(e.depth > 2, `only reached depth ${e.depth}`);
+            assert.notStrictEqual(e.ended.reason, 'halted', e.ended.text);
         });
     }
 
@@ -72,12 +72,12 @@ async function check(name, fn) {
 
     await check('a Station recharges, and depth pressure drains more deeper down', async () => {
         const e = new Expedition('t', 'charge', localBot(game, 'function run(d){ return new Wait(100); }', 1));
-        e.enterLevel(5); e.pos = e.level.station; e.energy = 1000;
-        await e.step();
+        e.enterLevel(5); e.monsters = []; e.pos = e.level.station; e.energy = 1000;
+        await e.step(); await e.step();     // a Wait's energy is settled when it ends
         assert.ok(e.energy > 1000 + 900, `energy ${e.energy}`);
         const f = new Expedition('t', 'drain', localBot(game, 'function run(d){ return new Wait(100); }', 1));
-        f.enterLevel(11);
-        const before = f.energy; await f.step();
+        f.enterLevel(11); f.monsters = [];
+        const before = f.energy; await f.step(); await f.step();
         assert.strictEqual(before - f.energy, Math.round(10 * (1 + R.depthDrain * 10)));
     });
 
@@ -101,16 +101,75 @@ async function check(name, fn) {
         assert.match(e.firstError, /nope is not defined/);
     });
 
-    await check('every lesson runs without errors, and Lesson 4 beats Lessons 0 to 3 on the same seed', async () => {
+    await check('every lesson runs without errors, and Lesson 5 beats Lessons 0 to 4 on the same seed', async () => {
         const scores = {};
         for (const file of fs.readdirSync(path.join(ROOT, 'Samples/lessons')).filter(f => f.endsWith('.js')).sort()) {
-            const e = await runExpedition(game, fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8'), 'lesson-check');
-            assert.strictEqual(e.firstError || '', '', `${file}: ${e.firstError}`);
-            assert.notStrictEqual(e.ended.reason, 'halted', file);
-            scores[file] = e.score;
+            scores[file] = 0;
+            for (const seed of ['lesson-1', 'lesson-2', 'lesson-3', 'lesson-4', 'lesson-5']) {
+                const e = await runExpedition(game, fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8'), seed);
+                assert.strictEqual(e.firstError || '', '', `${file}: ${e.firstError}`);
+                assert.notStrictEqual(e.ended.reason, 'halted', file);
+                scores[file] += e.score;
+            }
         }
-        const four = scores['lesson4-budgeter.js'];
-        for (const [file, score] of Object.entries(scores)) if (file !== 'lesson4-budgeter.js') assert.ok(four > score, `${file} ${score} >= Lesson 4 ${four}`);
+        console.log('     ', JSON.stringify(scores));
+        const best = scores['lesson5-survivor.js'];
+        for (const [file, score] of Object.entries(scores)) if (file !== 'lesson5-survivor.js') assert.ok(best > score, `${file} ${score} >= Lesson 5 ${best}`);
+    });
+
+    await check('monsters depend only on the seed and depth, and keep away from the Landing', () => {
+        const spawnMonsters = game.get('spawnMonsters');
+        const seed = hashSeed('monsters');
+        for (let d = 1; d <= 12; d++) {
+            const L = new Level(seed, d);
+            const a = spawnMonsters(L, seed, d).map(m => `${m.kind.name}@${m.pos.x},${m.pos.y}`).join(' ');
+            const b = spawnMonsters(new Level(seed, d), seed, d).map(m => `${m.kind.name}@${m.pos.x},${m.pos.y}`).join(' ');
+            assert.strictEqual(a, b);
+            const dist = L.distancesFrom(L.landing);
+            for (const m of spawnMonsters(L, seed, d)) {
+                assert.ok(dist[m.pos.x][m.pos.y] >= R.monsterSafeDistance - 2, `depth ${d}: ${m.kind.name} too close to the Landing`);
+                assert.ok(d >= m.kind.depthMin, `${m.kind.name} on depth ${d}`);
+            }
+        }
+    });
+
+    await check('a robot shot by a monster loses armor, learns where it was shot from, and is destroyed when armor runs out', async () => {
+        const e = new Expedition('t', 'fight', localBot(game, 'function run(d){ return new Wait(10); }', 1));
+        const Monster = game.get('Monster'), kinds = game.get('MONSTER_KINDS'), Vector = game.get('Vector');
+        const turret = kinds.find(k => k.name === 'Sentry Turret');
+        e.monsters = [new Monster(0, turret, new Vector(e.pos.x, e.pos.y), 1, 7)];
+        // Put the turret next to the robot on an open tile.
+        const L = e.level, near = [];
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if ((dx || dy) && L.isWalkable(e.pos.x + dx, e.pos.y + dy)) near.push(new Vector(e.pos.x + dx, e.pos.y + dy));
+        e.monsters[0].pos = near[0];
+        const armor = e.stats().armor;
+        for (let i = 0; i < 20 && e.stats().armor === armor && !e.ended; i++) await e.step();
+        assert.ok(e.stats().armor < armor, 'never hit');
+        const data = e.myData();
+        assert.strictEqual(data.robots[0].lastHit.kind, 'Sentry Turret');
+        assert.deepStrictEqual(JSON.stringify(data.robots[0].lastHit.from), JSON.stringify({ x: near[0].x, y: near[0].y }));
+        assert.strictEqual(data.monsters.length, 1);
+        await e.run();
+        assert.strictEqual(e.ended.reason, 'destroyed');
+        assert.match(e.ended.text, /by a Sentry Turret/);
+    });
+
+    await check('a robot can destroy a monster, which drops its loot', async () => {
+        const Monster = game.get('Monster'), kinds = game.get('MONSTER_KINDS'), Vector = game.get('Vector');
+        const e = new Expedition('t', 'kill', localBot(game, 'function run(d){ const m = knownMonsters(d)[0]; return m ? new Attack(m.pos) : new Scan(); }', 1));
+        const mite = kinds.find(k => k.name === 'Rust Mite');
+        const L = e.level;
+        let spot = null;
+        for (let dx = -3; dx <= 3 && !spot; dx++) for (let dy = -3; dy <= 3 && !spot; dy++) {
+            const x = e.pos.x + dx, y = e.pos.y + dy;
+            if ((dx || dy) && Math.hypot(dx, dy) > 1.5 && L.isWalkable(x, y) && game.get('clearLine')(L.tiles, game.get('TILES'), e.pos, { x, y })) spot = new Vector(x, y);
+        }
+        e.monsters = [new Monster(0, mite, spot, 1, 3)];
+        e.monsters[0].run = () => new (game.get('Wait'))(50);    // a mite that keeps still
+        for (let i = 0; i < 10 && e.monsters[0].alive; i++) await e.step();
+        assert.ok(!e.monsters[0].alive, 'the mite survived');
+        assert.ok(L.items[spot.x][spot.y].some(i => i.name === 'Scrap'), 'no Scrap dropped');
+        assert.strictEqual(e.kills.length, 1);
     });
 
     await check('every JavaScript sample and lesson has a Python twin', () => {

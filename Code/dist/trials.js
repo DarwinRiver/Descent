@@ -114,7 +114,7 @@ async function runTrials(code, name, seeds, onProgress, shouldStop = () => false
                     await e.run(e.time + 5000);
                 if (!e.ended)
                     break;
-                results[i] = { seed, depth: e.depth, wealth: e.wealth, score: e.score, ended: e.ended.reason, text: e.ended.text, errors: errors.length, firstError: errors[0] || '' };
+                results[i] = { seed, depth: e.depth, wealth: e.wealth, score: e.score, ended: e.ended.reason, text: e.ended.text, errors: errors.length, firstError: errors[0] || '', met: [...e.metKinds] };
                 onProgress(++done, results[i]);
             }
         }

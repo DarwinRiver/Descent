@@ -15,6 +15,7 @@ interface TrialResult {
     text: string;
     errors: number;
     firstError: string;
+    met?: string[];           // the kinds of monster it met (for the Bestiary)
 }
 
 interface TrialRun {
@@ -146,7 +147,7 @@ async function runTrials(code: string, name: string, seeds: string[],
                 const e = new Expedition(name, seed, counted);
                 while (!e.ended && !shouldStop()) await e.run(e.time + 5000);
                 if (!e.ended) break;
-                results[i] = { seed, depth: e.depth, wealth: e.wealth, score: e.score, ended: e.ended.reason, text: e.ended.text, errors: errors.length, firstError: errors[0] || '' };
+                results[i] = { seed, depth: e.depth, wealth: e.wealth, score: e.score, ended: e.ended.reason, text: e.ended.text, errors: errors.length, firstError: errors[0] || '', met: [...e.metKinds] };
                 onProgress(++done, results[i]);
             }
         } finally {

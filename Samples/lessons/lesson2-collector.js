@@ -8,12 +8,11 @@
 // @colour gold
 //
 // The survey plate shows each level's layout, but not its loot. To see
-// loot, the robot equips its Scanner and scans (new Scan(), 5 extra energy).
-// (It equips its Armor and Blaster too: monsters are coming.)
+// loot, the robot scans with its Scanner (new Scan(), 5 extra energy).
 // What it has seen is in myData.itemMap[x][y].
 //
 // New helpers:
-//   gearUp(myData)          equips the Scanner, Armor and Blaster (a turn each)
+//   gearUp(myData)          equips a Railgun if it finds one (a turn)
 //   scanWhenUseful(myData)  scans if there's new ground in range
 //   pickUpHere(myData)      takes the best item on this tile
 //   bestItem(myData, { maxSteps: 12 })  the best loot within 12 steps:

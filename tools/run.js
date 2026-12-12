@@ -8,7 +8,7 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 const SCRIPTS = ['rng', 'generator', 'vector', 'fov', 'preciseshadowcasting', 'rules', 'items', 'seed', 'level',
-    'actions', 'helpers', 'sandbox', 'expedition', 'trials'];
+    'actions', 'helpers', 'sandbox', 'monsters', 'expedition', 'trials'];
 
 function loadGame() {
     const context = vm.createContext({ console, structuredClone, Math, URL, Blob: class {}, Worker: class {} });
@@ -17,6 +17,9 @@ function loadGame() {
     }
     // Classes and consts aren't properties of the context: fetch them by name.
     const get = (expr) => vm.runInContext(expr, context);
+    // The monster programs, as the page loads them.
+    const registerMonster = get('registerMonster');
+    for (const file of get('MONSTER_FILES')) registerMonster(fs.readFileSync(path.join(ROOT, 'Monsters', file + '.js'), 'utf8'), file);
     return { context, get };
 }
 

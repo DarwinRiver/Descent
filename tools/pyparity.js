@@ -26,6 +26,7 @@ function serve() {
 // Plays one expedition in the page and returns its result and every action.
 async function play(page, code, seed) {
     return page.evaluate(async ({ code, seed }) => {
+        await monstersReady;
         const t0 = performance.now();
         const bot = await SandboxedBot.load(code, hashSeed(seed));
         const load = performance.now() - t0;

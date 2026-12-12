@@ -26,9 +26,8 @@
 //   - MARGIN = 1.1 or 1.6: braver, or more careful? Run trials for each and
 //     compare.
 //   - COLLECT_BEFORE = 1 also collects on the level above each Station.
-//   - With no monsters yet, the Blaster and Armor are only weight (bulk 2
-//     each, on every step). Unequip them at the first Station, and bank()
-//     sends them up to the vault. How much deeper does it get?
+//   - It has no plan for monsters, so they end most of its expeditions.
+//     Lesson 5 deals with them.
 
 const MARGIN = 1.3;         // plan for this many times the energy it expects to need
 const SPARE = 300;          // and keep this much on top

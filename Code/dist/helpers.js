@@ -64,18 +64,24 @@ function canWalk(myData, x, y) {
  * Walking distances (a diagonal step counts 1.41) from `from` to every tile,
  * as distances[x][y], over tiles you know (and unscanned ones too, if
  * allowUnknown, each counting unknownCost steps). Infinity where there's no
- * known route.
+ * known route. With avoidMonsters, tiles where you last saw a monster are
+ * left out, and steps where a monster you can't beat could hit you (see
+ * dangerMap) count rules.dangerStepCost steps each.
  */
-function distanceMap(myData, from, allowUnknown = false, unknownCost = 1) {
+function distanceMap(myData, from, allowUnknown = false, unknownCost = 1, avoidMonsters = false) {
     checkArg(isPos(from), 'distanceMap', 'a position {x, y}', from);
     const width = myData.mapSize.x, height = myData.mapSize.y;
     const terrain = me(myData).stats.permissiveTerrain;
     const open = (x, y) => {
+        if (avoidMonsters && myData.monsterMap && myData.monsterMap[x][y] >= 0)
+            return false;
         const tile = myData.tileMap[x][y];
         if (tile < 0)
             return allowUnknown;
         return terrain.includes(myData.tiles[tile].name);
     };
+    const danger = avoidMonsters ? dangerMap(myData) : null;
+    const dangerCost = myData.rules ? myData.rules.dangerStepCost : 8;
     const dist = [];
     for (let x = 0; x < width; x++)
         dist.push(new Array(height).fill(Infinity));
@@ -125,7 +131,7 @@ function distanceMap(myData, from, allowUnknown = false, unknownCost = 1) {
                 const x = cx + dx, y = cy + dy;
                 if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= width || y >= height || !open(x, y))
                     continue;
-                const nd = d + ((dx != 0 && dy != 0) ? 1.41 : 1) * (myData.tileMap[x][y] < 0 ? unknownCost : 1);
+                const nd = d + ((dx != 0 && dy != 0) ? 1.41 : 1) * (myData.tileMap[x][y] < 0 ? unknownCost : 1) * (danger && danger[x][y] ? dangerCost : 1);
                 if (nd < dist[x][y] - 1e-9) {
                     dist[x][y] = nd;
                     push([nd, x, y]);
@@ -139,6 +145,7 @@ function distanceMap(myData, from, allowUnknown = false, unknownCost = 1) {
  * The quickest walking route from your robot to `target`, as a list of steps
  * (not including your own tile), using what you know of the map. Empty if
  * there's no known route. Unscanned tiles are avoided unless allowUnknown.
+ * It goes around monsters you've seen, unless there's no other way.
  */
 function findPath(myData, target, allowUnknown = false) {
     checkArg(isPos(target), 'findPath', 'a position {x, y} to go to', target);
@@ -150,7 +157,9 @@ function findPath(myData, target, allowUnknown = false) {
     if (start.x == tx && start.y == ty)
         return [];
     // Walk back from the target over distances from the robot.
-    const dist = distanceMap(myData, start, allowUnknown);
+    let dist = distanceMap(myData, start, allowUnknown, 1, true);
+    if (!Number.isFinite(dist[tx][ty]))
+        dist = distanceMap(myData, start, allowUnknown);
     if (!Number.isFinite(dist[tx][ty]))
         return [];
     const path = [];
@@ -163,8 +172,7 @@ function findPath(myData, target, allowUnknown = false) {
                 const x = cx + dx, y = cy + dy;
                 if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= width || y >= height)
                     continue;
-                const step = (dx != 0 && dy != 0) ? 1.41 : 1;
-                if (Math.abs(dist[x][y] + step - dist[cx][cy]) < 1e-6 && dist[x][y] < best) {
+                if (dist[x][y] < best - 1e-9) {
                     best = dist[x][y];
                     bx = x;
                     by = y;
@@ -327,6 +335,130 @@ function findItems(myData, options = {}) {
 }
 /** The first entry of findItems (same options), or null. */
 function bestItem(myData, options = {}) { return findItems(myData, options)[0] || null; }
+// ---------------------------------------------------------------- monsters
+// The robot knows of a monster once it has seen it: by scanning, by being
+// hit by it from within scan range, or by bumping into it. myData.monsters
+// lists them as last seen (pos, stats, lastSeen); monsterMap[x][y] is the
+// id of the monster last seen on a tile, or -1. Monsters move: the older
+// lastSeen is, the less you can trust pos.
+/** Monsters you know are on this level (alive), seen within maxAge ticks, nearest first. Each has age: ticks since you saw it. */
+function knownMonsters(myData, maxAge = Infinity) {
+    const at = here(myData);
+    return (myData.monsters || [])
+        .filter((m) => m.isAlive && m.pos && m.lastSeen - myData.gameTime <= maxAge)
+        .map((m) => ({ ...m, age: m.lastSeen - myData.gameTime, distance: Math.hypot(m.pos.x - at.x, m.pos.y - at.y) }))
+        .sort((a, b) => a.distance - b.distance);
+}
+/** The longest range of your equipped weapons (0 with none). */
+function weaponRange(myData) { return me(myData).stats.range || 0; }
+/** True if a shot at target would reach it (an equipped weapon's range, nothing in the way as far as you know). */
+function canHit(myData, target) {
+    checkArg(isPos(target), 'canHit', 'a position {x, y}', target);
+    const from = here(myData), to = new Vector(Math.round(target.x), Math.round(target.y));
+    if (from.isEqualTo(to) || Math.hypot(to.x - from.x, to.y - from.y) > weaponRange(myData) + 0.5)
+        return false;
+    const clear = (line) => {
+        for (const p of line) {
+            if (p.x == to.x && p.y == to.y)
+                return true;
+            if (p.x == from.x && p.y == from.y)
+                continue;
+            if (myData.monsterMap && myData.monsterMap[p.x][p.y] >= 0)
+                return false;
+            const tile = myData.tileMap[p.x][p.y];
+            if (tile >= 0 && !myData.tiles[tile].transparent)
+                return false;
+        }
+        return true;
+    };
+    return clear(from.getPathTo(to)) || clear(to.getPathTo(from).reverse());
+}
+/** The damage one hit from attacker does to defender (each with stats: yours is me(myData)), after shields. */
+function hitDamage(myData, attacker, defender) {
+    checkArg(attacker && attacker.stats, 'hitDamage', 'a robot or monster as the attacker', attacker);
+    checkArg(defender && defender.stats, 'hitDamage', 'a robot or monster as the defender', defender);
+    const maxBlock = myData.rules ? myData.rules.maxShieldBlock : 0.5;
+    let total = 0;
+    for (let e = 0; e < 3; e++) {
+        const attack = attacker.stats.attack[e];
+        total += Math.max(0, attack - Math.min(defender.stats.shield[e], Math.ceil(attack * maxBlock)));
+    }
+    return total;
+}
+/**
+ * How a stand-up fight with `other` (a monster) would go if both fired as
+ * fast as they could: myHits and theirHits (hits each needs), myTicks and
+ * theirTicks (how long that takes), and iWin (you'd finish first).
+ */
+function duel(myData, other) {
+    checkArg(other && other.stats, 'duel', 'a monster (from knownMonsters or myData.monsters)', other);
+    const self = me(myData);
+    const hitsNeeded = (damage, armor) => damage <= 0 ? Infinity : Math.floor(armor / damage) + 1;
+    const myHits = hitsNeeded(hitDamage(myData, self, other), other.stats.armor);
+    const theirHits = hitsNeeded(hitDamage(myData, other, self), self.stats.armor);
+    const myTicks = myHits * (self.stats.bulk + 1), theirTicks = theirHits * (other.stats.bulk + 1);
+    return { myHits, theirHits, myTicks, theirTicks, iWin: myTicks < theirTicks };
+}
+/**
+ * How dangerous `monster` is: duel's result, plus reach (about how many
+ * ticks until it could hit you, 0 if it can now) and harmless (it has no
+ * weapon).
+ */
+function threat(myData, monster) {
+    const d = duel(myData, monster);
+    const at = here(myData);
+    const gap = Math.max(0, Math.hypot(monster.pos.x - at.x, monster.pos.y - at.y) - (monster.stats.range || 0) - 0.5);
+    const harmless = !monster.stats.attack.some((a) => a > 0);
+    return { ...d, reach: harmless ? Infinity : Math.ceil(gap) * (monster.stats.bulk + 1), harmless };
+}
+/** Noises you heard (monsters moving, fighting...) in the last withinTicks ticks, nearest first: each has pos (to within a tile or so), time and loudness. */
+function heard(myData, withinTicks = 200) {
+    const at = here(myData);
+    return (myData.noises || []).filter((n) => n.time - myData.gameTime <= withinTicks)
+        .sort((a, b) => Math.hypot(a.pos.x - at.x, a.pos.y - at.y) - Math.hypot(b.pos.x - at.x, b.pos.y - at.y));
+}
+/**
+ * Where monsters you can't beat could hit you: danger[x][y] is true within
+ * an armed monster's range (+1 for a monster that walks) and in its line of
+ * sight, for monsters seen in the last rules.dangerMemory ticks that
+ * threat() says would win a duel.
+ */
+function dangerMap(myData) {
+    const width = myData.mapSize.x, height = myData.mapSize.y;
+    const danger = [];
+    for (let x = 0; x < width; x++)
+        danger.push(new Array(height).fill(false));
+    const memory = myData.rules ? myData.rules.dangerMemory : 300;
+    for (const m of knownMonsters(myData, memory)) {
+        const t = threat(myData, m);
+        if (t.iWin || t.harmless)
+            continue;
+        const reach = (m.stats.range || 1) + 1;
+        const r = Math.ceil(reach);
+        for (let x = Math.max(0, m.pos.x - r); x <= Math.min(width - 1, m.pos.x + r); x++) {
+            for (let y = Math.max(0, m.pos.y - r); y <= Math.min(height - 1, m.pos.y + r); y++) {
+                if (danger[x][y] || Math.hypot(x - m.pos.x, y - m.pos.y) > reach + 0.5)
+                    continue;
+                const to = new Vector(x, y), from = new Vector(m.pos.x, m.pos.y);
+                const clear = (line) => {
+                    for (const p of line) {
+                        if (p.x == to.x && p.y == to.y)
+                            return true;
+                        if (p.x == from.x && p.y == from.y)
+                            continue;
+                        const tile = myData.tileMap[p.x][p.y];
+                        if (tile >= 0 && !myData.tiles[tile].transparent)
+                            return false;
+                    }
+                    return true;
+                };
+                if (clear(from.getPathTo(to)) || clear(to.getPathTo(from).reverse()))
+                    danger[x][y] = true;
+            }
+        }
+    }
+    return danger;
+}
 // -------------------------------------------------------------- showing
 /** Shows the robot's plan in the arena (replaced by the sandbox with the program's own). */
 function show(target, note = '') { void target; void note; }
@@ -347,8 +479,50 @@ function goTo(myData, target, note = '') {
         return samePlace(target, here(myData)) ? new Wait(1) : new Scan();
     return new Move(path[0]);
 }
-/** Equips the first of these you carry but haven't equipped. */
-function gearUp(myData, names = ['Scanner', 'Armor', 'Blaster']) {
+/** Scans if you haven't scanned on this level for `every` ticks (to see what's moving around). */
+function lookAround(myData, every = 80) {
+    if (me(myData).stats.scanRange <= 0)
+        return null;
+    return myData.lastScanTime === null || myData.lastScanTime - myData.gameTime >= every ? new Scan() : null;
+}
+/**
+ * Fights back: fires at the nearest monster seen in the last maxAge ticks
+ * that you can hit and would beat in a duel (and that's armed: harmless
+ * ones are left alone unless you're carrying loot). Else null.
+ */
+function defend(myData, maxAge = 30) {
+    const carrying = lootItems(myData).length > 0;
+    for (const m of knownMonsters(myData, maxAge)) {
+        const t = threat(myData, m);
+        if ((t.iWin || t.harmless) && (!t.harmless || carrying) && canHit(myData, m.pos))
+            return new Attack(new Vector(m.pos.x, m.pos.y));
+    }
+    return null;
+}
+/** A step away from `from` (a monster or a position): to the walkable neighbouring tile farthest from it. Null if none is farther. */
+function flee(myData, from) {
+    const p = from && from.pos ? from.pos : from;
+    checkArg(isPos(p), 'flee', 'a monster or a position {x, y}', from);
+    const at = here(myData);
+    let best = null, bestDistance = Math.hypot(at.x - p.x, at.y - p.y);
+    for (let dx = -1; dx <= 1; dx++)
+        for (let dy = -1; dy <= 1; dy++) {
+            const x = at.x + dx, y = at.y + dy;
+            if ((!dx && !dy) || !canWalk(myData, x, y) || (myData.monsterMap && myData.monsterMap[x][y] >= 0))
+                continue;
+            const d = Math.hypot(x - p.x, y - p.y);
+            if (d > bestDistance + 1e-9) {
+                best = new Vector(x, y);
+                bestDistance = d;
+            }
+        }
+    return best ? new Move(best) : null;
+}
+/** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). */
+function gearUp(myData, names = ['Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
+    const mine = me(myData);
+    if (mine.items.filter((item) => item.isEquipped).length >= mine.stats.maxEquip)
+        return null;
     for (const name of names) {
         const items = me(myData).items.filter((item) => item.name == name);
         if (items.length > 0 && !items.some((item) => item.isEquipped))
@@ -412,5 +586,6 @@ function headDown(myData) {
 /** The helpers given to robot programs, in order. */
 const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange,
-    drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem, show,
-    goTo, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown];
+    drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
+    knownMonsters, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
+    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown];

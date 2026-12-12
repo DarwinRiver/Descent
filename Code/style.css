@@ -114,3 +114,11 @@ select, input[type=text] {
 .trial-table td.down { color: #ff8f8f; }
 .trial-table .error { font-size: 12px; }
 .trial-table button.watch { padding: 2px 8px; font-size: 12px; }
+
+/* Arena: the robot's stats line, monsters, Bestiary */
+.beast { border-top: 1px solid #333; padding: 8px 0; }
+.beast p { margin: 4px 0; }
+.beast.unknown { color: #888; }
+.beast-glyph { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; color: #111; font-weight: bold; border-radius: 3px; font-family: monospace; }
+.beast-stats td { padding: 2px 10px 2px 0; font-size: 0.9em; }
+.beast pre { max-height: 360px; overflow: auto; background: #15171c; padding: 8px; font-size: 0.85em; }

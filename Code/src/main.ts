@@ -10,6 +10,7 @@ const LESSONS = [
     ['lesson2-collector', 'Lesson 2: Collector'],
     ['lesson3-banker', 'Lesson 3: Banker'],
     ['lesson4-budgeter', 'Lesson 4: Budgeter'],
+    ['lesson5-survivor', 'Lesson 5: Survivor'],
 ];
 const SAMPLES: SampleRobot[] = [
     ...['js', 'py'].flatMap(ext => [
@@ -162,6 +163,7 @@ async function launch(only: number | null = null) {
     if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; return; }
     ($('launch') as HTMLButtonElement).disabled = true;
     $('launch-error').textContent = 'Starting…';
+    try { await monstersReady; } catch (e) { $('launch-error').textContent = `${(e as Error).message} (open the game from its web site, or a local web server)`; ($('launch') as HTMLButtonElement).disabled = false; return; }
     stopAll();
     const names = new Map<string, number>();
     const loaded: Runner[] = [];
@@ -292,7 +294,8 @@ function renderView(r: Runner, showPlans: boolean) {
     (v.querySelector('.stats') as HTMLElement).innerHTML =
         `Depth <strong>${e.depth}</strong> · Energy <strong>${e.energy}</strong>/${max} · ` +
         `Carrying <strong>${e.carriedWorth}</strong> (${carried.length} item${carried.length === 1 ? '' : 's'}) · ` +
-        `Speed ${stats.bulk} ticks/step · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong>`;
+        `Armor <strong>${stats.armor}</strong> · Speed ${stats.bulk} ticks/step · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong>` +
+        (e.kills.length ? ` · ${e.kills.length} monster${e.kills.length > 1 ? 's' : ''} destroyed` : '');
     (v.querySelector('.feed') as HTMLElement).innerHTML = e.feed.slice(-4).reverse()
         .map(f => `<div class="${f.kind}">${f.time.toLocaleString()}: ${escapeHTML(f.text)}</div>`).join('');
     (v.querySelector('.log') as HTMLElement).innerHTML = e.log.slice(-8).reverse()
@@ -319,6 +322,7 @@ function renderLeaderboard() {
 }
 
 function showResults() {
+    for (const r of runners) noteMet(r.expedition.metKinds);
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
     box.innerHTML = `<h3>${runners.length > 1 ? `${escapeHTML(sorted[0].expedition.name)} wins` : 'Expedition over'} on seed <code>${escapeHTML(seedText)}</code></h3>
@@ -379,10 +383,12 @@ async function startTrials(index: number) {
     (box.querySelector('.trial-stop') as HTMLButtonElement).addEventListener('click', () => { trialsStop = true; status.textContent = 'Stopping…'; });
 
     trialsRunning = true; trialsStop = false;
+    await monstersReady;
     setTrialButtons(true);
     const started = performance.now();
     try {
-        const results = await runTrials(code, name, seeds, (done) => {
+        const results = await runTrials(code, name, seeds, (done, result) => {
+            if (result.met) noteMet(result.met);
             progress.value = done;
             status.textContent = `${done} of ${count} expeditions`;
         }, () => trialsStop);
@@ -418,7 +424,7 @@ function renderTrialReport(index: number, name: string, phrase: string, results:
         const c = compareTrials(results, previous.results);
         const when = new Date(previous.when).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
         comparison = c.better + c.worse === 0
-            ? `<p>Compared with the version run on ${escapeHTML(when)}: ${c.verdict}.</p>`
+            ? `<p class="verdict">Compared with the version run on ${escapeHTML(when)}: ${c.verdict}.</p>`
             : `<p class="verdict">Compared with the version run on ${escapeHTML(when)} (average ${n(summarize(previous.results).mean)}): better on <strong>${c.better}</strong> of ${results.length} seeds, worse on <strong>${c.worse}</strong>; ` +
               `average ${c.meanDifference >= 0 ? '+' : '−'}${n(Math.abs(c.meanDifference))} ± ${n(c.error)}: <strong>${c.verdict}</strong>.</p>`;
     } else if (complete) {
@@ -448,7 +454,50 @@ function escapeHTML(text: string): string {
     return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
+// ------------------------------------------------------------------ bestiary
+
+const BESTIARY_STORE = 'descent.bestiary';
+
+function metKinds(): Set<string> {
+    try { return new Set(JSON.parse(localStorage.getItem(BESTIARY_STORE) || '[]')); } catch (e) { return new Set(); }
+}
+
+/** Remembers the kinds of monster a robot met, and redraws the Bestiary. */
+function noteMet(kinds: Iterable<string>) {
+    const met = metKinds();
+    const before = met.size;
+    for (const k of kinds) met.add(k);
+    if (met.size === before) return;
+    try { localStorage.setItem(BESTIARY_STORE, JSON.stringify([...met])); } catch (e) { /* storage may be off */ }
+    renderBestiary();
+}
+
+function renderBestiary() {
+    const met = metKinds();
+    const box = $('bestiary-body');
+    if (MONSTER_KINDS.length === 0) { box.innerHTML = '<p class="muted">Loading the monsters…</p>'; return; }
+    const elements = ['kinetic', 'thermal', 'EM'];
+    const sums = (v: number[]) => v.map((n, i) => n ? `${elements[i]} ${n}` : '').filter(Boolean).join(', ') || 'none';
+    const known = MONSTER_KINDS.filter(k => met.has(k.name));
+    box.innerHTML = `<p>Monsters are programs too, written with the same kind of <code>run(my)</code> function as your robot. Each sees only what it has seen and heard. Once one of your robots meets a kind of monster, its entry and its full code appear here: read it to find its weaknesses. <span class="muted">${known.length} of ${MONSTER_KINDS.length} met.</span></p>` +
+        MONSTER_KINDS.map(k => {
+            const look = monsterLook(k.name);
+            if (!met.has(k.name)) return `<div class="beast unknown"><span class="beast-glyph" style="background:#444">?</span> <strong>Not met yet</strong> <span class="muted">(from Depth ${k.depthMin})</span></div>`;
+            return `<div class="beast"><span class="beast-glyph" style="background:${look.colour}">${escapeHTML(look.letter)}</span> <strong>${escapeHTML(k.name)}</strong>
+                <span class="muted">from Depth ${k.depthMin}${k.pack[1] > 1 ? ` · packs of ${k.pack[0]}–${k.pack[1]}` : ''}</span>
+                <p>${escapeHTML(k.description)}</p>
+                <table class="beast-stats"><tr><td>Armor ${k.armor}</td><td>Attack ${escapeHTML(sums(k.attack))}${k.range ? `, range ${k.range}` : ''}</td><td>Shield ${escapeHTML(sums(k.shield))}</td>
+                <td>Speed ${k.bulk} ticks${k.stationary ? ' (never moves)' : ''}</td><td>Sight ${k.sight}, hearing ${k.hearing}</td><td>Drops ${escapeHTML(k.loot.join(', ').replace('item', 'an item') || 'nothing')}</td></tr></table>
+                <p class="muted">Stronger by ${Math.round(100 * DescentRules.monsterScalePerLevel)}% for each level below Depth ${k.depthMin}.</p>
+                <details><summary>Its code</summary><pre>${escapeHTML(k.source)}</pre></details></div>`;
+        }).join('');
+}
+
 // ------------------------------------------------------------------ start
+
+// The monster programs, loaded once (Expeditions need them).
+const monstersReady: Promise<void> = loadMonsters();
+monstersReady.then(renderBestiary, () => { $('bestiary-body').innerHTML = '<p class="error">The monsters could not be loaded.</p>'; });
 
 async function start() {
     const fromURL = new URL(location.href).searchParams.get('seed');
