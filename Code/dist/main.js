@@ -26,6 +26,37 @@ function sampleOptions() {
 }
 const MAX_ROBOTS = 4;
 const TICKS_PER_SECOND = 60; // at 1×
+// The speed slider is logarithmic: its value v gives 10^(v/100)×, from 0.05× to 200×;
+// at the far right it's Max (as fast as the computer can go).
+const SPEED_STORE = 'descent.speed';
+const SPEED_MAX_FROM = 235;
+function speedSetting() {
+    const v = Number($('speed').value);
+    return v >= SPEED_MAX_FROM ? 'max' : Math.pow(10, v / 100);
+}
+function speedText(speed) {
+    if (speed === 'max')
+        return 'Max';
+    return speed < 10 ? `${parseFloat(speed.toPrecision(2))}×` : `${Math.round(speed)}×`;
+}
+function showSpeed() {
+    const speed = speedSetting();
+    let text = speedText(speed);
+    // At slow speeds, say how long one robot step (11 ticks) takes on screen.
+    if (speed !== 'max' && speed < 1)
+        text += ` · a step every ~${(11 / (TICKS_PER_SECOND * speed)).toFixed(1)} s`;
+    $('speed-label').textContent = text;
+    try {
+        localStorage.setItem(SPEED_STORE, $('speed').value);
+    }
+    catch (e) { /* storage may be off */ }
+}
+/** Moves the slider by `steps` (30 is about twice as fast or slow). */
+function nudgeSpeed(steps) {
+    const box = $('speed');
+    box.value = String(Math.max(Number(box.min), Math.min(Number(box.max), Number(box.value) + steps)));
+    showSpeed();
+}
 const STORE = 'descent.robots';
 const $ = (id) => document.getElementById(id);
 let slots = [];
@@ -265,13 +296,17 @@ async function advance(dt) {
     const alive = runners.filter(r => !r.expedition.ended).map(r => r.expedition);
     if (alive.length === 0)
         return;
-    const speed = $('speed').value;
+    const speed = speedSetting();
     const fast = speed === 'max' || skipUntil !== null;
     const slowest = Math.min(...alive.map(e => e.time));
     if (fast)
         target = slowest + 3000;
-    else
-        target = Math.max(target, slowest) + dt / 1000 * TICKS_PER_SECOND * Number(speed);
+    else {
+        // The arena's clock follows the slider exactly; robots are played up to it.
+        // While every robot is just waiting (charging on a Station, say), it skips ahead 20 times as fast.
+        const idle = alive.every(e => e.lastWait.start <= target && target < e.lastWait.end);
+        target += dt / 1000 * TICKS_PER_SECOND * speed * (idle ? 20 : 1);
+    }
     const deadline = performance.now() + 30;
     await Promise.all(alive.map(async (e) => {
         while (!e.ended && e.time < target && performance.now() < deadline) {
@@ -304,7 +339,8 @@ function statusOf(e) {
 }
 function renderView(r, showPlans) {
     const e = r.expedition, v = r.view;
-    drawLevel(v.querySelector('canvas.level'), e, r.colour, showPlans);
+    const fast = speedSetting() === 'max' || skipUntil !== null;
+    drawLevel(v.querySelector('canvas.level'), e, r.colour, showPlans, fast ? Infinity : target);
     drawGauge(v.querySelector('canvas.gauge'), e, r.colour);
     const status = v.querySelector('.status');
     const last = e.log[e.log.length - 1];
@@ -572,6 +608,33 @@ async function start() {
     catch (e) { /* storage may be off */ } });
     $('new-trial-phrase').addEventListener('click', () => { phrase.value = randomSeedText(); phrase.dispatchEvent(new Event('change')); });
     $('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; lastFrame = performance.now(); });
+    try {
+        const v = localStorage.getItem(SPEED_STORE);
+        if (v !== null && v !== '')
+            $('speed').value = v;
+    }
+    catch (e) { /* storage may be off */ }
+    showSpeed();
+    $('speed').addEventListener('input', showSpeed);
+    document.addEventListener('keydown', ev => {
+        if ($('arena').hidden || ev.ctrlKey || ev.metaKey || ev.altKey)
+            return;
+        const t = ev.target;
+        if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range')))
+            return;
+        if (ev.key === '-' || ev.key === '[') {
+            nudgeSpeed(-30);
+            ev.preventDefault();
+        }
+        else if (ev.key === '+' || ev.key === '=' || ev.key === ']') {
+            nudgeSpeed(30);
+            ev.preventDefault();
+        }
+        else if (ev.key === ' ' && t.tagName !== 'BUTTON') {
+            $('pause').click();
+            ev.preventDefault();
+        }
+    });
     $('stop').addEventListener('click', () => {
         for (const r of runners)
             if (!r.expedition.ended)

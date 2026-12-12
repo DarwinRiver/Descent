@@ -122,3 +122,8 @@ select, input[type=text] {
 .beast-glyph { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; color: #111; font-weight: bold; border-radius: 3px; font-family: monospace; }
 .beast-stats td { padding: 2px 10px 2px 0; font-size: 0.9em; }
 .beast pre { max-height: 360px; overflow: auto; background: #15171c; padding: 8px; font-size: 0.85em; }
+
+/* The speed slider (logarithmic) */
+.controls label.speed { display: inline-flex; align-items: center; gap: 8px; }
+#speed { width: 220px; accent-color: var(--accent, #3ccfb4); }
+#speed-label { min-width: 150px; font-variant-numeric: tabular-nums; color: var(--muted); }

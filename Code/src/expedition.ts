@@ -75,6 +75,8 @@ class Expedition {
     killer = '';
     kills: { kind: string, depth: number }[] = [];
     metKinds = new Set<string>();
+    lastWait = { start: -1, end: -1 };   // the robot's last Wait, as it turned out (for the arena's fast-forward)
+    recentMoves: { from: Vector, to: Vector, start: number, end: number }[] = [];   // the last few steps, for drawing the robot between tiles
 
     lastAction: { command: string, status: string, reason: string, time: number } | null = null;
     shown: { target: { x: number, y: number } | null, note: string } | null = null;
@@ -143,6 +145,7 @@ class Expedition {
     // --------------------------------------------------------------- levels
 
     enterLevel(depth: number) {
+        this.recentMoves = [];
         if (this.level) this.leaveLevel();
         this.depth = depth;
         this.level = new Level(this.seed, depth);
@@ -397,8 +400,11 @@ class Expedition {
         }
         const diagonal = next.x !== this.pos.x && next.y !== this.pos.y;
         const duration = diagonal ? Math.round(this.actionTime() * 1.41) : this.actionTime();
+        const from = this.pos, start = this.time;
         if (!this.spend('move', duration, duration, 'move')) return;
         this.pos = next;
+        this.recentMoves.push({ from, to: next, start, end: this.robotReady });
+        if (this.recentMoves.length > 4) this.recentMoves.shift();
         this.makeNoise(this.pos, this.rules.noiseMove + this.actionTime() / 4, -1);
         this.seeOwnTile();
         this.addLog(`Moves to (${next.x}, ${next.y})`);
@@ -539,6 +545,7 @@ class Expedition {
         const w = this.waiting!;
         this.waiting = null;
         const ticks = Math.max(1, this.time - w.start);
+        this.lastWait = { start: w.start, end: this.time };
         const before = this.energy;
         if (!this.account(Math.ceil(ticks / this.rules.waitTicksPerEnergy), ticks, 'wait')) return;
         const woken = w.wokenBy ? ` (woken by ${w.wokenBy})` : '';

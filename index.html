@@ -106,16 +106,11 @@
     <section id="arena" hidden>
       <div class="row controls">
         <button id="pause">Pause</button>
-        <label>Speed
-          <select id="speed">
-            <option value="1">1×</option>
-            <option value="3">3×</option>
-            <option value="10" selected>10×</option>
-            <option value="40">40×</option>
-            <option value="200">200×</option>
-            <option value="max">Max</option>
-          </select>
+        <label class="speed" title="Drag left to slow down (down to one robot step every few seconds), right to speed up. Keys: - and + (or [ and ]), space to pause.">Speed
+          <input id="speed" type="range" min="-130" max="240" step="1" value="100" list="speed-marks" aria-describedby="speed-label">
+          <output id="speed-label" for="speed">10×</output>
         </label>
+        <datalist id="speed-marks"><option value="-100"></option><option value="0"></option><option value="100"></option><option value="200"></option><option value="240"></option></datalist>
         <button id="skip-level">Skip to next level</button>
         <label><input id="show-plans" type="checkbox" checked> Show plans</label>
         <button id="stop" class="danger">Stop</button>

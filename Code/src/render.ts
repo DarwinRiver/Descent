@@ -23,7 +23,25 @@ function monsterLook(name: string) { return MONSTER_LOOKS[name] || { letter: nam
 const SHOT_TICKS = 14;      // how long a shot stays drawn
 const NOISE_TICKS = 24;     // ... and a noise ring
 
-function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, showPlan: boolean) {
+/**
+ * Where to draw the robot at display time `at`. The arena plays each robot a
+ * turn or so ahead of the time it shows, so this finds the step under way at
+ * `at` and draws the robot partway along it: at slow speeds it glides.
+ */
+function robotDrawPos(e: Expedition, at: number): { x: number, y: number } {
+    if (e.ended || !Number.isFinite(at)) return e.pos;
+    for (const m of e.recentMoves) {
+        if (at < m.start) return m.from;                 // this step hasn't started yet
+        if (at < m.end) {
+            const f = (at - m.start) / (m.end - m.start);
+            return { x: m.from.x + (m.to.x - m.from.x) * f, y: m.from.y + (m.to.y - m.from.y) * f };
+        }
+    }
+    return e.pos;
+}
+
+function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, showPlan: boolean, at: number = Infinity) {
+    const drawn = robotDrawPos(e, at);
     const n = e.level.size;
     const px = TILE_PX;
     if (canvas.width !== n * px) { canvas.width = n * px; canvas.height = n * px; }
@@ -132,14 +150,14 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         try { route = findPath(e.myData(), e.shown.target); } catch (err) { route = []; }
         g.strokeStyle = colour; g.lineWidth = 2; g.setLineDash([3, 4]);
         g.beginPath();
-        g.moveTo(e.pos.x * px + px / 2, e.pos.y * px + px / 2);
+        g.moveTo(drawn.x * px + px / 2, drawn.y * px + px / 2);
         for (const p of route) g.lineTo(p.x * px + px / 2, p.y * px + px / 2);
         g.stroke(); g.setLineDash([]);
         g.beginPath(); g.arc(e.shown.target.x * px + px / 2, e.shown.target.y * px + px / 2, 5, 0, Math.PI * 2); g.stroke();
     }
 
     // The robot.
-    const rx = e.pos.x * px + px / 2, ry = e.pos.y * px + px / 2;
+    const rx = drawn.x * px + px / 2, ry = drawn.y * px + px / 2;
     g.fillStyle = e.ended ? '#555' : colour;
     g.beginPath(); g.arc(rx, ry, px / 2 - 1, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke();
