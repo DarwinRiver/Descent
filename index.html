@@ -1,0 +1,122 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<head>
+  <title>Descent</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Descent: program a robot and send it down a dungeon that never ends. How deep can your code go?">
+  <link rel="stylesheet" href="Code/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="logo">DESCENT</span>
+    <span class="tagline">Code a robot. Send it down. How deep can it go?</span>
+    <a href="Design/DESIGN.md">Design</a>
+  </header>
+
+  <main>
+    <!-- The workshop: robots and seed -->
+    <section id="setup">
+      <div class="intro">
+        <p>Your robot drops into a dungeon that goes down without end. The shafts only go <strong>down</strong>. Every 5th level has a <strong>Station</strong> <span class="station-key">◆</span>, where it recharges and sends its loot up to its vault. If its battery runs flat between Stations, the expedition is over. The deeper it goes, the faster the battery drains, and the more the loot is worth. Its score is its banked wealth plus 10 × depth².</p>
+        <p class="note">Milestone 1: no monsters yet. Robots are written in JavaScript (Python is coming). Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
+      </div>
+
+      <div class="row seed-row">
+        <label for="seed">Seed</label>
+        <input id="seed" type="text" spellcheck="false" autocomplete="off" placeholder="random">
+        <button id="new-seed" title="A new random seed">New seed</button>
+        <span class="muted">The same seed always makes the same dungeon. Leave it empty for a random one.</span>
+      </div>
+
+      <div id="slots"></div>
+      <div class="row">
+        <button id="add-robot">Add robot</button>
+        <span class="muted">Up to 4 robots race side by side, each in its own copy of the same dungeon.</span>
+      </div>
+      <div class="row">
+        <button id="launch" class="primary big">Launch</button>
+        <span id="launch-error" class="error"></span>
+      </div>
+
+      <details class="reference">
+        <summary>Writing a robot: actions and helpers</summary>
+        <div class="reference-body">
+          <p>A robot is a JavaScript program with a function <code>run(myData)</code>, called every turn with everything the robot knows. It returns one action. See <a href="Samples/delver.js">Samples/delver.js</a>.</p>
+          <h4>Actions</h4>
+          <table>
+            <tr><td><code>new Move(pos)</code></td><td>One step toward <code>pos</code>. Takes the robot's action time (its bulk) and as much energy.</td></tr>
+            <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items and tiles. Costs 5 extra energy.</td></tr>
+            <tr><td><code>new Take(name)</code>, <code>new Drop(name)</code></td><td>Picks up / puts down an item on the robot's tile.</td></tr>
+            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>The starting kit (Scanner, Armor, Blaster) isn't equipped at first.</td></tr>
+            <tr><td><code>new Descend()</code></td><td>On the Drop Shaft <code>&gt;</code>: down to the next level. No way back up.</td></tr>
+            <tr><td><code>new Send(name)</code></td><td>On a Station: sends the item up to the vault, where it's banked for good.</td></tr>
+            <tr><td><code>new Wait(ticks)</code></td><td>1 to 500 ticks. 1 energy per 10 ticks; on a Station it charges 10 a tick.</td></tr>
+            <tr><td><code>new Say(text)</code></td><td>Writes in the robot's log.</td></tr>
+          </table>
+          <h4>myData</h4>
+          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
+          <h4>Helpers</h4>
+          <table>
+            <tr><td><code>gearUp(myData)</code></td><td>Equips the Scanner, Armor and Blaster.</td></tr>
+            <tr><td><code>bank(myData)</code>, <code>recharge(myData)</code></td><td>On a Station: send loot up; wait to charge.</td></tr>
+            <tr><td><code>pickUpHere(myData, minWorth)</code></td><td>Takes the best item here.</td></tr>
+            <tr><td><code>headDown(myData)</code></td><td>To the Station (if this level has one to visit), else to the shaft and down. Always an action.</td></tr>
+            <tr><td><code>scanWhenUseful(myData, minUnseen)</code></td><td>Scans if there's enough new ground in range.</td></tr>
+            <tr><td><code>bestItem(myData, { minWorth, maxSteps, affordable })</code></td><td>The best loot you know of: <code>{ pos, item, steps, value }</code>, or null.</td></tr>
+            <tr><td><code>exploreTarget(myData)</code></td><td>The nearest place you haven't seen.</td></tr>
+            <tr><td><code>goTo(myData, pos, note)</code></td><td>One step toward <code>pos</code>, shown in the arena.</td></tr>
+            <tr><td><code>energyTo(myData, pos)</code>, <code>energyToStation(myData)</code></td><td>Energy estimates.</td></tr>
+            <tr><td><code>canAfford(myData, pos, extraBulk, margin, spare)</code></td><td>Can you go there and still reach the next Station?</td></tr>
+            <tr><td><code>shouldMoveOn(myData, margin, spare)</code></td><td>Time to stop exploring and head on?</td></tr>
+            <tr><td><code>findPath</code>, <code>distanceMap</code>, <code>nearestTile</code>, <code>me</code>, <code>here</code>, <code>samePlace</code>, <code>itemNamed</code>, <code>lootItems</code>, <code>carriedWorth</code>, <code>onStation</code>, <code>wayDown</code></td><td>As in Advolition, plus a few new ones.</td></tr>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- The arena -->
+    <section id="arena" hidden>
+      <div class="row controls">
+        <button id="pause">Pause</button>
+        <label>Speed
+          <select id="speed">
+            <option value="1">1×</option>
+            <option value="3">3×</option>
+            <option value="10" selected>10×</option>
+            <option value="40">40×</option>
+            <option value="200">200×</option>
+            <option value="max">Max</option>
+          </select>
+        </label>
+        <button id="skip-level">Skip to next level</button>
+        <label><input id="show-plans" type="checkbox" checked> Show plans</label>
+        <button id="stop" class="danger">Stop</button>
+        <button id="back">Back to the workshop</button>
+        <span class="seed-label">Seed <strong id="arena-seed"></strong></span>
+        <button id="copy-link">Copy link</button>
+        <span id="tick" class="muted"></span>
+      </div>
+      <table id="leaderboard"></table>
+      <div id="views"></div>
+      <div id="results" hidden></div>
+    </section>
+  </main>
+
+  <script src="Code/dist/rng.js"></script>
+  <script src="Code/dist/generator.js"></script>
+  <script src="Code/dist/vector.js"></script>
+  <script src="Code/dist/fov.js"></script>
+  <script src="Code/dist/preciseshadowcasting.js"></script>
+  <script src="Code/dist/rules.js"></script>
+  <script src="Code/dist/items.js"></script>
+  <script src="Code/dist/seed.js"></script>
+  <script src="Code/dist/level.js"></script>
+  <script src="Code/dist/actions.js"></script>
+  <script src="Code/dist/helpers.js"></script>
+  <script src="Code/dist/sandbox.js"></script>
+  <script src="Code/dist/expedition.js"></script>
+  <script src="Code/dist/render.js"></script>
+  <script src="Code/dist/main.js"></script>
+</body>
+</html>

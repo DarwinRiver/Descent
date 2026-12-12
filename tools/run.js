@@ -1,0 +1,71 @@
+// Runs expeditions headless in Node, for tests and tuning:
+//   node tools/run.js Samples/delver.js [seed ...]       (default: 10 seeds)
+// It loads the game's compiled scripts (Code/dist) and runs each robot in its
+// own context with the same API and loader as the browser's sandbox.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+const SCRIPTS = ['rng', 'generator', 'vector', 'fov', 'preciseshadowcasting', 'rules', 'items', 'seed', 'level',
+    'actions', 'helpers', 'sandbox', 'expedition'];
+
+function loadGame() {
+    const context = vm.createContext({ console, structuredClone, Math, URL, Blob: class {}, Worker: class {} });
+    for (const name of SCRIPTS) {
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'Code/dist', name + '.js'), 'utf8'), context, { filename: name + '.js' });
+    }
+    // Classes and consts aren't properties of the context: fetch them by name.
+    const get = (expr) => vm.runInContext(expr, context);
+    return { context, get };
+}
+
+// A trusted robot, run in its own context (as the worker would run it).
+function localBot(game, code, seed) {
+    const context = vm.createContext({ console: { log() {} } });
+    vm.runInContext(game.get('botApiSource()') + game.get('botLoaderSource()'), context);
+    context.__code = code;
+    context.__seed = seed;
+    const program = vm.runInContext('__loadProgram(__code, __seed)', context);
+    return {
+        async decide(myData) {
+            try {
+                context.__myData = myData;
+                const action = vm.runInContext('JSON.parse(JSON.stringify(__program_run(__myData) ?? null))',
+                    Object.assign(context, { __program_run: (d) => program.run(d) }));
+                return { action, shown: program.shown ? JSON.parse(JSON.stringify(program.shown)) : null };
+            } catch (e) {
+                return { error: String(e && e.message || e) };
+            }
+        },
+        stop() {},
+    };
+}
+
+async function runExpedition(game, code, seedText, name = 'robot') {
+    const Expedition = game.get('Expedition');
+    const hashSeed = game.get('hashSeed');
+    const bot = localBot(game, code, hashSeed(seedText));
+    const e = new Expedition(name, seedText, bot);
+    await e.run();
+    return e;
+}
+
+module.exports = { loadGame, localBot, runExpedition };
+
+if (require.main === module) {
+    (async () => {
+        const [file, ...seeds] = process.argv.slice(2);
+        const code = fs.readFileSync(file, 'utf8');
+        const game = loadGame();
+        const list = seeds.length ? seeds : Array.from({ length: 10 }, (_, i) => `trial-${i + 1}`);
+        let total = 0, depth = 0;
+        for (const seed of list) {
+            const t0 = Date.now();
+            const e = await runExpedition(game, code, seed);
+            total += e.score; depth += e.depth;
+            console.log(`${seed.padEnd(14)} depth ${String(e.depth).padStart(2)}  wealth ${String(e.wealth).padStart(5)}  score ${String(e.score).padStart(6)}  ${e.turns} turns ${Date.now() - t0}ms  ${e.ended.text}`);
+        }
+        console.log(`average depth ${(depth / list.length).toFixed(1)}, average score ${Math.round(total / list.length)}`);
+    })();
+}

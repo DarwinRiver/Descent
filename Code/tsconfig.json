@@ -1,0 +1,14 @@
+{
+  // The game is plain scripts loaded in order by index.html (no modules),
+  // like Advolition. Build with: npx -p typescript tsc -p .
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "module": "commonjs",
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "strict": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

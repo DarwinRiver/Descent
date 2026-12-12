@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 2. Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 3 (updated with what Milestone 1 measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
@@ -76,7 +76,9 @@ The battery is Descent's clock: it's what a robot must watch.
 - `Wait(ticks)` costs 1 energy per 10 ticks (standby), and gains 10 per tick on a Station.
 - At 0 energy, the robot is **stranded** and the expedition ends.
 
-For scale, with the starting kit (bulk 11) a step costs 11 energy, so a full battery is about 700 steps. Crossing a level from Landing to Drop Shaft is roughly 20–45 steps if you know the way, and exploring all of one is roughly 150–250 (with scans). Five levels between Stations: a robot that explores everything runs flat after three or four, and one that only looks for the shaft gets through easily but with nothing to bank. That gap is where good code shows.
+- **Depth pressure.** On Depth *d*, every action costs **1 + 0.1 × (d − 1)** times as much energy: twice as much on Depth 11, three times on Depth 21. Stations stay every 5 levels and the battery stays the same size, so every robot has a depth it can't get past, and better code pushes that depth further down. Without it, a robot that does nothing but walk to each shaft would go down forever (Milestone 1 measured one reaching Depth 354 before the clock ran out).
+
+For scale (measured in Milestone 1), with the starting kit (bulk 11) a step costs 11 energy on Depth 1, so a full battery is about 700 steps. Crossing a level from Landing to Drop Shaft takes about 40 steps (10% of levels take 26 or fewer, 10% take 60 or more). Exploring a whole level costs several times that, mostly in scans. With depth pressure, a robot that never picks anything up runs flat around Depth 30; one that drops its useless-for-now Blaster and Armor reaches about 49.
 
 ### 3.4 Levels are never restocked
 
@@ -86,7 +88,11 @@ A level holds the items it was generated with, plus whatever its monsters carry.
 
 ### 4.1 Levels
 
-Each level is **30×30** tiles, generated from the expedition seed and the depth with the Advolition generator (`generator.ts`, its rooms-and-corridors dungeon), extended with the tiles below. Rules that matter to code:
+Each level is **30×30** tiles, generated from the expedition seed and the depth with the Advolition generator (`generator.ts`, its rooms-and-corridors dungeon), extended with the tiles below.
+
+**The survey plate.** Each Landing has a survey plate that shows the level's **layout** (walls, doors, the Drop Shaft and the Station) but **not what's on it**: loot, and later monsters and traps, are only seen by scanning, as in Advolition. Milestone 1 tried levels with no map first: finding the shaft then cost as much as exploring the whole level, and varied up to 5× between levels, so a robot couldn't budget its energy whatever its code did. With the layout known, the cost of reaching the shaft is exact, and the decision that matters is how much to spend looking for loot. (`rules.surveyShowsMap` switches this off.)
+
+Rules that matter to code:
 - The Landing and the Drop Shaft are at least 20 walking steps apart.
 - On a Station level, the Station is about halfway between them, so banking means crossing half the level first.
 - Room types (from Milestone 4): plain rooms, **vaults** (behind a Locked Door, more and better loot), **turret rooms** (treasure guarded by Sentry Turrets), **nests** (a Brood spawner and its swarm), **shrines** (one device on a pedestal, often trapped).
@@ -328,9 +334,11 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `depth` | number | The current level |
 | `deepest` | number | The deepest level reached (the same as `depth`, since there's no way up) |
 | `energy`, `maxEnergy` | number | Battery level and capacity |
+| `drain` | number | Depth pressure on this level: how many times as much energy each action costs |
 | `gameTime` | number | Ticks left on the expedition clock (counts down, as in Advolition) |
-| `tileMap`, `itemMap`, `scanTime` | as Advolition | For the current level. A new level starts unknown |
-| `landing`, `shaft`, `station` | Vector or None | On the current level, once seen (`station` is `None` on levels without one) |
+| `tileMap`, `itemMap`, `scanTime` | as Advolition | For the current level. `tileMap` starts with the survey plate's layout; `itemMap` is empty and `scanTime` is -1 until a tile is scanned |
+| `landing`, `shaft`, `station` | Vector or None | On the current level, from the survey plate (`station` is `None` on levels without one) |
+| `lastScanPos` | Vector or None | Where the robot last scanned on this level |
 | `nextStation` | number | The depth of the next Station at or below this level |
 | `vault` | Item[] | Items banked so far |
 | `monsterMap[x][y]` | number | ID of the monster seen at x, y, or -1 (Milestone 3) |
@@ -344,8 +352,10 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 
 | Helper | Returns |
 |---|---|
-| `energy_to(my, target, extra_bulk=0)` | About how much energy walking to `target` takes, by the known route (or through unseen tiles if there's none), at the current bulk plus `extra_bulk` |
-| `energy_to_station(my, extra_bulk=0, start=None)` | About how much energy it takes to reach the next Station from here (or from `start`): to this level's shaft (if known; otherwise a typical crossing), down, a typical crossing of each level in between, and half a crossing on the Station level. On a Station level, it's the walk to the Station |
+| `drain_at(my, depth)` | Depth pressure on that level |
+| `step_energy(my, extra_bulk=0)` | Energy for one step here, at the current bulk plus `extra_bulk` |
+| `energy_to(my, target, extra_bulk=0)` | About how much energy walking to `target` takes, by the known route, at the current bulk plus `extra_bulk` |
+| `energy_to_station(my, extra_bulk=0, start=None)` | About how much energy it takes to reach the next Station from here (or from `start`): to this level's shaft, down, a typical crossing of each level in between, and half a crossing on the Station level, each at its own depth's drain. On a Station level, until the robot has been to its Station, it's the walk there |
 | `can_afford(my, target, extra_bulk=0, margin=1.3, spare=200)` | `True` if there's energy to go to `target` (picking up `extra_bulk` there) and still reach the next Station. The Descent counterpart of `has_time` |
 | `should_move_on(my, margin=1.3, spare=200)` | `True` when it's time to stop exploring this level and head down (or to the Station) |
 | `way_down(my)` | This level's Drop Shaft if known, else `None` |
@@ -362,6 +372,7 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | Step | What it does |
 |---|---|
 | `gear_up(my)` | Equips the Scanner, Armor and Blaster, if carried and not equipped |
+| `scan_when_useful(my, min_unseen=4)` | Scans if the robot hasn't scanned from here and enough unseen ground is in range |
 | `bank(my)` | On a Station with loot: `Send`s it, one item a turn |
 | `recharge(my, up_to=None)` | On a Station below `up_to` energy (default: full): `Wait`s to charge |
 | `pick_up_here(my, min_worth=1)` | Takes the most valuable item here worth at least `min_worth`, if there's room |
@@ -438,14 +449,14 @@ When an expedition ends:
 
 - **Depth** = the deepest level reached.
 - **Wealth** = the total worth of the items in the vault.
-- **Descent score** = Wealth + 25 × Depth². The square makes each level worth more than the last: Depth 10 is worth 2,500, Depth 20 is worth 10,000. Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows.
+- **Descent score** = Wealth + 10 × Depth². The square makes each level worth more than the last: Depth 10 is worth 1,000, Depth 30 is worth 9,000. Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows. (Draft 2 had 25 × Depth²; Milestone 1 showed that this made banking almost worthless next to depth, so a robot that never picked anything up won.)
 
 | Expedition | Wealth | Depth | Score |
 |---|---|---|---|
-| Scourer: explores everything, strands on Depth 4 | 0 | 4 | 400 |
-| Careful: banks at Depth 5, destroyed on Depth 7 | 650 | 7 | 1,875 |
-| Diver: shafts only, banks little, strands on Depth 12 | 300 | 12 | 3,900 |
-| Strong: banks at every Station, destroyed on Depth 17 | 6,400 | 17 | 13,625 |
+| First Steps sample: walks to every shaft, picks up nothing (Milestone 1 average) | 0 | 30 | 9,191 |
+| Diver sample: grabs loot on Station levels only | 2,355 | 29 | 10,724 |
+| Delver sample: searches each Station level while it can afford to | 3,861 | 29 | 12,221 |
+| Collects on every level, carrying loot through several levels before banking | ~1,500 | 18 | ~4,900 |
 
 The **expedition recap** after every run tells the story, in the spirit of Advolition's Test against report: how it ended ("Stranded on Depth 4, 3 levels short of a Station, carrying 240 worth"), how much energy went on walking, scanning, waiting and fighting, the loot it saw and left behind, and a tip that points at the biggest problem and the lesson that fixes it ("Ran flat between Stations: use `should_move_on` to stop exploring sooner").
 
@@ -525,7 +536,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 
 ### 15.1 Milestones
 
-1. **The descent.** Levels from (seed, depth) with Landing, Shaft and Stations; energy; `Descend`, `Send`, `Wait`; vault and score; death stops the game; seeds (random or typed, shareable link); JavaScript robots in the sandbox; Expedition and Race (2–4 robots side by side) views; depth gauge; recap; sample robots; a headless test runner.
+1. **The descent.** *(Done.)* Levels from (seed, depth) with Landing, Shaft and Stations; the survey plate; energy and depth pressure; `Descend`, `Send`, `Wait`; vault and score; death stops the game; seeds (random or typed, shareable link); JavaScript robots in the sandbox; Expedition and Race (2–4 robots side by side) views; depth gauge; recap with tips; three sample robots; a headless runner, tests and a measuring tool.
 2. **Python and Trials.** Python robots (`from descent import *`), helper parity, Trials with seed-by-seed comparison, lessons 0–4.
 3. **Monsters.** Monster programs in a worker; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise; weapon range and energy; the Bestiary.
 4. **Devices.** `Use`, the device table, traps and the Sensor, unknown devices and the Analyzer, room types.
@@ -536,20 +547,28 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 
 ## 16. Balance targets
 
-On 50 trial seeds:
+Measured in Milestone 1 (no monsters), on 20 seeds (`node tools/run.js Samples/delver.js`):
 
-| Robot | Average depth | Average score | How it usually ends |
+| Robot | Average depth | Average banked | Average score |
 |---|---|---|---|
-| Lesson 1 (Delver) | 6–8 (no monsters) / 3–4 (with) | ~1,000 | Stranded |
-| Lesson 4 (Budgeter) | 8–10 | ~3,000 | Destroyed by the first Warden it can't beat |
-| Lesson 7 (Warden-breaker) | 12–15 | ~7,000 | Destroyed deep |
-| A strong player robot | 18+ | 12,000+ | Destroyed deep |
+| First Steps (walks to every shaft) | 30.1 (24–35) | 0 | 9,191 |
+| Diver | 28.8 (24–35) | 2,355 | 10,724 |
+| Delver | 28.8 (24–35) | 3,861 | 12,221 |
 
-Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank little, and score below a balanced one; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
+Every expedition ends stranded: depth pressure always wins in the end, and the question is how deep. Without monsters, the Blaster and Armor are dead weight, so a robot that drops them goes much deeper (about 49). Once monsters arrive (Milestone 3), the targets are:
+
+| Robot | Average depth | How it usually ends |
+|---|---|---|
+| Lesson 1 | 4–6 | Destroyed by the first monster it can't beat |
+| Lesson 4 (Budgeter) | 8–10 | Destroyed by the first Warden |
+| Lesson 7 (Warden-breaker) | 15–20 | Stranded or destroyed deep |
+| A strong player robot | 25+ | Stranded deep |
+
+Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank nothing, and score below one that banks well; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
 
 ## 17. Open questions
 
-1. **Station spacing.** Every 5 levels, with 8,000 energy, is a first guess. Milestone 1's headless runner will measure how far the sample robots get, so it can be tuned with numbers.
+1. **Survey plate and depth pressure** (added in Milestone 1, see §3.3 and §4.1). Both are rules settings (`surveyShowsMap`, `depthDrain`), so they're easy to change if the game feels better without them.
 2. **Shared dungeon rules.** In the shared mode, should robots be able to shoot each other (Advolition-style rivals), or only race (no robot damage), or both as a setting?
 3. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too?
 4. **Map size.** 30×30 keeps a level on screen, even with four side by side. Deeper bands could grow to 40×40.

@@ -1,0 +1,139 @@
+/**
+ * Draws an expedition: the level as it really is (dimmed where the robot
+ * hasn't scanned), its loot, the robot and its plan, and the depth gauge.
+ */
+
+const COLOURS: { [name: string]: string } = {
+    red: '#e5484d', vermilion: '#f0643c', orange: '#f5932a', gold: '#e9c03c', lime: '#a3d93f', green: '#4cc471',
+    teal: '#2fc2b0', cyan: '#3cc8e6', sky: '#5aaaf5', blue: '#4a7cf0', indigo: '#7468f0', violet: '#a35cf0',
+    magenta: '#df5ad0', pink: '#f27ba8',
+};
+const DEFAULT_COLOURS = ['teal', 'vermilion', 'gold', 'violet'];
+
+const TILE_PX = 16;
+
+function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, showPlan: boolean) {
+    const n = e.level.size;
+    const px = TILE_PX;
+    if (canvas.width !== n * px) { canvas.width = n * px; canvas.height = n * px; }
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#0b0d10';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+        const tile = e.level.tiles[x][y];
+        const seen = e.scanTime[x][y] >= 0;
+        const X = x * px, Y = y * px;
+        if (tile === WALL) {
+            // Only walls that touch open ground are drawn, so rooms stand out.
+            let edge = false;
+            for (let dx = -1; dx <= 1 && !edge; dx++) for (let dy = -1; dy <= 1; dy++) if (e.level.isWalkable(x + dx, y + dy)) { edge = true; break; }
+            if (edge) { g.fillStyle = seen ? '#4a5260' : '#2b3038'; g.fillRect(X, Y, px, px); }
+            continue;
+        }
+        g.fillStyle = seen ? '#2a3039' : '#171b21';
+        g.fillRect(X, Y, px, px);
+        if (tile === DOOR) {
+            // A door: a bar across the gap, along the wall it's set in.
+            g.fillStyle = seen ? '#9a6b3c' : '#5a4330';
+            const across = e.level.isWalkable(x - 1, y) || e.level.isWalkable(x + 1, y);
+            if (across) g.fillRect(X + px / 2 - 2, Y + 1, 4, px - 2);
+            else g.fillRect(X + 1, Y + px / 2 - 2, px - 2, 4);
+        } else if (tile === LANDING) {
+            glyph(g, '<', X, Y, '#8fb8ff');
+        } else if (tile === SHAFT) {
+            g.fillStyle = '#000';
+            g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+            glyph(g, '>', X, Y, '#ffcf5a');
+        } else if (tile === STATION) {
+            g.fillStyle = '#3cc8e6';
+            g.beginPath();
+            g.moveTo(X + px / 2, Y + 1); g.lineTo(X + px - 1, Y + px / 2); g.lineTo(X + px / 2, Y + px - 1); g.lineTo(X + 1, Y + px / 2);
+            g.closePath(); g.fill();
+        }
+    }
+
+    // Loot: what's really there. Faded where the robot hasn't seen it.
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+        const items = e.level.items[x][y];
+        if (items.length === 0) continue;
+        const seen = e.itemMap[x][y].length > 0;
+        const treasure = items.some(i => i.isTreasure);
+        g.globalAlpha = seen ? 1 : 0.35;
+        const cx = x * px + px / 2, cy = y * px + px / 2;
+        if (treasure) {
+            g.fillStyle = '#ffd34d';
+            g.beginPath(); g.moveTo(cx, cy - 5); g.lineTo(cx + 5, cy); g.lineTo(cx, cy + 5); g.lineTo(cx - 5, cy); g.closePath(); g.fill();
+        } else {
+            g.fillStyle = '#b9c2cf';
+            g.fillRect(cx - 3, cy - 3, 6, 6);
+        }
+        if (items.length > 1) { g.fillStyle = '#fff'; g.font = '9px system-ui'; g.fillText(String(items.length), x * px + px - 6, y * px + 9); }
+        g.globalAlpha = 1;
+    }
+
+    // The robot's plan: its route and note.
+    if (showPlan && e.shown && e.shown.target && !e.ended) {
+        let route: { x: number, y: number }[] = [];
+        try { route = findPath(e.myData(), e.shown.target); } catch (err) { route = []; }
+        g.strokeStyle = colour; g.lineWidth = 2; g.setLineDash([3, 4]);
+        g.beginPath();
+        g.moveTo(e.pos.x * px + px / 2, e.pos.y * px + px / 2);
+        for (const p of route) g.lineTo(p.x * px + px / 2, p.y * px + px / 2);
+        g.stroke(); g.setLineDash([]);
+        g.beginPath(); g.arc(e.shown.target.x * px + px / 2, e.shown.target.y * px + px / 2, 5, 0, Math.PI * 2); g.stroke();
+    }
+
+    // The robot.
+    const rx = e.pos.x * px + px / 2, ry = e.pos.y * px + px / 2;
+    g.fillStyle = e.ended ? '#555' : colour;
+    g.beginPath(); g.arc(rx, ry, px / 2 - 1, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke();
+    if (e.ended) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.moveTo(rx - 5, ry - 5); g.lineTo(rx + 5, ry + 5); g.moveTo(rx + 5, ry - 5); g.lineTo(rx - 5, ry + 5); g.stroke(); }
+
+    if (showPlan && e.shown && e.shown.note && !e.ended) {
+        g.font = '11px system-ui';
+        const w = g.measureText(e.shown.note).width + 8;
+        const bx = Math.min(Math.max(rx - w / 2, 2), canvas.width - w - 2), by = Math.max(ry - px - 12, 2);
+        g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(bx, by, w, 15);
+        g.fillStyle = '#fff'; g.fillText(e.shown.note, bx + 4, by + 11);
+    }
+}
+
+function glyph(g: CanvasRenderingContext2D, text: string, X: number, Y: number, colour: string) {
+    g.fillStyle = colour;
+    g.font = `bold ${TILE_PX - 2}px monospace`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, X + TILE_PX / 2, Y + TILE_PX / 2 + 1);
+    g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+}
+
+/** The depth gauge: every level reached, with Stations, how much of each was seen, and where the robot is. */
+function drawGauge(canvas: HTMLCanvasElement, e: Expedition, colour: string) {
+    const height = canvas.height, width = canvas.width;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#0b0d10'; g.fillRect(0, 0, width, height);
+    const shown = Math.max(10, Math.ceil((e.depth + 2) / 5) * 5);
+    const row = height / shown;
+    const every = e.rules.stationEvery;
+    for (let d = 1; d <= shown; d++) {
+        const y = (d - 1) * row;
+        const record = e.levels.find(l => l.depth === d);
+        g.fillStyle = record ? '#2a3039' : '#15181d';
+        g.fillRect(14, y + 1, width - 16, row - 2);
+        if (record) {
+            const explored = d === e.depth ? e.exploredShare() : record.explored;
+            g.fillStyle = colour; g.globalAlpha = 0.55;
+            g.fillRect(14, y + 1, (width - 16) * explored, row - 2);
+            g.globalAlpha = 1;
+        }
+        if (d % every === 0) {
+            g.fillStyle = '#3cc8e6';
+            const cy = y + row / 2;
+            g.beginPath(); g.moveTo(6, cy - 4); g.lineTo(10, cy); g.lineTo(6, cy + 4); g.lineTo(2, cy); g.closePath(); g.fill();
+        }
+        if (d === e.depth) { g.strokeStyle = e.ended ? '#ff6b6b' : '#fff'; g.lineWidth = 2; g.strokeRect(14, y + 1, width - 16, row - 2); }
+    }
+    g.fillStyle = '#9aa1ab'; g.font = '10px system-ui';
+    g.fillText(`D${e.depth}`, 14, height - 3);
+}

@@ -1,0 +1,61 @@
+"use strict";
+/**
+ * The actions a robot's run(myData) can return. Advolition's actions keep
+ * their names; Descend, Send and Wait are new.
+ */
+class Action {
+    command = '';
+    target = null;
+    item = '';
+    index = -1; // which copy of the item: its place in the list, or -1 for the default choice
+    message = '';
+    ticks = 0;
+}
+class Move extends Action {
+    constructor(destination) { super(); this.command = 'move'; this.target = destination; }
+}
+class Scan extends Action {
+    constructor() { super(); this.command = 'scan'; }
+}
+class Take extends Action {
+    constructor(item, index) { super(); this.command = 'take'; this.item = item; if (index !== undefined)
+        this.index = index; }
+}
+class Drop extends Action {
+    constructor(item, index) { super(); this.command = 'drop'; this.item = item; if (index !== undefined)
+        this.index = index; }
+}
+class Equip extends Action {
+    constructor(item, index) { super(); this.command = 'equip'; this.item = item; if (index !== undefined)
+        this.index = index; }
+}
+class Unequip extends Action {
+    constructor(item, index) { super(); this.command = 'unequip'; this.item = item; if (index !== undefined)
+        this.index = index; }
+}
+class Attack extends Action {
+    constructor(target) { super(); this.command = 'attack'; this.target = target; }
+}
+class Say extends Action {
+    constructor(message) { super(); this.command = 'say'; this.message = message; }
+}
+class Descend extends Action {
+    constructor() { super(); this.command = 'descend'; }
+}
+class Send extends Action {
+    constructor(item, index) { super(); this.command = 'send'; this.item = item; if (index !== undefined)
+        this.index = index; }
+}
+class Wait extends Action {
+    constructor(ticks) { super(); this.command = 'wait'; this.ticks = ticks; }
+}
+/** The base class for a robot written as a class (a plain run function works too). */
+class Program {
+    shown = null;
+    run(myData) { return new Scan(); }
+    // Shows the robot's plan in the arena: its route to `target` and `note`
+    // above the robot. It stays until changed; show(null) clears it.
+    show(target, note = '') {
+        this.shown = { target: target ? { x: target.x, y: target.y } : null, note: String(note).slice(0, 40) };
+    }
+}
