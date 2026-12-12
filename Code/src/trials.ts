@@ -1,0 +1,158 @@
+/**
+ * Trials: one robot on 10 (or 50) seeds made from a seed phrase, at full
+ * speed with nothing drawn, and a seed-by-seed comparison with the robot's
+ * previous version on the same seeds. (Advolition's "Test against", for one
+ * player.) The phrase stays fixed until the player changes it, so two
+ * versions of a robot are always compared on the same dungeons.
+ */
+
+interface TrialResult {
+    seed: string;
+    depth: number;
+    wealth: number;
+    score: number;
+    ended: EndReason;
+    text: string;
+    errors: number;
+    firstError: string;
+}
+
+interface TrialRun {
+    name: string;
+    phrase: string;
+    count: number;
+    codeHash: number;
+    when: number;         // Date.now()
+    results: TrialResult[];
+}
+
+interface TrialSummary {
+    mean: number;
+    error: number;        // standard error of the mean
+    depth: number;
+    wealth: number;
+    endings: Map<EndReason, number>;
+}
+
+interface TrialComparison {
+    better: number;       // seeds where the new version scored higher
+    worse: number;
+    same: number;
+    meanDifference: number;
+    error: number;        // standard error of the mean difference (paired by seed)
+    verdict: string;
+}
+
+const TRIAL_STORE = 'descent.trials';
+const TRIAL_PHRASE_STORE = 'descent.trialPhrase';
+const TRIAL_LANES = 3;    // expeditions run at once
+
+/** The trial seeds made from a phrase, such as "ember-falls-417 #1". */
+function trialSeeds(phrase: string, count: number): string[] {
+    return Array.from({ length: count }, (_, i) => `${phrase.trim()} #${i + 1}`);
+}
+
+function summarize(results: TrialResult[]): TrialSummary {
+    const n = results.length;
+    const mean = results.reduce((s, r) => s + r.score, 0) / n;
+    const variance = n > 1 ? results.reduce((s, r) => s + (r.score - mean) ** 2, 0) / (n - 1) : 0;
+    const endings = new Map<EndReason, number>();
+    for (const r of results) endings.set(r.ended, (endings.get(r.ended) || 0) + 1);
+    return {
+        mean, error: Math.sqrt(variance / n),
+        depth: results.reduce((s, r) => s + r.depth, 0) / n,
+        wealth: results.reduce((s, r) => s + r.wealth, 0) / n,
+        endings,
+    };
+}
+
+/**
+ * Compares two runs on the same seeds. The verdict uses the paired
+ * differences: a change is "clear" when the mean difference is more than
+ * twice its standard error.
+ */
+function compareTrials(now: TrialResult[], before: TrialResult[]): TrialComparison {
+    const differences = now.map((r, i) => r.score - before[i].score);
+    const n = differences.length;
+    const better = differences.filter(d => d > 0).length, worse = differences.filter(d => d < 0).length;
+    const meanDifference = differences.reduce((s, d) => s + d, 0) / n;
+    const variance = n > 1 ? differences.reduce((s, d) => s + (d - meanDifference) ** 2, 0) / (n - 1) : 0;
+    const error = Math.sqrt(variance / n);
+    let verdict: string;
+    if (better + worse === 0) verdict = 'it played exactly as before on every seed';
+    else if (meanDifference > 2 * error) verdict = 'a clear improvement';
+    else if (meanDifference < -2 * error) verdict = 'clearly worse';
+    else verdict = n < 50 ? 'no clear difference yet: run 50 trials to settle it' : 'no clear difference';
+    return { better, worse, same: n - better - worse, meanDifference, error, verdict };
+}
+
+/** A short hash of a program's text, to tell versions apart. */
+function codeHash(code: string): number {
+    return hashSeed(code.replace(/\s+/g, ' '));
+}
+
+// Stored runs: for each robot name, phrase and count, the latest run and
+// the one before it with different code.
+interface StoredTrials { [key: string]: { latest: TrialRun, previous: TrialRun | null } }
+
+function loadStoredTrials(): StoredTrials {
+    try { return JSON.parse(localStorage.getItem(TRIAL_STORE) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function trialKey(name: string, phrase: string, count: number) {
+    return `${name}\n${phrase.trim().toLowerCase()}\n${count}`;
+}
+
+/**
+ * Stores a run and returns the run to compare it with: the previous version
+ * of the robot on the same seeds (or, if the code hasn't changed, the
+ * version before that), or null.
+ */
+function storeTrialRun(run: TrialRun): TrialRun | null {
+    const stored = loadStoredTrials();
+    const key = trialKey(run.name, run.phrase, run.count);
+    const old = stored[key];
+    let previous: TrialRun | null = null;
+    if (old) previous = old.latest.codeHash !== run.codeHash ? old.latest : old.previous;
+    stored[key] = { latest: run, previous };
+    // Keep the 40 most recent robots' runs.
+    const keys = Object.keys(stored).sort((a, b) => stored[b].latest.when - stored[a].latest.when);
+    for (const k of keys.slice(40)) delete stored[k];
+    try { localStorage.setItem(TRIAL_STORE, JSON.stringify(stored)); } catch (e) { /* storage may be off */ }
+    return previous;
+}
+
+/**
+ * Runs the trials, TRIAL_LANES expeditions at a time. Each lane keeps its
+ * sandbox between expeditions (quicker for Python). onProgress is called
+ * after each expedition; shouldStop() ends the run early.
+ */
+async function runTrials(code: string, name: string, seeds: string[],
+    onProgress: (done: number, result: TrialResult) => void, shouldStop: () => boolean = () => false): Promise<TrialResult[]> {
+    const results: TrialResult[] = new Array(seeds.length);
+    let next = 0, done = 0;
+    const lane = async () => {
+        let bot: SandboxedBot | null = null;
+        try {
+            while (next < seeds.length && !shouldStop()) {
+                const i = next++;
+                const seed = seeds[i];
+                bot = await SandboxedBot.again(bot, code, hashSeed(seed));
+                const errors: string[] = [];
+                const counted: Bot = {
+                    decide: async (d: any) => { const r = await bot!.decide(d); if (r.error) errors.push(r.error); return r; },
+                    stop: () => {},
+                };
+                const e = new Expedition(name, seed, counted);
+                while (!e.ended && !shouldStop()) await e.run(e.time + 5000);
+                if (!e.ended) break;
+                results[i] = { seed, depth: e.depth, wealth: e.wealth, score: e.score, ended: e.ended.reason, text: e.ended.text, errors: errors.length, firstError: errors[0] || '' };
+                onProgress(++done, results[i]);
+            }
+        } finally {
+            bot?.stop();
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(TRIAL_LANES, seeds.length) }, lane));
+    return results;
+}

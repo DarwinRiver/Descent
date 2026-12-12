@@ -1,0 +1,55 @@
+# Lesson 2: Collector
+#
+# @name Lesson 2: Collector
+# @description Scans each level as it lands and picks up loot near its way
+#   down, then charges at Stations as before.
+# @designer Descent lessons
+# @version 1.0
+# @colour gold
+#
+# The survey plate shows each level's layout, but not its loot. To see loot,
+# the robot equips its Scanner and scans (Scan(), 5 extra energy). What it
+# has seen is in my.itemMap[x][y]. (It equips its Armor and Blaster too:
+# monsters are coming.)
+#
+# New helpers:
+#   gear_up(my)            equips the Scanner, Armor and Blaster (a turn each)
+#   scan_when_useful(my)   scans if there's new ground in range
+#   pick_up_here(my)       takes the best item on this tile
+#   best_item(my, max_steps=12)  the best loot within 12 steps: it has
+#                          pos, item, steps and value, or it's None
+#   go_to(my, pos, note)   one step towards pos (and shows the plan)
+#   head_down(my)          to the Station (if this level has one to visit)
+#                          or the shaft, and down it
+#
+# But watch the "Carrying" number: loot only counts when it's banked at a
+# Station (lesson 3), and every item makes each step slower and costlier.
+#
+# TRY THIS
+#   - Change max_steps. Does it get as deep with 30?
+#   - Compare its depth with Lesson 1's on the same seed (add both robots).
+
+from descent import *
+
+
+def run(my):
+    action = gear_up(my)
+    if action:
+        return action
+
+    if on_station(my) and my.energy < my.maxEnergy:
+        return Wait(100)
+
+    take = pick_up_here(my)
+    if take:
+        return take
+
+    scan = scan_when_useful(my)
+    if scan:
+        return scan
+
+    best = best_item(my, max_steps=12)
+    if best:
+        return go_to(my, best.pos, best.item.name)
+
+    return head_down(my)

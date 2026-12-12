@@ -100,3 +100,17 @@ select, input[type=text] {
 #results { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 #results table { border-collapse: collapse; }
 #results td, #results th { padding: 4px 16px 4px 0; text-align: left; }
+
+/* Trials */
+.slot-head .language { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.slot-head .language:empty { display: none; }
+#trials { margin: 14px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+#trials h3 { margin: 0 0 8px; }
+#trials progress { width: 240px; }
+#trials .verdict strong { color: var(--text, inherit); }
+.trial-table { border-collapse: collapse; font-size: 14px; }
+.trial-table td, .trial-table th { padding: 3px 14px 3px 0; text-align: left; vertical-align: top; }
+.trial-table td.up { color: #4cc471; }
+.trial-table td.down { color: #ff8f8f; }
+.trial-table .error { font-size: 12px; }
+.trial-table button.watch { padding: 2px 8px; font-size: 12px; }

@@ -7,22 +7,34 @@ Descent builds on the engine, rules and robot API of [Advolition](https://github
 
 - **[Game design](Design/DESIGN.md)**: the expedition, the dungeon and its depth bands, monsters as programs, items and devices, the robot API, scoring, modes, and the plan for building it.
 
-## Playing (Milestone 1)
+## Playing (Milestone 2)
 Play it at https://ludocia.github.io/Descent/, or open `index.html` from a local web server (`python3 -m http.server` in this folder, then http://localhost:8000). The page loads the sample robots with `fetch`, so opening the file directly won't load them.
 
-1. **Pick robots.** The workshop starts with the Delver sample. **Load sample…** swaps in another (Delver, Diver, First Steps), **Load file** loads a `.js` robot, and **Add robot** adds up to four for a race. Edit the code in place; it's kept in your browser.
+1. **Pick robots.** The workshop starts with the Delver sample. **Load sample…** swaps in another sample or a lesson, in Python or JavaScript; **Load file** loads a `.py` or `.js` robot, and **Add robot** adds up to four for a race. Edit the code in place; it's kept in your browser.
 2. **Pick a seed**, or leave it empty for a random one. The same seed always makes the same dungeon.
 3. **Launch.** Each robot gets its own copy of the dungeon, side by side. The map shows the level as it really is: dim where the robot hasn't scanned, with loot it hasn't seen faded. The column beside it is the depth gauge (Stations are ◆), and the bar below is its energy; the white line marks about what it needs to reach the next Station.
 4. When every expedition has ended, the results say who went deepest and banked most, with a recap and a tip for each robot. **Copy link** shares the seed.
+5. **Run trials** on a robot to play it on 10 (or 50) seeds made from the **trial seeds** phrase. Change the code and run the trials again: the report compares the two versions seed by seed and says whether the change is a clear improvement. **Watch** replays any of the seeds.
 
-Milestone 1 has no monsters yet, and robots are written in JavaScript; Python robots come in Milestone 2. See the design's §15.1 for the milestones.
+There are no monsters yet: they come in Milestone 3. See the design's §15.1 for the milestones.
 
 ## Writing a robot
-A robot is a JavaScript file with a function `run(myData)` that returns an action, as in Advolition. **Writing a robot** at the bottom of the workshop lists the actions, `myData` and the helpers. The samples in [Samples](Samples) are commented, with things to try:
+A robot is a Python or JavaScript file with a function `run` that returns an action, as in Advolition:
 
-- [first-steps.js](Samples/first-steps.js): the simplest robot. It walks to each shaft and never picks anything up.
-- [diver.js](Samples/diver.js): dives, and grabs loot on Station levels.
-- [delver.js](Samples/delver.js): dives, and searches each Station level for loot while it can afford to.
+```python
+from descent import *
+
+def run(my):
+    return gear_up(my) or bank(my) or recharge(my) or head_down(my)
+```
+
+Python robots run in the browser with Pyodide. The [descent library](Python/descent.py) gives them every helper in snake_case (`head_down`, `best_item(my, min_worth=20, affordable=True)`), and calls the same JavaScript helpers, so a Python robot plays exactly as its JavaScript twin. **Writing a robot** at the bottom of the workshop lists the actions, `my` and the helpers.
+
+The [lessons](Samples/lessons) start from scratch and add one idea each, in both languages: 0 First steps, 1 Recharger, 2 Collector, 3 Banker, 4 Budgeter. The samples in [Samples](Samples) are commented, with things to try:
+
+- [first-steps](Samples/first-steps.py): the simplest robot. It walks to each shaft and never picks anything up.
+- [diver](Samples/diver.py): dives, and grabs loot on Station levels.
+- [delver](Samples/delver.py): dives, and searches each Station level for loot while it can afford to.
 
 ## Building and testing
 The game is TypeScript in `Code/src`, compiled to `Code/dist`, which `index.html` loads directly:
@@ -47,4 +59,8 @@ node tools/run.js Samples/delver.js
 node tools/measure.js 20
 ```
 
-`test.js` checks the engine (levels depend only on the seed and depth, the same code on the same seed always plays out the same, Stations, banking, depth pressure, how expeditions end). `run.js` runs a robot on 10 seeds (or the seeds you list) and prints how each expedition ended. `measure.js` measures how much crossing a level costs, which sets `typicalCrossing` in `Code/src/rules.ts`, where all the game's settings are.
+```bash
+node tools/pyparity.js Samples/delver.js Samples/delver.py trial-1 trial-2
+```
+
+`test.js` checks the engine (levels depend only on the seed and depth, the same code on the same seed always plays out the same, Stations, banking, depth pressure, how expeditions end). `run.js` runs a robot on 10 seeds (or the seeds you list) and prints how each expedition ended. `measure.js` measures how much crossing a level costs, which sets `typicalCrossing` in `Code/src/rules.ts`, where all the game's settings are. `pyparity.js` plays a JavaScript robot and its Python twin on the same seeds in Chromium (with Playwright) and checks they make the same move every turn; it also reports how long Python takes to start and to decide.

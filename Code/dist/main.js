@@ -3,11 +3,26 @@
  * The page: the workshop (robots and the seed), and the arena, where one
  * robot's expedition, or a race of up to four, plays out side by side.
  */
-const SAMPLES = [
-    { file: 'Samples/delver.js', label: 'Delver (explores while it can afford to)' },
-    { file: 'Samples/diver.js', label: 'Diver (goes for depth)' },
-    { file: 'Samples/first-steps.js', label: 'First steps (the simplest robot)' },
+const LESSONS = [
+    ['lesson0-first-steps', 'Lesson 0: First steps'],
+    ['lesson1-recharger', 'Lesson 1: Recharger'],
+    ['lesson2-collector', 'Lesson 2: Collector'],
+    ['lesson3-banker', 'Lesson 3: Banker'],
+    ['lesson4-budgeter', 'Lesson 4: Budgeter'],
 ];
+const SAMPLES = [
+    ...['js', 'py'].flatMap(ext => [
+        { file: `Samples/delver.${ext}`, label: 'Delver (explores while it can afford to)', group: ext },
+        { file: `Samples/diver.${ext}`, label: 'Diver (goes for depth)', group: ext },
+        { file: `Samples/first-steps.${ext}`, label: 'First steps (the simplest robot)', group: ext },
+    ]),
+    ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
+];
+const SAMPLE_GROUPS = [['js', 'Samples (JavaScript)'], ['py', 'Samples (Python)'], ['lessons-py', 'Lessons (Python)'], ['lessons-js', 'Lessons (JavaScript)']];
+function sampleOptions() {
+    return SAMPLE_GROUPS.map(([group, title]) => `<optgroup label="${title}">${SAMPLES.filter(s => s.group === group)
+        .map(s => `<option value="${s.file}">${s.label}</option>`).join('')}</optgroup>`).join('');
+}
 const MAX_ROBOTS = 4;
 const TICKS_PER_SECOND = 60; // at 1×
 const STORE = 'descent.robots';
@@ -43,8 +58,10 @@ function renderSlots() {
         div.innerHTML = `
             <div class="slot-head">
                 <span class="slot-name"></span>
-                <select class="sample"><option value="">Load sample…</option>${SAMPLES.map(s => `<option value="${s.file}">${s.label}</option>`).join('')}</select>
-                <label class="button">Load file<input type="file" accept=".js,.txt" hidden></label>
+                <span class="language"></span>
+                <select class="sample"><option value="">Load sample…</option>${sampleOptions()}</select>
+                <label class="button">Load file<input type="file" accept=".js,.py,.txt" hidden></label>
+                <button class="trial" title="Run this robot on the trial seeds and compare it with its previous version">Run trials</button>
                 <button class="remove danger">Remove</button>
             </div>
             <textarea spellcheck="false" autocomplete="off" aria-label="Robot code"></textarea>
@@ -52,6 +69,9 @@ function renderSlots() {
         const name = div.querySelector('.slot-name');
         const text = div.querySelector('textarea');
         const error = div.querySelector('.error');
+        const language = div.querySelector('.language');
+        const showLanguage = () => { language.textContent = slot.code.trim() ? (isPython(slot.code) ? 'Python' : 'JavaScript') : ''; };
+        showLanguage();
         name.textContent = robotName(slot.code, i);
         text.value = slot.code;
         error.textContent = slot.error;
@@ -60,6 +80,7 @@ function renderSlots() {
             slot.error = '';
             error.textContent = '';
             name.textContent = robotName(slot.code, i);
+            showLanguage();
             div.style.setProperty('--slot-colour', robotColour(slot.code, i));
             saveSlots();
         });
@@ -94,6 +115,7 @@ function renderSlots() {
             saveSlots();
             renderSlots();
         });
+        div.querySelector('.trial').addEventListener('click', () => startTrials(i));
         div.querySelector('.remove').addEventListener('click', () => {
             slots.splice(i, 1);
             saveSlots();
@@ -135,7 +157,8 @@ let busy = false;
 let stopped = true;
 let skipUntil = null;
 let lastFrame = 0;
-async function launch() {
+let lastOnly = null; // the slot launched on its own (from Trials), or null for all
+async function launch(only = null) {
     $('launch-error').textContent = '';
     const typed = $('seed').value.trim();
     seedText = typed || randomSeedText();
@@ -154,7 +177,7 @@ async function launch() {
     const loaded = [];
     for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
-        if (!slot.code.trim())
+        if (!slot.code.trim() || (only !== null && i !== only))
             continue;
         try {
             const bot = await SandboxedBot.load(slot.code, hashSeed(seedText));
@@ -177,6 +200,7 @@ async function launch() {
         $('launch-error').textContent = 'No robot could start: see the messages above.';
         return;
     }
+    lastOnly = only;
     startArena(loaded);
 }
 function startArena(list) {
@@ -327,14 +351,130 @@ function showResults() {
         ${sorted.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(r.expedition.ended.text)}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
-    $('again').addEventListener('click', () => { $('seed').value = seedText; launch(); });
-    $('again-new').addEventListener('click', () => { $('seed').value = ''; launch(); });
+    $('again').addEventListener('click', () => { $('seed').value = seedText; launch(lastOnly); });
+    $('again-new').addEventListener('click', () => { $('seed').value = ''; launch(lastOnly); });
     $('results-back').addEventListener('click', backToWorkshop);
 }
 function backToWorkshop() {
     stopAll();
     $('arena').hidden = true;
     $('setup').hidden = false;
+}
+// ------------------------------------------------------------------ trials
+let trialsRunning = false;
+let trialsStop = false;
+/** The trial phrase: the one the player chose, else a random one kept from now on. */
+function storedTrialPhrase() {
+    let phrase = '';
+    try {
+        phrase = localStorage.getItem(TRIAL_PHRASE_STORE) || '';
+    }
+    catch (e) { /* storage may be off */ }
+    if (!phrase) {
+        phrase = randomSeedText();
+        try {
+            localStorage.setItem(TRIAL_PHRASE_STORE, phrase);
+        }
+        catch (e) { /* storage may be off */ }
+    }
+    return phrase;
+}
+function setTrialButtons(disabled) {
+    document.querySelectorAll('#slots button.trial').forEach(b => { b.disabled = disabled; });
+}
+async function startTrials(index) {
+    if (trialsRunning)
+        return;
+    const slot = slots[index];
+    if (!slot || !slot.code.trim())
+        return;
+    const phraseBox = $('trial-phrase');
+    if (!phraseBox.value.trim()) {
+        phraseBox.value = randomSeedText();
+        phraseBox.dispatchEvent(new Event('change'));
+    }
+    const phrase = phraseBox.value.trim();
+    const count = Number($('trial-count').value);
+    const name = robotName(slot.code, index), code = slot.code;
+    const seeds = trialSeeds(phrase, count);
+    const box = $('trials');
+    box.hidden = false;
+    box.innerHTML = `<h3>Trials: ${escapeHTML(name)} on ${count} seeds from <code>${escapeHTML(phrase)}</code></h3>
+        <div class="row"><progress max="${count}" value="0"></progress><span class="trial-status muted">Starting${isPython(code) ? ' Python' : ''}…</span><button class="danger trial-stop">Stop</button></div>
+        <div class="trial-report"></div>`;
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const progress = box.querySelector('progress');
+    const status = box.querySelector('.trial-status');
+    box.querySelector('.trial-stop').addEventListener('click', () => { trialsStop = true; status.textContent = 'Stopping…'; });
+    trialsRunning = true;
+    trialsStop = false;
+    setTrialButtons(true);
+    const started = performance.now();
+    try {
+        const results = await runTrials(code, name, seeds, (done) => {
+            progress.value = done;
+            status.textContent = `${done} of ${count} expeditions`;
+        }, () => trialsStop);
+        if (trialsStop || results.some(r => !r)) {
+            status.textContent = 'Stopped: nothing was saved.';
+            renderTrialReport(index, name, phrase, results.filter(r => r), null, false);
+            return;
+        }
+        const run = { name, phrase, count, codeHash: codeHash(code), when: Date.now(), results };
+        const previous = storeTrialRun(run);
+        status.textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s.`;
+        renderTrialReport(index, name, phrase, results, previous, true);
+    }
+    catch (e) {
+        status.textContent = '';
+        box.querySelector('.trial-report').innerHTML = `<div class="error">${escapeHTML(name)} can't play: ${escapeHTML(e.message)}</div>`;
+    }
+    finally {
+        trialsRunning = false;
+        setTrialButtons(false);
+        box.querySelector('.trial-stop').hidden = true;
+    }
+}
+const END_WORDS = { stranded: 'stranded', destroyed: 'destroyed', halted: 'program stopped', time: 'out of time' };
+function renderTrialReport(index, name, phrase, results, previous, complete) {
+    const report = $('trials').querySelector('.trial-report');
+    if (results.length === 0) {
+        report.innerHTML = '';
+        return;
+    }
+    const sum = summarize(results);
+    const n = (x) => Math.round(x).toLocaleString();
+    const endings = [...sum.endings].map(([reason, count]) => `${END_WORDS[reason]} ${count}`).join(', ');
+    let comparison = '';
+    if (previous && complete) {
+        const c = compareTrials(results, previous.results);
+        const when = new Date(previous.when).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+        comparison = c.better + c.worse === 0
+            ? `<p>Compared with the version run on ${escapeHTML(when)}: ${c.verdict}.</p>`
+            : `<p class="verdict">Compared with the version run on ${escapeHTML(when)} (average ${n(summarize(previous.results).mean)}): better on <strong>${c.better}</strong> of ${results.length} seeds, worse on <strong>${c.worse}</strong>; ` +
+                `average ${c.meanDifference >= 0 ? '+' : '−'}${n(Math.abs(c.meanDifference))} ± ${n(c.error)}: <strong>${c.verdict}</strong>.</p>`;
+    }
+    else if (complete) {
+        comparison = `<p class="muted">Change the code and run the trials again: you'll see, seed by seed, whether the new version does better.</p>`;
+    }
+    const before = previous && complete ? previous.results : null;
+    report.innerHTML = `
+        <p class="trial-summary">Average score <strong>${n(sum.mean)}</strong> ± ${n(sum.error)} · depth <strong>${sum.depth.toFixed(1)}</strong> · banked <strong>${n(sum.wealth)}</strong> · ${escapeHTML(endings)}</p>
+        ${comparison}
+        <table class="trial-table">
+            <tr><th>Seed</th><th>Depth</th><th>Banked</th><th>Score</th>${before ? '<th>Before</th><th>Change</th>' : ''}<th>How it ended</th><th></th></tr>
+            ${results.map((r, i) => {
+        const change = before ? r.score - before[i].score : 0;
+        return `<tr><td><code>${escapeHTML(r.seed)}</code></td><td>${r.depth}</td><td>${n(r.wealth)}</td><td><strong>${n(r.score)}</strong></td>` +
+            (before ? `<td>${n(before[i].score)}</td><td class="${change > 0 ? 'up' : change < 0 ? 'down' : ''}">${change > 0 ? '+' : change < 0 ? '−' : ''}${change ? n(Math.abs(change)) : 'same'}</td>` : '') +
+            `<td>${escapeHTML(r.text)}${r.errors ? ` <span class="error">${r.errors} error${r.errors === 1 ? '' : 's'}: ${escapeHTML(r.firstError)}</span>` : ''}</td>` +
+            `<td><button class="watch" data-seed="${escapeHTML(r.seed)}">Watch</button></td></tr>`;
+    }).join('')}
+        </table>`;
+    report.querySelectorAll('button.watch').forEach(b => b.addEventListener('click', () => {
+        $('seed').value = b.dataset.seed;
+        launch(slots[index] && robotName(slots[index].code, index) === name ? index : null);
+    }));
 }
 function escapeHTML(text) {
     return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -357,7 +497,14 @@ async function start() {
         await addRobot();
     $('add-robot').addEventListener('click', addRobot);
     $('new-seed').addEventListener('click', () => { $('seed').value = randomSeedText(); });
-    $('launch').addEventListener('click', launch);
+    $('launch').addEventListener('click', () => launch());
+    const phrase = $('trial-phrase');
+    phrase.value = storedTrialPhrase();
+    phrase.addEventListener('change', () => { try {
+        localStorage.setItem(TRIAL_PHRASE_STORE, phrase.value.trim());
+    }
+    catch (e) { /* storage may be off */ } });
+    $('new-trial-phrase').addEventListener('click', () => { phrase.value = randomSeedText(); phrase.dispatchEvent(new Event('change')); });
     $('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; lastFrame = performance.now(); });
     $('stop').addEventListener('click', () => {
         for (const r of runners)

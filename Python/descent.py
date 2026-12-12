@@ -1,0 +1,702 @@
+"""
+descent: the Python library for Descent robots.
+
+A Python robot is a file with a function run(my), called once per turn with
+your robot's view of the dungeon, that returns one action:
+
+    from descent import *
+
+    def run(my):
+        return gear_up(my) or bank(my) or recharge(my) or head_down(my)
+
+Names follow Python style (snake_case) but match the JavaScript helpers one
+for one: findPath is find_path, energyToStation is energy_to_station, and so
+on. The helpers themselves run as JavaScript, so they are as fast as in a
+JavaScript robot, and a Python robot plays exactly as its JavaScript twin.
+
+Reading the game data
+---------------------
+`my` is the robot's view (myData in JavaScript). Read it with either style:
+    my['energy']    or  my.energy
+    me(my)['items'] or  me(my).items
+Field names are the game's own (camelCase), as listed in the game's
+reference: my.gameTime, my.nextStation, my.maxEnergy and so on. Lists work
+like Python lists (len, for, [i], [-1], slices).
+
+Positions
+---------
+Anything with x and y works as a position: a Pos(3, 4), a tuple (3, 4), a
+dict {'x': 3, 'y': 4}, or a position from the game data. Two positions
+compare equal if they are the same tile: here(my) == my.shaft.
+"""
+
+import math
+import js
+from pyodide.ffi import JsProxy, JsException, to_js, create_proxy
+
+try:
+    from pyodide.ffi import JsArray as _JsArray
+except ImportError:  # older Pyodide
+    _JsArray = None
+
+__all__ = [
+    # positions and data
+    'Pos', 'pos', 'me', 'here', 'same_place', 'distance', 'item_named', 'items_here', 'loot_items', 'carried_worth',
+    'on_station', 'way_down',
+    # actions
+    'Scan', 'Move', 'Attack', 'Take', 'Drop', 'Equip', 'Unequip', 'Say', 'Descend', 'Send', 'Wait', 'show',
+    # getting around
+    'find_path', 'walking_distance', 'distance_map', 'nearest_tile', 'can_walk',
+    # exploring
+    'is_unseen', 'is_frontier', 'explore_target', 'unseen_in_range',
+    # energy
+    'drain_at', 'step_energy', 'energy_to', 'energy_to_station', 'can_afford', 'should_move_on',
+    # items
+    'find_items', 'best_item',
+    # one-line steps for common jobs
+    'go_to', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
+    'INFINITY', 'to_py',
+]
+
+INFINITY = math.inf
+
+
+# ---------------------------------------------------------------- game data
+
+class _Obj:
+    """A JavaScript object from the game, read like a dict or by attribute."""
+    __slots__ = ('_js',)
+
+    def __init__(self, obj):
+        object.__setattr__(self, '_js', obj)
+
+    def __getattr__(self, name):
+        if name.startswith('__'):
+            raise AttributeError(name)
+        try:
+            value = getattr(self._js, name)
+        except AttributeError:
+            raise AttributeError(_missing(self._js, name)) from None
+        return _Robots(value) if name == 'robots' and isinstance(value, JsProxy) else _wrap(value)
+
+    def __getitem__(self, key):
+        if not isinstance(key, str):
+            raise KeyError(f"{key!r}: game data fields are named with text, such as my['gameTime']")
+        try:
+            return self.__getattr__(key)
+        except AttributeError as e:
+            raise KeyError(str(e)) from None
+
+    def __contains__(self, key):
+        return str(key) in self._keys()
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    # No items() method: a robot has a field with that name, and
+    # robot.items must be the field. Use to_py(obj) for a plain dict.
+    def _keys(self):
+        return list(js.Object.keys(self._js))
+
+    def keys(self):
+        """The field names, so dict(obj) and `for key in obj.keys()` work."""
+        return self._keys()
+
+    def values(self):
+        return [self[k] for k in self._keys()]
+
+    def __iter__(self):
+        keys = self._keys()
+        # A position iterates as (x, y), like Pos and tuples: x, y = robot.pos
+        if set(keys) == {'x', 'y'}:
+            return iter((self._js.x, self._js.y))
+        return iter(keys)
+
+    def __len__(self):
+        return len(self._keys())
+
+    def __eq__(self, other):
+        if isinstance(other, _Obj) and other._js == self._js:
+            return True
+        a, b = _xy(self, quiet=True), _xy(other, quiet=True)
+        return a is not None and a == b
+
+    def __hash__(self):
+        xy = _xy(self, quiet=True)
+        return hash(xy) if xy is not None else id(self._js)
+
+    def __repr__(self):
+        try:
+            return js.JSON.stringify(self._js)
+        except Exception:
+            return '<game object>'
+
+    def __setattr__(self, name, value):
+        raise AttributeError("the game data can't be changed (it's a fresh copy every turn); keep your own values in variables")
+
+    def __setitem__(self, key, value):
+        self.__setattr__(key, value)
+
+    def __delitem__(self, key):
+        self.__setattr__(key, None)
+
+
+class _List:
+    """A JavaScript array from the game, used like a Python list."""
+    __slots__ = ('_js',)
+
+    def __init__(self, arr):
+        self._js = arr
+
+    def __len__(self):
+        return self._js.length
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return [self[k] for k in range(*i.indices(len(self)))]
+        n = self._js.length
+        if i < 0:
+            i += n
+        if not 0 <= i < n:
+            raise IndexError(f'index {i} is out of range: this list has {n} entries')
+        return self._at(i)
+
+    def _at(self, i):
+        # An empty place in the list (a robot you haven't seen yet) is None.
+        try:
+            return _wrap(self._js[i])
+        except IndexError:
+            return None
+
+    def __iter__(self):
+        for i in range(self._js.length):
+            yield self._at(i)
+
+    def __contains__(self, value):
+        return any(v == value for v in self)
+
+    def __eq__(self, other):
+        try:
+            return list(self) == list(other)
+        except TypeError:
+            return False
+
+    def index(self, value):
+        for i, v in enumerate(self):
+            if v == value:
+                return i
+        raise ValueError(f'{value!r} is not in the list')
+
+    def count(self, value):
+        return sum(1 for v in self if v == value)
+
+    def __add__(self, other):
+        return list(self) + list(other)
+
+    def __radd__(self, other):
+        return list(other) + list(self)
+
+    def __getattr__(self, name):
+        hint = {'length': ': the length of a list is len(x)', 'push': ': add to your own list with append',
+                'forEach': ': use a for loop', 'find': ': use next((x for x in xs if ...), None)', 'includes': ': use x in xs'}.get(name, '')
+        raise AttributeError(f"a list has no '{name}'{hint}")
+
+    def __setitem__(self, i, value):
+        raise TypeError("the game data can't be changed (it's a fresh copy every turn); copy it first: mine = list(...)")
+
+    def __bool__(self):
+        return self._js.length > 0
+
+    def __repr__(self):
+        try:
+            return js.JSON.stringify(self._js)
+        except Exception:
+            return '<game list>'
+
+
+class _Robots(_List):
+    """my.robots: robot i is my.robots[i], or None if you haven't seen robot i yet."""
+    __slots__ = ()
+
+    def __getitem__(self, i):
+        if isinstance(i, int) and i >= self._js.length:
+            return None
+        value = super().__getitem__(i)
+        return value
+
+
+def _wrap(value):
+    if isinstance(value, JsProxy):
+        if (_JsArray is not None and isinstance(value, _JsArray)) or js.Array.isArray(value):
+            return _List(value)
+        if getattr(value, 'typeof', 'object') == 'function':
+            return value
+        return _Obj(value)
+    return value
+
+
+def _plain(obj, convert, cache):
+    # Objects that aren't plain JavaScript objects (positions from the
+    # helpers) become dicts too.
+    result = {}
+    cache(obj, result)
+    for key in js.Object.keys(obj):
+        result[key] = convert(getattr(obj, key))
+    return result
+
+
+def to_py(value):
+    """A plain Python copy of game data or of what a helper returns: dicts,
+    lists, numbers and text (positions become {'x': .., 'y': ..} dicts).
+    Quicker than reading the game data one value at a time when you go
+    through a lot of it, such as grid = to_py(my['tileMap'])."""
+    if isinstance(value, (_Obj, _List)):
+        value = value._js
+    if isinstance(value, Pos):
+        return {'x': value.x, 'y': value.y}
+    if isinstance(value, list):
+        return [to_py(v) for v in value]
+    if isinstance(value, JsProxy):
+        return value.to_py(default_converter=_plain)
+    return value
+
+
+def _missing(obj, key):
+    try:
+        known = ', '.join(list(js.Object.keys(obj))[:14])
+    except Exception:
+        known = ''
+    hint = f" (it has: {known})" if known else ''
+    return f"no field named '{key}'{hint}. Field names are case-sensitive, such as gameTime and maxCarry"
+
+
+def _unwrap(value):
+    """Turns Python values into what the JavaScript helpers expect."""
+    if isinstance(value, (_Obj, _List)):
+        return value._js
+    if isinstance(value, Pos):
+        return js.Vector.new(value.x, value.y)
+    if isinstance(value, tuple) and len(value) == 2:
+        return js.Vector.new(value[0], value[1])
+    if isinstance(value, dict):
+        if set(value) == {'x', 'y'}:
+            return js.Vector.new(value['x'], value['y'])
+        return to_js(value, dict_converter=js.Object.fromEntries)
+    return value
+
+
+# ---------------------------------------------------------------- positions
+
+class Pos:
+    """A tile position. Pos(3, 4).x is 3; it also works as pos['x'] and x, y = pos.
+    Pos(3, 4) + (1, 0) is Pos(4, 4); p.neighbors() lists the 8 tiles around p."""
+    __slots__ = ('x', 'y')
+
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __getitem__(self, key):
+        if key in ('x', 0):
+            return self.x
+        if key in ('y', 1):
+            return self.y
+        raise KeyError(key)
+
+    def __iter__(self):
+        yield self.x
+        yield self.y
+
+    def __eq__(self, other):
+        b = _xy(other, quiet=True)
+        return b is not None and (round(self.x), round(self.y)) == b
+
+    def __hash__(self):
+        return hash((round(self.x), round(self.y)))
+
+    def __repr__(self):
+        return f'Pos({self.x}, {self.y})'
+
+    def __add__(self, other):
+        x, y = _xy(other)
+        return Pos(self.x + x, self.y + y)
+
+    __radd__ = __add__
+
+    def __sub__(self, other):
+        x, y = _xy(other)
+        return Pos(self.x - x, self.y - y)
+
+    def __rsub__(self, other):
+        x, y = _xy(other)
+        return Pos(x - self.x, y - self.y)
+
+    def __lt__(self, other):
+        return _xy(self) < _xy(other)
+
+    def __le__(self, other):
+        return _xy(self) <= _xy(other)
+
+    def __gt__(self, other):
+        return _xy(self) > _xy(other)
+
+    def __ge__(self, other):
+        return _xy(self) >= _xy(other)
+
+    def neighbors(self):
+        """The 8 tiles around this one (some may be walls or off the map)."""
+        return [Pos(self.x + dx, self.y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+
+    def distance_to(self, other):
+        """Straight-line distance in tiles (not walking distance)."""
+        x, y = _xy(other)
+        return math.hypot(self.x - x, self.y - y)
+
+
+def _xy(p, quiet=False):
+    """(x, y) of anything position-like, rounded to a tile, or None."""
+    try:
+        if isinstance(p, (Pos, _Obj)):
+            return (round(p.x), round(p.y))
+        if isinstance(p, tuple) and len(p) == 2:
+            return (round(p[0]), round(p[1]))
+        if isinstance(p, dict):
+            return (round(p['x']), round(p['y']))
+        if isinstance(p, JsProxy):
+            return (round(p.x), round(p.y))
+    except (AttributeError, KeyError, TypeError):
+        pass
+    if quiet:
+        return None
+    raise TypeError(f'expected a position such as Pos(3, 4), (3, 4) or a position from the game data, got {p!r}')
+
+
+def _pos_or_none(p):
+    return None if p is None else pos(p)
+
+
+def pos(p):
+    """Any position-like value (a tuple, a dict, game data) as a Pos."""
+    x, y = _xy(p)
+    return Pos(x, y)
+
+
+def me(my):
+    """Your own robot: my['robots'][my['myID']]."""
+    return my.robots[my.myID]
+
+
+def here(my):
+    """The tile your robot is on, as a Pos."""
+    return pos(me(my).pos)
+
+
+def same_place(a, b):
+    """True if a and b are the same tile."""
+    return _xy(a) == _xy(b)
+
+
+def distance(a, b):
+    """Straight-line distance between two positions, in tiles (not walking distance)."""
+    return pos(a).distance_to(b)
+
+
+
+def item_named(my, name):
+    """The first item you carry with this name, or None."""
+    for item in me(my).items:
+        if item.name == name:
+            return item
+    return None
+
+
+def items_here(my, p=None):
+    """The items your map shows on a tile (default: the one you're on)."""
+    x, y = _xy(p if p is not None else here(my))
+    return my.itemMap[x][y]
+
+
+def loot_items(my):
+    """The items you carry but haven't equipped: your loot."""
+    return [item for item in me(my).items if not item.isEquipped]
+
+
+def carried_worth(my):
+    """The total worth of your loot."""
+    return sum(item.stats.worth for item in loot_items(my))
+
+
+def on_station(my):
+    """True if you're standing on this level's Station."""
+    return my.station is not None and same_place(my.station, me(my).pos)
+
+
+def way_down(my):
+    """This level's Drop Shaft as a Pos, or None."""
+    return _pos_or_none(my.shaft)
+
+
+# ---------------------------------------------------------------- actions
+
+def _name(item):
+    if isinstance(item, str):
+        return item
+    try:
+        return str(item.name)
+    except AttributeError:
+        raise TypeError(f'expected an item or its name (text), got {item!r}') from None
+
+
+def _item_action(cls, item, index):
+    return cls.new(_name(item)) if index is None else cls.new(_name(item), index)
+
+
+def Scan():
+    """Look around: shows the loot within scan range (costs energy)."""
+    return js.Scan.new()
+
+
+def Move(step):
+    """Move to a neighbouring tile, such as find_path(my, target)[0]."""
+    x, y = _xy(step)
+    return js.Move.new(js.Vector.new(x, y))
+
+
+def Attack(target):
+    """Fire at a tile (with a Blaster or Railgun equipped)."""
+    x, y = _xy(target)
+    return js.Attack.new(js.Vector.new(x, y))
+
+
+def Take(item, index=None):
+    """Pick up an item on your tile (an item or its name; index picks the exact copy)."""
+    return _item_action(js.Take, item, index)
+
+
+def Drop(item, index=None):
+    """Put down an item you carry."""
+    return _item_action(js.Drop, item, index)
+
+
+def Equip(item, index=None):
+    """Start using an item you carry, such as 'Scanner'."""
+    return _item_action(js.Equip, item, index)
+
+
+def Unequip(item, index=None):
+    """Stop using an equipped item."""
+    return _item_action(js.Unequip, item, index)
+
+
+def Say(message):
+    """Show a message in the arena feed."""
+    return js.Say.new(str(message))
+
+
+def Descend():
+    """Drop down the shaft you're standing on to the next level (there's no way back up)."""
+    return js.Descend.new()
+
+
+def Send(item, index=None):
+    """On a Station: send loot up the cargo lift to your vault, where it counts as wealth."""
+    return _item_action(js.Send, item, index)
+
+
+def Wait(ticks=1):
+    """Do nothing for some ticks (on a Station, that charges the battery)."""
+    return js.Wait.new(int(ticks))
+
+
+def show(target, note=''):
+    """Show your plan in the arena (with "Show plans" ticked): a route to target, and a note.
+    show(None) clears the route. It doesn't change how the game plays."""
+    if target is None:
+        js.show(None, str(note))
+    else:
+        x, y = _xy(target)
+        js.show(js.Vector.new(x, y), str(note))
+
+
+# ---------------------------------------------------------------- calling the JavaScript helpers
+
+_NAMES = {'minWorth': 'min_worth', 'maxSteps': 'max_steps', 'myData': 'my', 'position {x, y}': 'position such as Pos(3, 4) or (3, 4)',
+          'a function test(x, y)': 'a function test(x, y) that returns True or False'}
+
+
+def _call(pyname, fn, *args):
+    proxies = []
+
+    def prep(a):
+        if callable(a) and not isinstance(a, JsProxy):
+            p = create_proxy(a)
+            proxies.append(p)
+            return p
+        return _unwrap(a)
+    try:
+        return _wrap(fn(*[prep(a) for a in args]))
+    except JsException as e:
+        message = str(e.message) if hasattr(e, 'message') else str(e)
+        jsname = message.split(':', 1)[0]
+        message = message.replace(jsname + ':', pyname + ':', 1)
+        for camel, snake in _NAMES.items():
+            message = message.replace(camel, snake)
+        message = message.replace('got undefined', 'got None').replace('got null', 'got None')
+        raise ValueError(message) from None
+    finally:
+        for p in proxies:
+            p.destroy()
+
+
+# ---------------------------------------------------------------- getting around
+
+def can_walk(my, x, y):
+    """True if your map shows the tile at x, y and you can walk on it."""
+    return _call('can_walk', js.canWalk, my, x, y)
+
+
+def distance_map(my, start, allow_unknown=False, unknown_cost=1):
+    """Walking distances from start to every tile: distances[x][y] (INFINITY where there's no known route).
+    A diagonal step counts 1.41. With allow_unknown, tiles you know nothing about count unknown_cost steps each."""
+    return _call('distance_map', js.distanceMap, my, start, allow_unknown, unknown_cost)
+
+
+def find_path(my, target, allow_unknown=False):
+    """The quickest known walking route to target, as a list of steps (empty if there's none).
+    Walk it one step at a time: Move(find_path(my, target)[0])."""
+    route = _call('find_path', js.findPath, my, target, allow_unknown)
+    return [Pos(step.x, step.y) for step in route._js]
+
+
+def walking_distance(my, target, allow_unknown=False):
+    """Steps to target by the quickest known route (a diagonal counts 1.41), or INFINITY."""
+    return _call('walking_distance', js.walkingDistance, my, target, allow_unknown)
+
+
+def nearest_tile(my, test, allow_unknown=False):
+    """The closest tile (by walking) for which test(x, y) is True, or None."""
+    return _pos_or_none(_call('nearest_tile', js.nearestTile, my, test, allow_unknown))
+
+
+# ---------------------------------------------------------------- exploring
+
+def is_unseen(my, x, y):
+    """True for a tile you can walk on that you've never seen (scanned)."""
+    return _call('is_unseen', js.isUnseen, my, x, y)
+
+
+def is_frontier(my, x, y):
+    """True for a walkable tile you haven't seen, or next to one you know nothing about."""
+    return _call('is_frontier', js.isFrontier, my, x, y)
+
+
+def explore_target(my):
+    """The nearest place you haven't seen yet (not your own tile), or None once you've seen the whole level."""
+    return _pos_or_none(_call('explore_target', js.exploreTarget, my))
+
+
+def unseen_in_range(my):
+    """How many tiles within scan range of here you could walk on and have never seen."""
+    return _call('unseen_in_range', js.unseenInRange, my)
+
+
+# ---------------------------------------------------------------- energy
+
+def drain_at(my, depth=None):
+    """Depth pressure: how many times as much energy each action costs on level depth (default: this one)."""
+    return _call('drain_at', js.drainAt, my, my.depth if depth is None else depth)
+
+
+def step_energy(my, extra_bulk=0, depth=None):
+    """Energy for one straight step at your bulk (plus extra_bulk), on this level (or on depth)."""
+    return _call('step_energy', js.stepEnergy, my, extra_bulk, my.depth if depth is None else depth)
+
+
+def energy_to(my, target, extra_bulk=0, start=None):
+    """About how much energy walking to target on this level takes (from start, or from here), or INFINITY."""
+    return _call('energy_to', js.energyTo, my, target, extra_bulk, start)
+
+
+def energy_to_station(my, extra_bulk=0, start=None):
+    """About how much energy it takes to reach the next Station from here (or from start), carrying extra_bulk more."""
+    return _call('energy_to_station', js.energyToStation, my, extra_bulk, start)
+
+
+def can_afford(my, target, extra_bulk=0, margin=1.3, spare=200):
+    """True if there's energy to go to target (picking up extra_bulk there) and still reach the next Station,
+    with margin times the estimate plus spare."""
+    return _call('can_afford', js.canAfford, my, target, extra_bulk, margin, spare)
+
+
+def should_move_on(my, margin=1.3, spare=200):
+    """True when it's time to stop exploring this level and head for the Station or the shaft."""
+    return _call('should_move_on', js.shouldMoveOn, my, margin, spare)
+
+
+# ---------------------------------------------------------------- items
+
+def _find_options(min_worth, max_steps, affordable):
+    opts = js.Object.new()
+    if min_worth is not None:
+        opts.minWorth = min_worth
+    if max_steps is not None:
+        opts.maxSteps = max_steps
+    if affordable:
+        opts.affordable = True
+    return opts
+
+
+def find_items(my, min_worth=None, max_steps=None, affordable=False):
+    """Every item you know of on this level and could go and take, best first. Each entry has
+    pos, item, steps and value (worth per step). affordable=True leaves out items you can't
+    fetch and still reach the next Station."""
+    return _call('find_items', js.findItems, my, _find_options(min_worth, max_steps, affordable))
+
+
+def best_item(my, min_worth=None, max_steps=None, affordable=False):
+    """The first entry of find_items (same options), or None."""
+    return _call('best_item', js.bestItem, my, _find_options(min_worth, max_steps, affordable))
+
+
+# ---------------------------------------------------------------- one-line steps
+# Each returns an action to take now, or None if it doesn't apply, so they
+# chain with `or`:  return gear_up(my) or bank(my) or recharge(my) or head_down(my)
+
+def go_to(my, target, note=''):
+    """One step towards target: by the known route, else through unseen tiles. Scans if there's no way.
+    Always returns an action, and shows the plan in the arena."""
+    return _call('go_to', js.goTo, my, target, str(note))
+
+
+def gear_up(my, names=('Scanner', 'Armor', 'Blaster')):
+    """Equip the first of these items that you carry but haven't equipped yet."""
+    return _call('gear_up', js.gearUp, my, to_js(list(names)))
+
+
+def scan_when_useful(my, min_unseen=4):
+    """Scan if you haven't scanned from here yet and at least min_unseen tiles in range are unseen."""
+    return _call('scan_when_useful', js.scanWhenUseful, my, min_unseen)
+
+
+def bank(my):
+    """On a Station with loot: send the most valuable piece up to the vault."""
+    return _call('bank', js.bank, my)
+
+
+def recharge(my, up_to=None):
+    """On a Station below up_to energy (default: full): wait there to charge."""
+    return _call('recharge', js.recharge, my, up_to)
+
+
+def pick_up_here(my, min_worth=1):
+    """Take the most valuable item here worth at least min_worth, if there's room."""
+    return _call('pick_up_here', js.pickUpHere, my, min_worth)
+
+
+def head_down(my):
+    """Head on: to this level's Station if you haven't been to it, else to the Drop Shaft and down it.
+    Always returns an action."""
+    return _call('head_down', js.headDown, my)

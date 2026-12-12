@@ -19,7 +19,7 @@
     <section id="setup">
       <div class="intro">
         <p>Your robot drops into a dungeon that goes down without end. The shafts only go <strong>down</strong>. Every 5th level has a <strong>Station</strong> <span class="station-key">◆</span>, where it recharges and sends its loot up to its vault. If its battery runs flat between Stations, the expedition is over. The deeper it goes, the faster the battery drains, and the more the loot is worth. Its score is its banked wealth plus 10 × depth².</p>
-        <p class="note">Milestone 1: no monsters yet. Robots are written in JavaScript (Python is coming). Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
+        <p class="note">No monsters yet (they come in Milestone 3). Write robots in <strong>Python</strong> or <strong>JavaScript</strong>: the lessons start from scratch. Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
       </div>
 
       <div class="row seed-row">
@@ -39,10 +39,22 @@
         <span id="launch-error" class="error"></span>
       </div>
 
+      <div class="row seed-row">
+        <label for="trial-phrase">Trial seeds</label>
+        <input id="trial-phrase" type="text" spellcheck="false" autocomplete="off">
+        <button id="new-trial-phrase" title="New trial seeds (your previous results are kept for each phrase)">New</button>
+        <select id="trial-count" aria-label="How many trials">
+          <option value="10" selected>10 trials</option>
+          <option value="50">50 trials</option>
+        </select>
+        <span class="muted"><strong>Run trials</strong> on a robot plays it on these seeds and compares it, seed by seed, with its previous version. Keep the phrase while you improve your robot.</span>
+      </div>
+      <section id="trials" hidden></section>
+
       <details class="reference">
         <summary>Writing a robot: actions and helpers</summary>
         <div class="reference-body">
-          <p>A robot is a JavaScript program with a function <code>run(myData)</code>, called every turn with everything the robot knows. It returns one action. See <a href="Samples/delver.js">Samples/delver.js</a>.</p>
+          <p>A robot is a program with a function <code>run</code>, called every turn with everything the robot knows. It returns one action. In <strong>Python</strong>, start with <code>from descent import *</code> and write <code>def run(my):</code>; actions are written without <code>new</code> (<code>Move(step)</code>, <code>Descend()</code>) and helpers in snake_case (<code>head_down(my)</code>, <code>best_item(my, min_worth=20, affordable=True)</code>). In <strong>JavaScript</strong>, write <code>function run(myData)</code>. Python and JavaScript robots with the same logic play exactly the same. See the lessons, or <a href="Samples/delver.py">Samples/delver.py</a> and <a href="Samples/delver.js">Samples/delver.js</a>.</p>
           <h4>Actions</h4>
           <table>
             <tr><td><code>new Move(pos)</code></td><td>One step toward <code>pos</code>. Takes the robot's action time (its bulk) and as much energy.</td></tr>
@@ -116,6 +128,7 @@
   <script src="Code/dist/helpers.js"></script>
   <script src="Code/dist/sandbox.js"></script>
   <script src="Code/dist/expedition.js"></script>
+  <script src="Code/dist/trials.js"></script>
   <script src="Code/dist/render.js"></script>
   <script src="Code/dist/main.js"></script>
 </body>

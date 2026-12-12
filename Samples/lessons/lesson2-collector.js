@@ -1,0 +1,48 @@
+// Lesson 2: Collector
+//
+// @name Lesson 2: Collector
+// @description Scans each level as it lands and picks up loot near its way
+//   down, then charges at Stations as before.
+// @designer Descent lessons
+// @version 1.0
+// @colour gold
+//
+// The survey plate shows each level's layout, but not its loot. To see
+// loot, the robot equips its Scanner and scans (new Scan(), 5 extra energy).
+// (It equips its Armor and Blaster too: monsters are coming.)
+// What it has seen is in myData.itemMap[x][y].
+//
+// New helpers:
+//   gearUp(myData)          equips the Scanner, Armor and Blaster (a turn each)
+//   scanWhenUseful(myData)  scans if there's new ground in range
+//   pickUpHere(myData)      takes the best item on this tile
+//   bestItem(myData, { maxSteps: 12 })  the best loot within 12 steps:
+//                           { pos, item, steps, value }, or null
+//   goTo(myData, pos, note) one step towards pos (and shows the plan)
+//   headDown(myData)        to the Station (if this level has one to
+//                           visit) or the shaft, and down it
+//
+// But watch the "Carrying" number: loot only counts when it's banked at a
+// Station (lesson 3), and every item makes each step slower and costlier.
+//
+// TRY THIS
+//   - Change maxSteps. Does it get as deep with 30?
+//   - Compare its depth with Lesson 1's on the same seed (add both robots).
+
+function run(myData) {
+    const action = gearUp(myData);
+    if (action) return action;
+
+    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+
+    const take = pickUpHere(myData);
+    if (take) return take;
+
+    const scan = scanWhenUseful(myData);
+    if (scan) return scan;
+
+    const best = bestItem(myData, { maxSteps: 12 });
+    if (best) return goTo(myData, best.pos, best.item.name);
+
+    return headDown(myData);
+}

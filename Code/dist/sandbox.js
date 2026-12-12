@@ -112,6 +112,7 @@ class SandboxedBot {
     stopReason = '';
     nextID = 0;
     pending = new Map();
+    isPython = false;
     constructor(worker) {
         this.worker = worker;
         this.worker.onmessage = (event) => {
@@ -148,6 +149,8 @@ class SandboxedBot {
     }
     /** Loads a program into a new sandbox. Rejects with a readable message if it can't run. */
     static async load(code, seed) {
+        if (isPython(code))
+            return SandboxedBot.loadPython(code, seed);
         const syntax = await SandboxedBot.findSyntaxError(code);
         if (syntax)
             throw new Error(`its program has an error on line ${syntax.line}: ${syntax.message}`);
@@ -169,6 +172,82 @@ class SandboxedBot {
             };
             worker.onerror = (event) => { event.preventDefault(); fail(`its program has an error: ${event.message}`); };
             worker.postMessage({ type: 'load', code, seed });
+        });
+    }
+    // ---------------------------------------------------------------- Python
+    // Python robots run with Pyodide (Code/vendor/pyodide) and the descent
+    // library (Python/descent.py), which calls the same JavaScript helpers.
+    // Starting Python takes a second or two (longer the first time, while
+    // the browser downloads it), so a Python program gets longer to load.
+    static pythonLoadLimitMs = 60000;
+    static pythonLibrary = null;
+    static loadPythonLibrary() {
+        if (!SandboxedBot.pythonLibrary) {
+            SandboxedBot.pythonLibrary = fetch('Python/descent.py').then(r => {
+                if (!r.ok)
+                    throw new Error(r.statusText);
+                return r.text();
+            }).catch(() => {
+                SandboxedBot.pythonLibrary = null;
+                throw new Error("the Python library couldn't be loaded (Python robots need the game's own site, not a page opened from a file).");
+            });
+        }
+        return SandboxedBot.pythonLibrary;
+    }
+    static async loadPython(code, seed) {
+        const lib = await SandboxedBot.loadPythonLibrary();
+        const pyodide = new URL('Code/vendor/pyodide/', document.baseURI).href;
+        const url = URL.createObjectURL(new Blob([pythonWorkerSource(pyodide)], { type: 'text/javascript' }));
+        const worker = new Worker(url);
+        URL.revokeObjectURL(url);
+        return new Promise((resolve, reject) => {
+            const fail = (reason) => { clearTimeout(timer); worker.terminate(); reject(new Error(reason)); };
+            const timer = setTimeout(() => fail(`Python took longer than ${SandboxedBot.pythonLoadLimitMs / 1000} seconds to start.`), SandboxedBot.pythonLoadLimitMs);
+            worker.onmessage = (event) => {
+                if (!event.data || event.data.type !== 'loaded')
+                    return;
+                if (event.data.error)
+                    fail(event.data.error);
+                else {
+                    clearTimeout(timer);
+                    const bot = new SandboxedBot(worker);
+                    bot.isPython = true;
+                    resolve(bot);
+                }
+            };
+            worker.onerror = (event) => { event.preventDefault(); fail(`Python couldn't start: ${event.message}`); };
+            worker.postMessage({ type: 'load', code, seed, lib });
+        });
+    }
+    /**
+     * The same program again, ready for a new expedition (for Trials): a
+     * Python worker keeps Pyodide and reloads the program, which is much
+     * quicker than starting Python again. Others start a new sandbox.
+     */
+    static async again(bot, code, seed) {
+        if (!bot || !bot.isPython || bot.stopped) {
+            bot?.stop();
+            return SandboxedBot.load(code, seed);
+        }
+        const lib = await SandboxedBot.loadPythonLibrary();
+        const worker = bot.worker;
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => { worker.terminate(); reject(new Error('Python took too long to reload.')); }, SandboxedBot.pythonLoadLimitMs);
+            worker.onmessage = (event) => {
+                if (!event.data || event.data.type !== 'loaded')
+                    return;
+                clearTimeout(timer);
+                if (event.data.error) {
+                    worker.terminate();
+                    reject(new Error(event.data.error));
+                }
+                else {
+                    const fresh = new SandboxedBot(worker);
+                    fresh.isPython = true;
+                    resolve(fresh);
+                }
+            };
+            worker.postMessage({ type: 'load', code, seed, lib });
         });
     }
     decide(myData) {
@@ -196,6 +275,202 @@ class SandboxedBot {
         this.pending.forEach(reply => reply({ error: this.stopReason || 'the program was stopped' }));
         this.pending.clear();
     }
+}
+/** True for a Python program: one that defines a function with def (as no JavaScript can), or imports the library. */
+function isPython(code) {
+    return /^[ \t]*def[ \t]+\w+[ \t]*\([^)]*\)[ \t]*:/m.test(code) || /^[ \t]*(?:from|import)[ \t]+descent\b/m.test(code);
+}
+// Python's random module, seeded like a JavaScript robot's Math.random
+// (mulberry32), so a Python robot replays exactly too, and
+// int(random.random() * n) picks what Math.floor(Math.random() * n) does.
+// (From Advolition.)
+const PYTHON_SEEDED_RANDOM = `
+import random, zlib
+_game_random = None
+if not hasattr(random, '_PlainRandom'):
+    random._PlainRandom = random.Random
+class _SeededRandom(random._PlainRandom):
+    def seed(self, a=None, version=2):
+        if a is None:
+            a = _game_random.getrandbits(32) if _game_random is not None else 0
+        if isinstance(a, int):
+            state = a
+        elif isinstance(a, (str, bytes, bytearray)):
+            state = zlib.crc32(a.encode() if isinstance(a, str) else bytes(a))
+        else:
+            state = zlib.crc32(repr(a).encode())
+        self._state = state & 0xFFFFFFFF
+        super().seed(self._state)
+    def _word(self):
+        mask = 0xFFFFFFFF
+        self._state = (self._state + 0x6D2B79F5) & mask
+        t = self._state
+        t = ((t ^ (t >> 15)) * (t | 1)) & mask
+        t = t ^ ((t + (((t ^ (t >> 7)) * (t | 61)) & mask)) & mask)
+        return (t ^ (t >> 14)) & mask
+    def random(self):
+        return self._word() / 4294967296
+    def getrandbits(self, k):
+        if k < 0:
+            raise ValueError('number of bits must be non-negative')
+        value, bits = 0, 0
+        while bits < k:
+            value |= self._word() << bits
+            bits += 32
+        return value & ((1 << k) - 1)
+    def getstate(self):
+        return (self._state, super().getstate())
+    def setstate(self, state):
+        self._state, rest = state
+        super().setstate(rest)
+def _seed_random(seed):
+    global _game_random
+    _game_random = None
+    inst = _SeededRandom(seed)
+    _game_random = inst
+    random._inst = inst
+    random.Random = _SeededRandom
+    for name in dir(inst):
+        if not name.startswith('_') and callable(getattr(inst, name)) and hasattr(random, name) and name != 'Random':
+            setattr(random, name, getattr(inst, name))
+_seed_random`;
+// Runs one turn of a Python program: catches its errors and describes them
+// briefly (type, message, the line in the program), and captures what it prints.
+const PYTHON_TURN = `
+import sys, js, io
+from pyodide.ffi import JsProxy, to_js
+sys.modules.pop('descent', None)
+import descent
+def _printed(out):
+    text = out.getvalue()
+    if not text:
+        return None
+    lines = text.rstrip('\\n').split('\\n')
+    if len(lines) > 3:
+        lines = lines[:3] + [f'(and {len(lines) - 3} more lines)']
+    return to_js(lines)
+_load_out = None
+def _start_load():
+    global _load_out
+    _load_out = io.StringIO()
+    sys.stdout = _load_out
+def _end_load():
+    sys.stdout = sys.__stdout__
+def _turn(run, data):
+    global _load_out
+    out = io.StringIO()
+    if _load_out is not None:
+        out.write(_load_out.getvalue())
+        _load_out = None
+    sys.stdout = sys.stderr = out
+    try:
+        action = run(descent._wrap(data))
+        if isinstance(action, descent._Obj):
+            action = action._js
+        if action is not None and not isinstance(action, JsProxy):
+            raise TypeError(f"run returned {action!r}, which isn't an action: return Scan(), Move(step), Descend() and so on")
+    except Exception as e:
+        line, tb = 0, e.__traceback__
+        while tb is not None:
+            if tb.tb_frame.f_code.co_filename == 'robot.py':
+                line = tb.tb_lineno
+            tb = tb.tb_next
+        text = f'{type(e).__name__}: {e}'
+        if isinstance(e, NameError) and getattr(e, 'name', None):
+            import difflib, builtins
+            close = difflib.get_close_matches(e.name, list(run.__globals__) + dir(builtins), 1)
+            if close:
+                text += f'. Did you mean {close[0]}?'
+        return to_js([None, text + (f' (line {line})' if line else ''), _printed(out)])
+    finally:
+        sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
+    return to_js([action, None, _printed(out)])
+_turn`;
+/**
+ * The worker for a Python program: the same classes and helpers as a
+ * JavaScript program gets (the library calls them), and Pyodide. Pyodide is
+ * loaded first, since it needs fetch and importScripts; then the worker is
+ * locked down as usual before the program runs.
+ */
+function pythonWorkerSource(pyodide) {
+    return `${botApiSource()}
+Object.assign(self, { ${API_CLASSES.map(c => c.name).join(', ')} });
+importScripts(${JSON.stringify(pyodide + 'pyodide.js')});
+
+const __program = new Program();
+self.show = (target, note) => __program.show(target, note);
+let py = null, turn = null, run = null;
+
+// A Python error as { message, line }: its last line and the program line it happened on.
+function describePython(e) {
+    let text;
+    try { text = String(e && e.message !== undefined ? e.message : e); } catch (e2) { text = 'an error that could not be shown as text'; }
+    const frames = [...text.matchAll(/File "robot\\.py", line (\\d+)/g)];
+    const lines = text.trim().split('\\n');
+    return { message: lines[lines.length - 1], line: frames.length ? Number(frames[frames.length - 1][1]) : 0 };
+}
+
+self.onmessage = async (event) => {
+    const message = event.data;
+    if (message.type === 'load') {
+        let error = null;
+        try {
+            if (!py) {
+                py = await loadPyodide({ indexURL: ${JSON.stringify(pyodide)}, env: { PYTHONHASHSEED: '0' } });
+                ${lockdownSource()}
+            }
+            __program.shown = null;
+            py.FS.writeFile('/home/pyodide/descent.py', message.lib);
+            py.runPython(${JSON.stringify(PYTHON_SEEDED_RANDOM)})(message.seed >>> 0);
+            turn = py.runPython(${JSON.stringify(PYTHON_TURN)});
+            // The program runs as a module of its own, registered like an
+            // imported one (dataclasses and pickle look it up there).
+            const ns = py.runPython("import sys, types\\n_m = types.ModuleType('__robot__')\\nsys.modules['__robot__'] = _m\\n_m.__dict__");
+            py.globals.get('_start_load')();
+            try {
+                py.runPython(message.code, { globals: ns, filename: 'robot.py' });
+            } catch (e) {
+                const d = describePython(e);
+                throw new Error((d.line ? 'its program has an error on line ' + d.line + ': ' : 'its program has an error: ') + d.message + pythonLoadHint(d.message));
+            } finally {
+                py.globals.get('_end_load')();
+            }
+            run = ns.get('run');
+            if (!run || !py.runPython('callable(run)', { globals: ns }))
+                error = 'its program has no run(my) function (it must be called run, all in small letters), so the game has nothing to call each turn.';
+        } catch (e) {
+            error = e && e.message ? e.message : String(e);
+        }
+        self.postMessage({ type: 'loaded', error });
+    } else if (message.type === 'run') {
+        try {
+            const [action, failure, printed] = turn(run, message.myData);
+            let shown = null;
+            try { shown = __program.shown ? JSON.parse(JSON.stringify(__program.shown)) : null; } catch (e) {}
+            if (failure) self.postMessage({ type: 'decision', id: message.id, error: failure, printed: printed || [] });
+            else self.postMessage({ type: 'decision', id: message.id, action: JSON.parse(JSON.stringify(action == null ? null : action)), shown, printed: printed || [] });
+        } catch (e) {
+            const d = describePython(e);
+            self.postMessage({ type: 'decision', id: message.id, error: d.line ? d.message + ' (line ' + d.line + ')' : d.message });
+        }
+    }
+};
+${pythonLoadHint.toString()}
+`;
+}
+/** A plain-words hint for a Python error found when the program loads (indenting and colons), or ''. */
+function pythonLoadHint(error) {
+    if (/TabError/.test(error))
+        return ' (this line mixes tabs and spaces in its indent: delete the indent and type it again with spaces only)';
+    if (/expected an indented block/.test(error))
+        return ' (after a line that ends with a colon, such as if, for, def or else, the next line must be indented further)';
+    if (/unexpected indent/.test(error))
+        return ' (this line is indented more than it should be: line it up with the lines of its block)';
+    if (/unindent does not match/.test(error))
+        return " (this line's indent doesn't line up with any line above it)";
+    if (/expected ':'/.test(error))
+        return ' (a line that starts with if, elif, else, for, while or def must end with a colon)';
+    return '';
 }
 /** Reads `@name` (and the other card fields) from a program's comment block. */
 function programField(code, field) {

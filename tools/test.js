@@ -101,5 +101,42 @@ async function check(name, fn) {
         assert.match(e.firstError, /nope is not defined/);
     });
 
+    await check('every lesson runs without errors, and Lesson 4 beats Lessons 0 to 3 on the same seed', async () => {
+        const scores = {};
+        for (const file of fs.readdirSync(path.join(ROOT, 'Samples/lessons')).filter(f => f.endsWith('.js')).sort()) {
+            const e = await runExpedition(game, fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8'), 'lesson-check');
+            assert.strictEqual(e.firstError || '', '', `${file}: ${e.firstError}`);
+            assert.notStrictEqual(e.ended.reason, 'halted', file);
+            scores[file] = e.score;
+        }
+        const four = scores['lesson4-budgeter.js'];
+        for (const [file, score] of Object.entries(scores)) if (file !== 'lesson4-budgeter.js') assert.ok(four > score, `${file} ${score} >= Lesson 4 ${four}`);
+    });
+
+    await check('every JavaScript sample and lesson has a Python twin', () => {
+        for (const dir of ['Samples', 'Samples/lessons']) {
+            for (const file of fs.readdirSync(path.join(ROOT, dir)).filter(f => f.endsWith('.js'))) {
+                assert.ok(fs.existsSync(path.join(ROOT, dir, file.replace(/\.js$/, '.py'))), `${dir}/${file} has no .py twin`);
+            }
+        }
+    });
+
+    await check('trials: seeds come from the phrase, and the comparison is paired by seed', () => {
+        const trialSeeds = game.get('trialSeeds'), compareTrials = game.get('compareTrials'), summarize = game.get('summarize');
+        assert.strictEqual(JSON.stringify(trialSeeds(' ember ', 3)), JSON.stringify(['ember #1', 'ember #2', 'ember #3']));
+        const r = (score) => ({ score, depth: 10, wealth: 0 });
+        const before = [100, 200, 300, 400].map(r);
+        assert.match(compareTrials(before, before).verdict, /exactly as before/);
+        const better = compareTrials([110, 215, 305, 420].map(r), before);
+        assert.strictEqual(better.better, 4);
+        assert.strictEqual(better.verdict, 'a clear improvement');
+        const mixed = compareTrials([150, 150, 350, 350].map(r), before);
+        assert.match(mixed.verdict, /no clear difference/);
+        assert.strictEqual(compareTrials([90, 190, 280, 390].map(r), before).verdict, 'clearly worse');
+        const s = summarize(before);
+        assert.strictEqual(s.mean, 250);
+        assert.ok(Math.abs(s.error - Math.sqrt(16666.67 / 4)) < 0.01);
+    });
+
     console.log(`${passed} passed`);
 })();

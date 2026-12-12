@@ -489,6 +489,8 @@ The arena shows each robot's dungeon side by side, each with its own depth gauge
 
 Advolition's **Test against** becomes **Run trials**: 10 expeditions on the trial seeds, with the average score ± its uncertainty, average depth and wealth, how each one ended, and the seed-by-seed comparison with your previous version ("better on 7 of 10 seeds, a clear improvement"). **Run 50 trials** settles small differences.
 
+*As built (Milestone 2):* the trial seeds are made from a **trial phrase** (`phrase #1` to `phrase #10`), chosen at random the first time and kept until the player changes it, so every version of a robot is compared on the same dungeons. Each robot's latest run and the version before it are kept in the browser for each phrase. The verdict is paired by seed: "a clear improvement" when the average change is more than twice its standard error, "clearly worse" the other way, otherwise "no clear difference yet: run 50 trials". **Watch** on any row replays that seed in the arena. Ten trials take about 10 seconds, three expeditions at a time; a Python robot keeps Python loaded between them.
+
 ### 11.3 Class tournament
 
 The tournament page runs every loaded robot on the same seed set (a teacher types the seed phrase, so it can be re-run) and ranks them by average Descent score, with depth and wealth columns, how expeditions ended, and program errors, with the same CSV exports.
@@ -511,16 +513,26 @@ As Advolition's, each lesson is a complete robot that adds one idea.
 
 | Lesson | The idea | Key helpers |
 |---|---|---|
-| 0. First steps | Plain Python: scan, walk to the shaft once you've seen it, go down | `Move`, `find_path`, `Descend` |
-| 1. Delver | The game loop: explore until you find the shaft | `explore_target`, `way_down` |
-| 2. Collector | Loot: take the best items on the way | `best_item`, `pick_up_here` |
-| 3. Banker | Stations: bank, recharge, set off again | `bank`, `recharge`, `head_down` |
+| 0. First steps | Plain code: walk to the shaft on the survey plate, go down | `Move`, `find_path`, `Descend` |
+| 1. Recharger | Stations: charge up on every 5th level | `on_station`, `Wait`, `my.nextStation` |
+| 2. Collector | Loot: scan and take the best items on the way, and see what carrying costs | `gear_up`, `scan_when_useful`, `best_item`, `pick_up_here`, `go_to`, `head_down` |
+| 3. Banker | Banking: collect on Station levels and send it up | `bank`, `recharge` |
 | 4. Budgeter | Energy: only start what you can finish | `energy_to_station`, `can_afford`, `should_move_on` |
 | 5. Survivor | Monsters: when to fight, when to sneak, and what they can hear | `duel`, `threat`, `heard`, `Memory` |
 | 6. Quartermaster | Devices: shields for the band, Batteries, Repair Kits, unknown devices | `Use`, `use_when_needed` |
 | 7. Warden-breaker | Bosses: a plan for each Station level | Warden code in the Bestiary |
 
 Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's `Teachers/` layout.
+
+*As built (Milestone 2):* lessons 0–4 are in `Samples/lessons/`, in Python and JavaScript. Because the survey plate shows the shaft, Lesson 1 became the Recharger (Stations) instead of exploring for the shaft. Lessons 2 and 3 are meant to fall short, and say so: the Collector shows that loot carried from level to level costs depth, and the Banker runs flat when it collects on a Station level it reached with little energy, which is what Lesson 4 fixes. On 20 seeds, without monsters:
+
+| Lesson | Average depth | Average banked | Average score |
+|---|---|---|---|
+| 0. First steps | 12.3 (11–14) | 0 | 1,518 |
+| 1. Recharger | 30.1 (24–35) | 0 | 9,191 |
+| 2. Collector | 7.3 (4–10) | 0 | 582 |
+| 3. Banker | 21.0 (15–25) | 1,633 | 6,158 |
+| 4. Budgeter | 30.1 (24–35) | 3,611 | 12,801 |
 
 ## 15. Building it from Advolition
 
@@ -530,14 +542,14 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | `game.ts` | Replaced by a smaller `expedition.ts`: one robot, one level at a time, energy, Stations, the end conditions. Monsters join its turn queue in Milestone 3; Shared dungeon mode puts several robots in one queue, as Advolition does |
 | `arena.ts` level setup | `level.ts`: generation from (seed, depth), Landing, Shaft and Station placement, loot by depth |
 | `items.ts`, `hardware.ts` | Same items and stats; worth scaled by depth; new items and devices from Milestone 4 |
-| `helpers.ts`, `Python/advolition.py` | Become the `descent` helpers: the path and map helpers carry over, plus §8.4 and §8.5. The JS/Python parity tests carry over |
+| `helpers.ts`, `Python/advolition.py` | Become the `descent` helpers: the path and map helpers carry over, plus §8.4 and §8.5. `Python/descent.py` keeps Advolition's data wrappers and `Pos`, and calls the JavaScript helpers for everything else, so a Python robot plays exactly as its JavaScript twin (`node tools/pyparity.js` checks that, turn by turn) |
 | `sandbox.ts` | The same worker sandbox (locked down, seeded `Math.random`, time limit) for robots. Monsters run in one trusted worker |
 | `cards.ts`, `tournament.ts`, `workshop.ts` | Carried over in later milestones |
 
 ### 15.1 Milestones
 
 1. **The descent.** *(Done.)* Levels from (seed, depth) with Landing, Shaft and Stations; the survey plate; energy and depth pressure; `Descend`, `Send`, `Wait`; vault and score; death stops the game; seeds (random or typed, shareable link); JavaScript robots in the sandbox; Expedition and Race (2–4 robots side by side) views; depth gauge; recap with tips; three sample robots; a headless runner, tests and a measuring tool.
-2. **Python and Trials.** Python robots (`from descent import *`), helper parity, Trials with seed-by-seed comparison, lessons 0–4.
+2. **Python and Trials.** *(Done.)* Python robots (`from descent import *`) with Pyodide, every helper in snake_case, parity checked turn by turn; Python twins of the samples; Trials with seed-by-seed comparison and Watch; lessons 0–4 in both languages.
 3. **Monsters.** Monster programs in a worker; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise; weapon range and energy; the Bestiary.
 4. **Devices.** `Use`, the device table, traps and the Sensor, unknown devices and the Analyzer, room types.
 5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
