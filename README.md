@@ -8,7 +8,7 @@ Descent builds on the engine, rules and robot API of [Advolition](https://github
 - **[Game design](Design/DESIGN.md)**: the expedition, the dungeon and its depth bands, monsters as programs, items and devices, the robot API, scoring, modes, and the plan for building it.
 
 ## Playing (Milestone 1)
-Play it at https://ludocia.github.io/Descent/, or open `index.html` from a web server ( `python3 -m http.server` in this folder, then http://localhost:8000). The page loads the sample robots with `fetch`, so opening the file directly won't load them.
+Play it at https://ludocia.github.io/Descent/, or open `index.html` from a local web server (`python3 -m http.server` in this folder, then http://localhost:8000). The page loads the sample robots with `fetch`, so opening the file directly won't load them.
 
 1. **Pick robots.** The workshop starts with the Delver sample. **Load sample…** swaps in another (Delver, Diver, First Steps), **Load file** loads a `.js` robot, and **Add robot** adds up to four for a race. Edit the code in place; it's kept in your browser.
 2. **Pick a seed**, or leave it empty for a random one. The same seed always makes the same dungeon.
