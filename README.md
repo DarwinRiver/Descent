@@ -1,7 +1,7 @@
 # Descent
 Rogue-like dungeons that are explored by a robot you code.
 
-You write a program for a single robot. It leaves its Base, descends through a dungeon that goes down without end, fights coded monsters, collects loot, weapons, armor and devices, and must decide when to turn back: loot only counts once the robot carries it home, and its battery has to last the climb. Two records measure a robot: how deep it went (and got back from) and how much wealth it brought home.
+You write a program for a single robot. It leaves its Base, descends through a dungeon that goes down without end, fights coded monsters, collects loot, weapons, armor and devices, and banks its loot at the Stations it passes. The shafts only go down, and death stops the game. Two records measure a robot: how deep it went and how much wealth it banked.
 
 Descent builds on the engine, rules and robot API of [Advolition](https://github.com/ludocia/advolition): an Advolition robot's code is a Descent robot's starting point.
 

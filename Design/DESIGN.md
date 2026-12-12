@@ -1,29 +1,34 @@
 # Descent: game design
 
-*Design document, draft 1. Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 2. Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
-In Advolition, four coded robots race each other around one small dungeon for 10,000 ticks. **Descent** turns that inside out: **one** robot, **one** program, and a dungeon that goes **down without end**.
+In Advolition, four coded robots race each other around one small dungeon for 10,000 ticks. **Descent** turns that inside out: a robot, its program, and a dungeon that goes **down without end**.
 
-You write a program for a robot that starts at its **Base** on the surface. You press **Launch** and watch. Your robot drops down a shaft into a fresh dungeon, explores, fights the monsters it meets, picks up loot, weapons, armor and devices, and keeps going deeper, where the treasure is worth more and the monsters are worse. At some point it has to decide to **turn back**, because loot only counts once it is carried all the way back up to Base. A robot that is destroyed, or whose battery runs flat on Depth 9, loses everything it is carrying.
+You write a program for a robot and press **Launch**. Your robot drops down a shaft into a dungeon it has never seen, explores, fights the monsters it meets, picks up loot, weapons, armor and devices, and finds the shaft to the next level down. The shafts only go **down**. Every level is deeper, richer and more dangerous than the last. Every fifth level has a **Station** where the robot can recharge, repair, and send its loot up to its **vault** at Base, where it's safe for good.
+
+**Death stops the game.** When the robot is destroyed, or its battery runs flat between Stations, the expedition is over: whatever it was carrying is lost, and the vault and the depth it reached are its result.
 
 The monsters are coded too. Every monster runs a program written with the same `run(my)` interface your robot uses, sees only what its own senses tell it, and can be read in the **Bestiary**. Learning how a Rust Hound hunts is how you write a robot that survives one.
 
-Two numbers measure a run, and both go on the robot's card:
-- **Depth:** the deepest level your robot reached and then got home from.
-- **Wealth:** the total worth it brought back to Base.
+Two numbers measure an expedition, and both go on the robot's card:
+- **Depth:** the deepest level the robot reached.
+- **Wealth:** the total worth it banked in its vault.
 
-The challenge is the same one Advolition teaches (*only start trips you can finish*), stretched across many levels, with a battery instead of a clock, and with real permadeath.
+Both come from going deeper. Loot is worth more the deeper it's found, and there's no going back for what was left behind. The challenge is to **improve your robot's code** until it goes deeper than it did before: exploring enough to find what it needs, but not so much that the battery dies before the next Station; fighting what it can beat, and slipping past what it can't.
+
+Robots can also run **side by side**: two to four robots, each with its own copy of the same dungeon, racing to see whose code goes deepest.
 
 ## 2. Design goals
 
 1. **Same robot, new world.** Anyone who has written an Advolition robot can write a Descent robot on day one. `run(my)`, `Move`, `Scan`, `Take`, `Drop`, `Equip`, `Attack`, `find_path`, `go_to`, `best_item`, `Memory`, bulk, the three elements, shields and armor all carry over unchanged. Descent adds to the API; it doesn't rename anything.
-2. **Push your luck is the core decision.** Every interesting choice comes back to "one more level, or go home now?" The game must give the program the information to make that call well (energy, distance home, threat) and reward code that makes it well.
-3. **Monsters are programs, not dice.** Monster behaviour is deterministic code you can read. Monsters obey the same information rules as robots: they only know what they've sensed. Beating them is a matter of understanding them.
-4. **Single player, fair comparison.** Every run is seeded. The same code on the same seed always plays out the same way, so two versions of a robot can be compared fairly (the Advolition **Test against** idea), and a class can be ranked on the same dungeons.
-5. **Watchable.** A run should be fun to watch at 1× and quick to skip at Max. The depth gauge, the energy bar and the "distance home" readout tell a spectator at a glance how much trouble the robot is in.
-6. **Teachable.** Lessons build one idea at a time, as Advolition's do, and the same Python/JavaScript parity, cards and tournament tools apply.
+2. **Deeper is the goal, and the reward.** Depth is the score, and wealth comes from depth. Nothing pays the robot to stay where it is or to go back: explored levels are never restocked, and the shafts only go down.
+3. **Every level is a budget.** The robot has one battery charge to get from one Station to the next. How much of each level to explore, which loot is worth its weight, and when to head for the shaft are the decisions that separate good code from great code.
+4. **Monsters are programs, not dice.** Monster behaviour is deterministic code you can read. Monsters obey the same information rules as robots: they only know what they've sensed.
+5. **Seeds you can share.** Every dungeon comes from a seed: random, or typed in by the player. The same code on the same seed always plays out the same way, so a player can replay a run, share a tough seed with a friend, or race a friend's robot on it.
+6. **Watchable.** A run should be fun to watch at 1× and quick to skip at Max. The depth gauge and the energy bar tell a spectator at a glance how much trouble the robot is in.
+7. **Teachable.** Lessons build one idea at a time, as Advolition's do, and the same Python/JavaScript parity, cards and tournament tools apply.
 
 ## 3. The expedition
 
@@ -32,87 +37,59 @@ The challenge is the same one Advolition teaches (*only start trips you can fini
 A run is called an **expedition**.
 
 ```
-          BASE (Depth 0)  ── vault, dock, workshop
-            │  Drop Shaft
-        ┌── Depth 1  ──┐   Upper Workings
-        │   Depth 2    │
-        │   Depth 3    │
-        │   Depth 4    │
-        └── Depth 5  ──┘   Warden + Lift ◆
-            Depth 6–9      Flooded Vaults
-            Depth 10       Warden + Lift ◆
-            Depth 11–14    The Foundry
-            Depth 15       Warden + Lift ◆
-            Depth 16–19    Data Crypts
-            Depth 20       Warden + Lift ◆
-            Depth 21+      The Deep (endless)
+          BASE  ── the vault (where banked loot is kept)
+            │  Drop Shaft (down only)
+            ▼
+        Depth 1 ─▶ 2 ─▶ 3 ─▶ 4 ─▶ 5 ◆   Upper Workings      ◆ Station (+ Warden)
+        Depth 6 ─▶ … ─▶ 10 ◆             Flooded Vaults
+        Depth 11 ─▶ … ─▶ 15 ◆            The Foundry
+        Depth 16 ─▶ … ─▶ 20 ◆            Data Crypts
+        Depth 21 ─▶ …  (every 5th ◆)     The Deep (endless)
 ```
 
-- The robot starts at **Base** with its starting kit, a full battery, and an empty vault.
-- It can make as many **trips** as it likes. A trip is: leave Base, go down, come back, dock. At the dock the battery recharges and armor repairs; anything dropped in the **vault** is banked for good.
+- The robot starts on the **Landing** of Depth 1, with its starting kit and a full battery (8,000 energy).
+- Each level has one **Drop Shaft** (`>`). Standing on it, `Descend()` takes the robot to the Landing (`<`) of the next level down. **There is no way back up**: the level above is sealed.
+- Every 5th level (5, 10, 15, …) has a **Station** (`◆`).
 - The expedition ends when:
-  - the robot is **destroyed** (permadeath: the expedition ends; its carried items are lost, banked wealth is kept),
-  - the robot is **stranded** (its battery hits 0 away from Base; same outcome as destroyed),
-  - the robot's program calls `Retire()` at Base, or
-  - the **expedition clock** runs out (200,000 ticks; a robot not at Base then counts as stranded). The clock exists so that runs, benches and tournaments always finish, not as the main pressure. The battery is the main pressure.
+  - the robot is **destroyed** (death stops the game),
+  - the robot is **stranded**: its battery hits 0 (same outcome),
+  - its program stops working for good (it fails 100 turns in a row), or
+  - the **expedition clock** runs out (200,000 ticks). The clock exists so that runs, races and tournaments always finish; a robot that keeps going deeper never comes near it.
+- When it ends, items in the vault are kept, and anything the robot was carrying is lost.
 
-### 3.2 Persistent levels
+### 3.2 Stations
 
-Levels are generated once per expedition (from the expedition seed and the depth) and **persist**: items left behind stay where they were, dead monsters stay dead, and the robot's own map of each level is kept (see `my['atlas']`, §8.3). A second trip down is faster because the robot already knows the way.
+A Station is the only safe place in the dungeon. Standing on it:
+- the battery **recharges** 10 energy per tick, whatever the robot is doing (`Wait` is the usual way to charge up);
+- every equipped Armor **repairs** 1 point per 5 ticks;
+- `Send(item)` puts an item in the **cargo lift**: it goes up to the vault and is **banked** for good.
 
-What stops a robot from simply clearing Depth 1 forever:
-- **No new loot on cleared levels.** Unlike Advolition, items don't keep appearing on a level. A level holds what it was generated with, plus what monsters carry into it.
-- **The deep rises.** Every 5,000 ticks, a **wanderer** (a monster from 2–3 levels deeper than the deepest level the robot has reached) climbs onto a random already-visited level. Wanderers carry loot from their own depth, so they're dangerous and worth killing. A robot that farms shallow levels gets hunted by deeper and deeper monsters.
+Stations are what make depth possible. The battery holds enough for one stretch of five levels if the robot is careful, and not if it explores everything. A robot that reaches a Station with loot banks it, charges up, and sets off on the next stretch.
 
-### 3.3 Getting down, getting back
+### 3.3 Energy
 
-Each level has one **Up Stair** (`<`, where you arrived) and one **Down Stair** (`>`). On a stair tile, the robot can `Descend()` or `Ascend()`. Both take the robot's normal action time × 3 and cost energy like any action. The robot arrives on the matching stair of the next level.
-
-Getting home is the hard part, so Descent gives a few ways to shorten it, each with a cost:
-
-| Way up | How | Cost |
-|---|---|---|
-| Stairs | `Ascend()` on every `<`, walking each level | Time and energy for every step |
-| **Lift** | Every 5th level has a Lift (`◆`) guarded by a **Warden** (a boss). Once the Warden is destroyed, standing on the Lift and calling `Ascend()` goes straight to Base, and `Descend()` at Base goes straight to that depth | 400 energy per ride (any direction). Lifts stay active for the rest of the expedition |
-| **Recall Beacon** (device) | `Use('Recall Beacon')` anywhere | Rare, single use. Takes 60 ticks to charge, during which the robot can't act |
-| **Pit trap** (§5.4) | Falling in | Drops you *down* a level, with damage. Fast, but the wrong way |
-
-Lifts are what let an expedition go deep: the first trip might reach Depth 4, a later one kills the Depth 5 Warden, and from then on trips start at Depth 5.
-
-### 3.4 Energy
-
-The battery is Descent's clock. It replaces Advolition's `gameTime` as the thing a robot must watch.
+The battery is Descent's clock: it's what a robot must watch.
 
 - The starting robot has **8,000 energy** (`maxEnergy`).
-- Every action uses energy equal to the ticks it takes (the robot's action time, which is its bulk, as in Advolition). So **heavy robots drain faster as well as moving slower**: a Golden Statue (bulk 5) costs energy on every step home.
-- `Scan` costs an extra 5. `Attack` costs an extra amount per equipped weapon (its `energy` stat: Blaster 2, Railgun 4, Ion Gun 1, …).
-- `Wait(ticks)` costs 1 energy per 10 ticks (standby).
-- Docking at Base recharges 10 energy per tick. **Charging Pads** (`=`) on some levels recharge 2 energy per tick while the robot stands on them, and each pad holds 2,000 energy before it's drained for the expedition.
-- At 0 energy away from Base, the robot is **stranded**: the expedition ends and its carried items are lost.
+- Every action uses energy equal to the ticks it takes (the robot's action time, which is its bulk, as in Advolition). So **heavy robots drain faster as well as moving slower**: a Golden Statue (bulk 5) costs energy on every step to the next Station.
+- `Scan` costs an extra 5. `Attack` costs an extra amount per equipped weapon (its `energy` stat).
+- `Wait(ticks)` costs 1 energy per 10 ticks (standby), and gains 10 per tick on a Station.
+- At 0 energy, the robot is **stranded** and the expedition ends.
 
-For scale, with the starting kit (bulk 11) a step costs 11 energy, so a full battery is about 700 steps. Crossing a level from stair to stair is roughly 30–60 steps; exploring all of one is roughly 150–250. A starting robot that explores everything can reach about Depth 3 and get home; one that heads for the stairs can reach Depth 6 or 7, but with less loot and no way to recharge. That gap is where good code shows.
+For scale, with the starting kit (bulk 11) a step costs 11 energy, so a full battery is about 700 steps. Crossing a level from Landing to Drop Shaft is roughly 20–45 steps if you know the way, and exploring all of one is roughly 150–250 (with scans). Five levels between Stations: a robot that explores everything runs flat after three or four, and one that only looks for the shaft gets through easily but with nothing to bank. That gap is where good code shows.
 
-### 3.5 Base
+### 3.4 Levels are never restocked
 
-Base is Depth 0: a small, safe map (no monsters ever enter it).
-
-| Tile | Key | Purpose |
-|---|---|---|
-| Dock | `D` | Recharges the battery (10/tick) and repairs every equipped Armor (1 point per 5 ticks), as Advolition's nest does but faster |
-| Vault | `$` | Items dropped here are **banked**: they count toward Wealth and can never be lost. Banked items can be taken back out (to equip a found weapon on the next trip, say), and then they're at risk again |
-| Drop Shaft | `>` | `Descend()` here goes to Depth 1 |
-| Lift | `◆` | `Descend()` here goes to the deepest active Lift (or a shallower one: `Descend(5)`) |
-
-There are no raids and no locks in Descent: the vault is yours.
+A level holds the items it was generated with, plus whatever its monsters carry. Nothing new appears, and there's no way back to a level once the robot has left it. Wealth comes from going deeper (§4.4).
 
 ## 4. The dungeon
 
 ### 4.1 Levels
 
-Each level is **30×30** tiles, generated from the expedition seed and the depth with the Advolition generator (`generator.ts`, its ordinary rooms-and-corridors dungeon, plus loops), extended with the tiles below. Rules that matter to code:
-- The Up Stair and Down Stair are at least 20 walking steps apart, and out of each other's line of sight.
-- Every level has at least two routes between the stairs (a loop), so a single monster can't wall the way home.
-- Room types: plain rooms, **vaults** (behind a Locked Door, more and better loot), **turret rooms** (treasure guarded by Sentry Turrets), **nests** (a Brood spawner and its swarm), **shrines** (one device on a pedestal, often trapped).
+Each level is **30×30** tiles, generated from the expedition seed and the depth with the Advolition generator (`generator.ts`, its rooms-and-corridors dungeon), extended with the tiles below. Rules that matter to code:
+- The Landing and the Drop Shaft are at least 20 walking steps apart.
+- On a Station level, the Station is about halfway between them, so banking means crossing half the level first.
+- Room types (from Milestone 4): plain rooms, **vaults** (behind a Locked Door, more and better loot), **turret rooms** (treasure guarded by Sentry Turrets), **nests** (a Brood spawner and its swarm), **shrines** (one device on a pedestal, often trapped).
 
 ### 4.2 Tiles
 
@@ -120,17 +97,15 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 
 | Tile | Key | Enter? | See/shoot through? | Notes |
 |---|---|---|---|---|
-| Up Stair | `<` | Yes | Yes | `Ascend()` here |
-| Down Stair | `>` | Yes | Yes | `Descend()` here |
-| Lift | `◆` | Yes | Yes | Every 5th level; locked until its Warden is destroyed |
-| Locked Door | `%` | With a Keycard | No | `Use('Keycard', door)` from an adjacent tile opens it for good (the Keycard is used up) |
+| Landing | `<` | Yes | Yes | Where the robot arrives. Sealed: no way up |
+| Drop Shaft | `>` | Yes | Yes | `Descend()` here |
+| Station | `◆` | Yes | Yes | Every 5th level: recharge, repair, `Send` (§3.2) |
+| Locked Door | `%` | With a Keycard | No | `Use('Keycard', door)` from an adjacent tile opens it for good |
 | Rubble | `:` | No | No | Cleared by a Drill (`Attack` it: 3 hits), opens shortcuts |
 | Water | `~` | Yes | Yes | Moves through water take 2× time. A robot standing in water takes 2× EM damage |
 | Vent | `^` | Yes | Yes | Every 50 ticks, deals 6 thermal damage to whatever stands on it |
-| Charging Pad | `=` | Yes | Yes | Recharges energy (see §3.4) |
+| Charging Pad | `=` | Yes | Yes | Recharges 2 energy per tick; holds 1,500 before it's drained |
 | Trap (hidden) | (shows as Floor) | Yes | Yes | See §5.4. Shows as `!` once detected |
-
-Deeper bands use more of the hazardous tiles: Water in the Flooded Vaults, Vents in the Foundry, Locked Doors and traps in the Data Crypts.
 
 ### 4.3 Depth bands
 
@@ -142,14 +117,14 @@ Deeper bands use more of the hazardous tiles: Water in the Flooded Vaults, Vents
 | Data Crypts | 16–20 | Server tombs | Locked Doors, traps | Mixed, cloaked | Sensor, Keycards |
 | The Deep | 21+ | Endless | All | All, scaling | Everything |
 
-Each band's monsters lean towards one element, so the shield a robot equips is a decision its code can make from `my['depth']`, or better, from the monsters it has actually seen.
-
 ### 4.4 Loot by depth
 
 - Each level starts with **6 + depth/2** items (rounded down), plus what monsters carry.
 - Item worth scales with depth: **worth × (1 + 0.3 × depth)**. A Ruby (25) is worth 32 on Depth 1, 100 on Depth 10, 175 on Depth 20.
-- Deeper levels are more often treasure (20% at Depth 1, rising 3% a level to 80%) and more often the valuable kinds, like Advolition's late-game spawns.
+- Deeper levels are more often treasure (20% at Depth 1, rising 3% a level to 80%) and more often the valuable kinds.
 - Each band adds new items to the pool (§6), so the best gear is only found deep.
+
+So a robot that reaches Depth 15 finds far more than one that scours Depths 1–5. Wealth follows depth.
 
 ## 5. Monsters
 
@@ -169,7 +144,7 @@ Every monster type is a program with a `run(my)` function, exactly like a robot.
 // @description Hunts by sound. Fast, but gives up the chase after a while.
 ```
 
-The engine runs monster programs for every monster on the robot's current level (monsters on other levels are frozen, except wanderers on the move). Monster programs:
+The engine runs monster programs for every monster on the robot's current level (levels above are sealed, and levels below don't exist yet). Monster programs:
 - get a `my` built from **their own senses**: their scanned map, the robot if they've seen it, and noises they've heard (§5.3). They are never told where the robot is unless they sensed it;
 - return the same actions as robots (`Move`, `Attack`, `Take`, `Drop`, `Scan`, `Say`), plus `Ability(name, target)` for the monster's special move, and `Wait(ticks)`;
 - use the same action-time rules: a monster's bulk is its action time, so a monster with bulk 3 gets a turn every 4 ticks;
@@ -208,7 +183,7 @@ Monsters and robots perceive each other in two ways:
 | Scan | 4 (an active ping) |
 | Attack | 8 |
 | Dig (Drill on Rubble) | 10 |
-| Descend / Ascend | 6 |
+| Descend | 6 |
 | Wait | 0 |
 
 A noise is reported as `{'pos', 'time', 'loudness'}`, with `pos` rounded to a 3×3 block, so a listener knows roughly, not exactly, where it came from. Robots hear monsters' noises too (`my['noises']`), which lets careful code avoid fights it can't win. Monsters that hunt by sound (Rust Hound) make **stealth** a real strategy: a light robot that doesn't fire or scan more than it must can slip past.
@@ -226,7 +201,7 @@ Hidden traps look like Floor on the robot's map until detected. A robot with a *
 
 ### 5.5 Wardens
 
-Every 5th level has a **Warden** guarding its Lift: a unique boss with its own program, armour two to three times a band monster's, and a behaviour that tests one skill.
+Every Station level (every 5th) has a **Warden** guarding its Drop Shaft: a unique boss with its own program, armour two to three times a band monster's, and a behaviour that tests one skill. The Station itself is outside the Warden's lair, so a robot can always bank and recharge first; to go deeper it must destroy the Warden or slip past it.
 
 | Depth | Warden | The test |
 |---|---|---|
@@ -288,7 +263,7 @@ Devices are the new category. **Passive** devices work while equipped (they take
 | Decoy | Consumable | 10 | 1 | `Use('Decoy', pos)`: makes a noise of radius 15 at `pos` (within 8 tiles) | 5 |
 | Sonar | Consumable | 15 | 1 | Reveals the layout (tiles only, no items or monsters) of the whole level | 4 |
 | EMP Charge | Consumable | 20 | 1 | 12 EM damage to every monster within 3 tiles, and stops each one's current action | 9 |
-| Recall Beacon | Consumable | 60 | 1 | Returns to Base after 60 ticks of charging (see §3.3) | 5 (rare) |
+| Cargo Beacon | Consumable | 60 | 1 | Sends every unequipped item to the vault from anywhere, after 60 ticks of charging during which the robot can't act. Banking without a Station | 3 (rare) |
 | Grapple | Active | 25 | 2 | `Use('Grapple', pos)`: jumps to a tile up to 5 away in line of sight, over Water and traps. 30 energy | 10 |
 
 ### 6.4 Unknown devices
@@ -296,9 +271,9 @@ Devices are the new category. **Passive** devices work while equipped (they take
 From Depth 4 down, some devices are found **unidentified**: their name is `Unknown Device`, and their `stats` are hidden (all zeros). A robot learns what one is by:
 - equipping or using it (risky: see below), or
 - scanning it with an **Analyzer** equipped, or
-- bringing it back to Base, where the dock identifies everything.
+- standing on a Station, which identifies everything the robot carries.
 
-Most unknown devices are ordinary devices from the table above. About 1 in 6 is **faulty**: it drains 1 energy per 10 ticks while equipped, and its effect is reversed (a faulty Capacitor *lowers* max energy). Faulty devices can always be unequipped and are still worth their worth at Base. This gives code a classic roguelike decision (try it now, or carry it home?) without making a single bad roll end a run.
+Most unknown devices are ordinary devices from the table above. About 1 in 6 is **faulty**: it drains 1 energy per 10 ticks while equipped, and its effect is reversed (a faulty Capacitor *lowers* max energy). Faulty devices can always be unequipped and are still worth their worth when banked. This gives code a classic roguelike decision (try it now, or carry it home?) without making a single bad roll end a run.
 
 ### 6.5 Treasure
 
@@ -316,7 +291,7 @@ Advolition's nine treasures carry over, scaled by depth (§4.4). Each band adds 
 | Sealed Archive | 160 | 6 | Data Crypts |
 | Warden Core | 150 × band | 3 | Wardens only |
 
-Heavy, valuable treasure bites twice in Descent: it slows the robot (as in Advolition) *and* drains the battery faster on every step of a long climb home. `time_for_trip`'s `extra_bulk` idea carries straight over to energy (`energy_for_trip`, §8.4).
+Heavy, valuable treasure bites twice in Descent: it slows the robot (as in Advolition) *and* drains the battery faster on every step to the next Station. `time_for_trip`'s `extra_bulk` idea carries straight over to energy (`can_afford`, §8.4).
 
 ## 7. Fighting
 
@@ -325,7 +300,7 @@ Combat uses Advolition's rules unchanged (§ "Fighting" in its README): per-elem
 - **Range.** A shot only reaches as far as the shortest range among the weapons fired; weapons whose range is too short for the target are not fired (and cost no energy). `Attack(target)` beyond every weapon's range fails with `out of range`.
 - **Destroyed means destroyed.** When the robot's armor runs out and damage gets through, the expedition ends. There is no respawn.
 - **Monster drops.** A destroyed monster drops what it carried plus its `@loot`.
-- **Repair** happens at the Base dock, with Repair Kits, and nowhere else. Armor isn't repaired anywhere in the dungeon.
+- **Repair** happens on Stations and with Repair Kits, and nowhere else.
 
 The existing `duel` helper works against monsters as it does against robots (a monster's data has the same `stats` fields), which gives a robot a ready "can I win this?" check.
 
@@ -333,107 +308,92 @@ The existing `duel` helper works against monsters as it does against robots (a m
 
 ### 8.1 What stays the same
 
-A Descent robot is a Python (or JavaScript) file with a `run(my)` function that returns an action, like an Advolition robot: `from descent import *` instead of `from advolition import *`. All Advolition helpers work, on the robot's current level: `find_path`, `go_to`, `best_item`, `find_items`, `nearest_tile`, `is_frontier`, `explore_target`, `can_hit`, `hit_damage`, `duel`, `Memory`, `show`, `item_named`, `loot_items`, `carried_worth`, `gear_up`, `pick_up_here`. Helpers about nests (`home`, `at_home`, `bank`) refer to Base. Helpers about raids and locks (`relock`, `expiring_items`, `nest_unlock_in`) are gone, since there are no rivals.
+A Descent robot is a Python (or JavaScript) file with a `run(my)` function that returns an action, like an Advolition robot: `from descent import *` instead of `from advolition import *`. Advolition's helpers work on the robot's current level: `find_path`, `go_to`, `best_item`, `find_items`, `nearest_tile`, `is_frontier`, `explore_target`, `can_hit`, `hit_damage`, `duel`, `Memory`, `show`, `item_named`, `loot_items`, `carried_worth`, `gear_up`, `pick_up_here`. Helpers about nests, raids and locks (`home`, `bank`, `relock`, `expiring_items`, …) are gone; Stations replace nests.
 
 ### 8.2 New actions
 
 | Action | What it does |
 |---|---|
-| `Descend(depth=None)` | On a Down Stair: go one level down. On the Base Lift: go to the deepest active Lift, or to `depth` if given. On a dungeon Lift: go down to the next active Lift |
-| `Ascend()` | On an Up Stair: go one level up. On an active dungeon Lift: go to Base (400 energy) |
+| `Descend()` | On a Drop Shaft: go to the Landing of the next level down. Takes 3 × the robot's action time |
+| `Send(item, index=None)` | On a Station: sends the item up the cargo lift to the vault, where it's banked |
 | `Use(item, target=None)` | Use an active device (§6.3) |
-| `Wait(ticks)` | Do nothing for 1–500 ticks, quietly, at 1 energy per 10 ticks. A robot waiting is woken early if it's hit or hears a noise within 4 tiles |
-| `Retire()` | At Base only: end the expedition now |
+| `Wait(ticks)` | Do nothing for 1–500 ticks, quietly, at 1 energy per 10 ticks (on a Station, it recharges instead). Woken early if hit or if it hears a noise within 4 tiles |
 
-`Move`, `Scan`, `Take`, `Drop`, `Equip`, `Unequip`, `Attack` and `Say` are unchanged, except that `Attack` on Rubble with a Drill digs it, and `Drop` on a Vault tile banks the item.
+`Move`, `Scan`, `Take`, `Drop`, `Equip`, `Unequip`, `Attack` and `Say` are unchanged, except that `Attack` on Rubble with a Drill digs it.
 
 ### 8.3 What's new in `my`
 
 | Field | Type | Description |
 |---|---|---|
-| `depth` | number | The current level (0 is Base) |
-| `deepest` | number | The deepest level reached this expedition |
-| `energy`, `maxEnergy` | number | Battery level and capacity (also in `me(my)['stats']`) |
-| `expeditionTime` | number | Ticks left on the expedition clock (counts down, like Advolition's `gameTime`) |
-| `tileMap`, `itemMap`, `scanTime` | as Advolition | For the **current** level |
-| `monsterMap[x][y]` | number | ID of the monster seen at x, y, or -1 |
-| `monsters[n]` | MonsterData | What the robot knows about monster `n` on this level: same fields as RobotData (`name`, `pos`, `stats`, `items`, `isAlive`, `lastScan`), plus `kind` (its Bestiary name) |
-| `noises` | Noise[] | Noises heard in the last 500 ticks, newest first: `pos` (rounded), `time`, `loudness` |
-| `stairsUp`, `stairsDown`, `lift` | Vector or None | On the current level, once seen |
-| `atlas[d]` | LevelMemory | The robot's memory of level `d`: its `tileMap`, `itemMap`, `scanTime`, `stairsUp`, `stairsDown`, `lift`, and `lastVisit` |
-| `lifts` | number[] | Depths with an active Lift |
-| `vault` | Item[] | Items banked at Base |
-| `rules` | object | As Advolition, plus `energyPerScan`, `liftEnergy`, `wandererInterval`, `depthWorthBonus` |
+| `depth` | number | The current level |
+| `deepest` | number | The deepest level reached (the same as `depth`, since there's no way up) |
+| `energy`, `maxEnergy` | number | Battery level and capacity |
+| `gameTime` | number | Ticks left on the expedition clock (counts down, as in Advolition) |
+| `tileMap`, `itemMap`, `scanTime` | as Advolition | For the current level. A new level starts unknown |
+| `landing`, `shaft`, `station` | Vector or None | On the current level, once seen (`station` is `None` on levels without one) |
+| `nextStation` | number | The depth of the next Station at or below this level |
+| `vault` | Item[] | Items banked so far |
+| `monsterMap[x][y]` | number | ID of the monster seen at x, y, or -1 (Milestone 3) |
+| `monsters[n]` | MonsterData | What the robot knows about monster `n` on this level: same fields as RobotData, plus `kind` (Milestone 3) |
+| `noises` | Noise[] | Noises heard in the last 500 ticks, newest first: `pos` (rounded), `time`, `loudness` (Milestone 3) |
+| `rules` | object | The game's settings: `maxEnergy`, `scanEnergy`, `stationEvery`, `stationCharge`, `waitEnergy`, `typicalCrossing`, `depthWorthBonus`, … |
 
-`robots` keeps working, but holds only the robot itself, so `me(my)` reads the same as before.
+`robots` holds only the robot itself, so `me(my)` reads the same as in Advolition.
 
 ### 8.4 New helpers
 
 | Helper | Returns |
 |---|---|
-| `energy_to_base(my, extra_bulk=0)` | About how much energy it takes to get home from here, by known routes: the walk to this level's `<` (or an active Lift), then each level above, stair to stair (or the Lift ride). Uses the current bulk plus `extra_bulk`. `INFINITY` if a level's way up isn't known |
-| `energy_for_trip(my, target, extra_bulk=0)` | Energy to go to `target` on this level, then home from there |
-| `should_turn_back(my, margin=1.3, spare=300)` | `True` when `energy_to_base(my) * margin + spare` is more than the energy left. The Descent counterpart of `time_to_go_home` |
-| `can_afford(my, target, extra_bulk=0, margin=1.3, spare=300)` | `True` if there's energy to go to `target` and still get home. The counterpart of `has_time` |
-| `way_down(my)` | This level's Down Stair if known, else `None` |
-| `way_up(my)` | The quickest known way towards Base from here: the active Lift if there is one on this level, else the Up Stair |
-| `go_home(my)` | One step towards Base: walks to `way_up`, then `Ascend()`s, level by level; at Base, walks to the Vault. Always returns an action |
-| `known_monsters(my, max_age=INFINITY)` | Monsters on this level seen within `max_age` ticks, nearest first, each with `age` |
-| `threat(my, monster)` | How dangerous a monster is to this robot right now: the `duel` result plus `reach` (ticks until it could hit us) |
-| `heard(my, within_ticks=200)` | Recent noises, nearest first |
-| `bestiary(name)` | A monster type's header fields (`depth`, `bulk`, `armor`, `attack`, `senses`), as the Bestiary shows them |
-| `is_trap(my, x, y)` | `True` for a detected trap |
+| `energy_to(my, target, extra_bulk=0)` | About how much energy walking to `target` takes, by the known route (or through unseen tiles if there's none), at the current bulk plus `extra_bulk` |
+| `energy_to_station(my, extra_bulk=0, start=None)` | About how much energy it takes to reach the next Station from here (or from `start`): to this level's shaft (if known; otherwise a typical crossing), down, a typical crossing of each level in between, and half a crossing on the Station level. On a Station level, it's the walk to the Station |
+| `can_afford(my, target, extra_bulk=0, margin=1.3, spare=200)` | `True` if there's energy to go to `target` (picking up `extra_bulk` there) and still reach the next Station. The Descent counterpart of `has_time` |
+| `should_move_on(my, margin=1.3, spare=200)` | `True` when it's time to stop exploring this level and head down (or to the Station) |
+| `way_down(my)` | This level's Drop Shaft if known, else `None` |
+| `known_monsters(my, max_age=INFINITY)` | Monsters on this level seen within `max_age` ticks, nearest first (Milestone 3) |
+| `threat(my, monster)` | The `duel` result plus `reach` (ticks until it could hit us) (Milestone 3) |
+| `heard(my, within_ticks=200)` | Recent noises, nearest first (Milestone 3) |
+| `bestiary(name)` | A monster type's header fields (Milestone 3) |
+| `is_trap(my, x, y)` | `True` for a detected trap (Milestone 4) |
 
-`find_path` and `go_to` avoid detected traps, Vents and (by default) Water. `find_items` and `best_item` gain `max_energy` (leave out items you can't afford to fetch and still get home) and skip Mimics the robot has identified.
+`find_items` and `best_item` gain `affordable=True`, which leaves out items the robot can't fetch and still reach the next Station.
 
 ### 8.5 One-line steps
 
-The new steps chain with Advolition's, so a first Descent robot is a few lines:
-
 | Step | What it does |
 |---|---|
-| `bank(my)` | At Base with loot: walks to the Vault and drops it |
-| `dock(my)` | At Base, below full energy or armor: walks to the Dock and waits there until full |
-| `retreat(my)` | `should_turn_back` is true, or armor is below a quarter: `go_home(my)` |
-| `fight_or_flee(my, memory)` | A monster is close: shoot it if `duel` says we win, else move away from it, towards the way up |
-| `descend_when_done(my, min_worth=10)` | Nothing worth `min_worth` left to fetch here that we can afford: go to `way_down` and `Descend()` |
-| `use_when_needed(my)` | Uses a Repair Kit when armor is low and a Battery Cell when `should_turn_back` would otherwise be true |
+| `gear_up(my)` | Equips the Scanner, Armor and Blaster, if carried and not equipped |
+| `bank(my)` | On a Station with loot: `Send`s it, one item a turn |
+| `recharge(my, up_to=None)` | On a Station below `up_to` energy (default: full): `Wait`s to charge |
+| `pick_up_here(my, min_worth=1)` | Takes the most valuable item here worth at least `min_worth`, if there's room |
+| `head_down(my)` | Goes to the Station if this level has one and there's loot to bank or charging to do, else to the shaft and `Descend()`s; explores to find them if they aren't known yet. Always returns an action |
+| `use_when_needed(my)` | Uses a Repair Kit when armor is low and a Battery Cell when energy is short (Milestone 4) |
 
 ### 8.6 Example: a first robot
 
 ```python
 # @name Delver
-# @description Explores each level for loot, goes down when it's done,
-#   and turns back for Base while it still has the energy to get there.
+# @description Explores each level while it can afford to, takes the best
+#   loot it can carry to the next Station, and banks it there.
 # @designer Descent samples
 # @version 0.1
 #
 from descent import *
 
-memory = Memory()
-
 def run(my):
-    memory.update(my)
-    action = (gear_up(my)
-              or use_when_needed(my)
-              or bank(my)
-              or dock(my)
-              or retreat(my)
-              or fight_or_flee(my, memory)
-              or pick_up_here(my, memory=memory))
+    action = (gear_up(my) or bank(my) or recharge(my)
+              or pick_up_here(my, min_worth=5))
     if action:
         return action
 
-    # The best thing to fetch that we can still afford to bring home.
-    best = best_item(my, min_worth=8, memory=memory, max_energy=True)
-    if best is not None:
-        return go_to(my, best['pos'], best['item']['name'])
-
-    # Nothing left worth fetching that we've seen: look further, or go down.
-    edge = nearest_tile(my, lambda x, y: is_frontier(my, x, y))
-    if edge is not None and can_afford(my, edge):
-        return go_to(my, edge, 'explore')
-    return descend_when_done(my) or go_home(my)
+    if not should_move_on(my):
+        # The best thing to fetch that still leaves enough to reach the Station.
+        best = best_item(my, min_worth=5, affordable=True)
+        if best is not None:
+            return go_to(my, best['pos'], best['item']['name'])
+        edge = explore_target(my)
+        if edge is not None and can_afford(my, edge):
+            return go_to(my, edge, 'explore')
+    return head_down(my)
 ```
 
 ### 8.7 Example: a monster
@@ -472,136 +432,124 @@ function run(my) {
 
 A player who reads this sees three ways to beat a Hound: stay out of its sight, stop making noise for 200 ticks, or use a Decoy to send it to the wrong `trail`.
 
-## 9. Scoring and records
+## 9. Scoring
 
 When an expedition ends:
 
+- **Depth** = the deepest level reached.
 - **Wealth** = the total worth of the items in the vault.
-- **Depth** = the deepest level the robot reached **and then got back to Base from**. Reaching Depth 12 and dying there records the robot's earlier best, not 12. (The deepest level reached at all is shown too, as "seen", but doesn't score.)
-- **Descent score** = Wealth + 25 × Depth². The square makes depth matter more the further you go: returning from Depth 10 is worth 2,500, from Depth 20 is worth 10,000. Wealth from deep levels is worth more too (§4.4), so a robot can lead with either.
+- **Descent score** = Wealth + 25 × Depth². The square makes each level worth more than the last: Depth 10 is worth 2,500, Depth 20 is worth 10,000. Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows.
 
 | Expedition | Wealth | Depth | Score |
 |---|---|---|---|
-| Careful: clears Depths 1–3, home every trip | 1,400 | 3 | 1,625 |
-| Diver: runs stairs to Depth 8, back, dies on Depth 9 | 600 | 8 | 2,200 |
-| Strong: kills the Depth 5 and 10 Wardens, uses the Lifts | 4,100 | 12 | 7,700 |
+| Scourer: explores everything, strands on Depth 4 | 0 | 4 | 400 |
+| Careful: banks at Depth 5, destroyed on Depth 7 | 650 | 7 | 1,875 |
+| Diver: shafts only, banks little, strands on Depth 12 | 300 | 12 | 3,900 |
+| Strong: banks at every Station, destroyed on Depth 17 | 6,400 | 17 | 13,625 |
 
-The **expedition recap** after every run tells the story, in the same spirit as Advolition's Test against report: where the robot died and to what ("Destroyed by a Leech Drone on Depth 9, carrying 640 worth, 2,200 energy from Base"), how much energy went on walking, scanning and fighting, the loot left behind, the levels it never finished, and a tip that points at the biggest problem and the lesson that fixes it ("Stranded twice: try `should_turn_back` with a bigger margin").
+The **expedition recap** after every run tells the story, in the spirit of Advolition's Test against report: how it ended ("Stranded on Depth 4, 3 levels short of a Station, carrying 240 worth"), how much energy went on walking, scanning, waiting and fighting, the loot it saw and left behind, and a tip that points at the biggest problem and the lesson that fixes it ("Ran flat between Stations: use `should_move_on` to stop exploring sooner").
 
-## 10. Modes
+## 10. Seeds
 
-| Mode | Seeds | Robot | Progression | Use |
-|---|---|---|---|---|
-| **Expedition** | New each run | Standard chassis + your upgrades | Campaign: wealth buys upgrades | The main game |
-| **Trial** | Fixed set of 10 (or 50) | Standard chassis, no upgrades | None | Testing a change fairly, the classroom, tournaments |
-| **Daily Descent** | One per day, the same for everyone | Standard chassis | None | A shared challenge; your result goes on your card |
-| **Custom dungeon** | Chosen | Chosen | None | Teachers' and players' own monster sets (§5.6) |
+Every expedition is generated from a **seed**.
+- **Random** is the default: every launch is a new dungeon.
+- **Typed in**: any word, phrase or number, such as `ember-falls` or `42`. The same seed always makes the same dungeon, on any computer.
+- The arena and the recap always show the seed, with a **Copy link** button (the page address with `?seed=ember-falls`), so a player can share a dungeon, replay a run, or race a friend on it.
 
-### 10.1 Campaign upgrades
+Each level is generated from the seed and its depth alone, so it doesn't change when the robot's code does. That's what makes comparing two versions of a robot on the same seed fair.
 
-In Expedition mode, banked wealth also becomes **credits** that persist in the browser between expeditions. Between expeditions, the workshop's **Base upgrades** panel spends them:
+## 11. Modes
 
-| Upgrade | Cost | Effect |
-|---|---|---|
-| Battery I / II / III | 500 / 1,500 / 4,000 | Max energy +1,500 each |
-| Equip Slot | 2,000 | Max items equipped 4 → 5 (once) |
-| Cargo Bay I / II | 800 / 2,400 | Max items carried +2 each |
-| Lightweight Frame | 3,000 | Base bulk 4 → 3 |
-| Blueprints | Varies | Any item your robots have brought home at least once can be added to the starting kit for its worth × 3 |
+| Mode | Robots | Dungeon | Use |
+|---|---|---|---|
+| **Expedition** | 1 | One seed | The main game |
+| **Race** | 2–4 | Each robot gets **its own copy** of the same seed's dungeon, side by side. They can't meet or interfere; the race is purely whose code goes deeper and banks more | Comparing robots, playing with friends, comparing two versions of your own robot |
+| **Shared dungeon** (later) | 2–4 | All robots in **one** dungeon at once: they compete for the same loot and shafts, and can fight each other with Advolition's rules (bounty, no friendly-fire setting for a team variant) | Advolition-style head-to-head play, deeper |
+| **Trials** | 1 | 10 (or 50) seeds made from one seed phrase (random unless you type one), kept fixed while you compare versions | Testing a change fairly; the classroom |
+| **Class tournament** | Many | Every robot on the same seed set | Ranking a class |
 
-Upgrades never apply in Trial, Daily or tournament modes, so comparisons between players stay fair: **upgrades make your expeditions easier, they never make your code look better**.
+There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
 
-### 10.2 Testing and benches
+### 11.1 Race view
 
-Advolition's **Test against** becomes **Run trials**: 10 expeditions on the 10 fixed Trial seeds, with the average score ± its uncertainty, average depth, wealth, deaths by cause, strandings, and the battle-by-battle comparison with your previous version ("better on 7 of 10 seeds, a clear improvement"). **Run 50 trials** settles small differences, as **Test on 50 maps** does now.
+The arena shows each robot's dungeon side by side, each with its own depth gauge and energy bar, and a shared leaderboard above (depth, wealth, score, status). Robots that are destroyed or stranded stay on screen, greyed, with how they ended. The race finishes when the last robot's expedition ends, or the clock runs out.
 
-### 10.3 Class tournament
+### 11.2 Trials
 
-The tournament page runs every loaded robot on the same Trial seeds (no groups needed: it's single player) and ranks them by average Descent score, with depth and wealth columns, deaths, strandings and program errors, and the same CSV exports.
+Advolition's **Test against** becomes **Run trials**: 10 expeditions on the trial seeds, with the average score ± its uncertainty, average depth and wealth, how each one ended, and the seed-by-seed comparison with your previous version ("better on 7 of 10 seeds, a clear improvement"). **Run 50 trials** settles small differences.
 
-## 11. Watching an expedition
+### 11.3 Class tournament
 
-The arena keeps Advolition's layout, adapted to one robot and many levels:
+The tournament page runs every loaded robot on the same seed set (a teacher types the seed phrase, so it can be re-run) and ranks them by average Descent score, with depth and wealth columns, how expeditions ended, and program errors, with the same CSV exports.
 
-- **The level map**, as it really is, with the robot, every monster (in a colour per monster type), items (treasure with the gold diamond), noises as fading rings, shots as lines. **Show plans** draws the robot's route and note, and, new, each monster's plan too (monster programs call `show` as well), so a spectator can see the Hound following its trail.
-- **The depth gauge**, down the side: every level as a bar, marked with how much of it the robot has explored, the Lifts, where the robot is, and its deepest point.
-- **The robot panel**: energy bar with a marker showing `energy_to_base` (when the bar's end gets close to the marker, the robot is cutting it fine), armor, load and speed, carried worth, equipment, and its log.
-- **The feed**: kills, finds over 100 worth, new depths, Warden fights, near misses ("Back at Base with 180 energy to spare"), and traps.
-- **Skip to next event** plays on fast to the next kill, find, level change or danger.
-- **Death and stranding replay**: the last 500 ticks are always kept, so a run that ends badly can be replayed slowly to see what went wrong.
+## 12. Watching an expedition
 
-## 12. Cards
+- **The level map**, as it really is, with the robot, every monster (in a colour per type), items (treasure with the gold diamond), noises as fading rings, and shots. Tiles the robot hasn't scanned are dimmed, so a spectator sees what the robot knows. **Show plans** draws the robot's route and note, and each monster's plan too.
+- **The depth gauge**, down the side: every level reached, with Stations marked, and the robot's position.
+- **The robot panel**: energy bar with a marker for `energy_to_station` (when the bar's end gets close to the marker, the robot is cutting it fine), armor, load and speed, carried worth, vault, equipment, and its log.
+- **The feed**: new depths, banks, finds over 100 worth, kills, near misses ("Reached the Station with 140 energy to spare"), and how it ended.
+- **Pause**, **Speed** (1× to Max) and **Skip to next level**.
 
-Robot cards work as in Advolition (same format, so the same encoder and decoder): the back carries the complete code. Descent cards add a **record line** on the front: the robot's best Daily Descent or Trial result, with the seed, such as `Trial avg 3,120 · Depth 9 · v1.4`. Because the seed and code are both on the card, anyone can load it and replay the exact run.
+## 13. Cards
 
-## 13. Lessons
+Robot cards work as in Advolition (same format, so the same encoder and decoder): the back carries the complete code. Descent cards add a **record line** on the front: the robot's best result and the seed it was on, such as `Depth 14 · 3,120 banked · seed ember-falls`. Because the seed and the code are both on the card, anyone can load it and replay the exact run, or race it.
+
+## 14. Lessons
 
 As Advolition's, each lesson is a complete robot that adds one idea.
 
 | Lesson | The idea | Key helpers |
 |---|---|---|
-| 0. First steps | Plain Python: walk to the Down Stair you can see, and back | `Move`, `find_path` |
-| 1. Delver | The game loop; explore one level and come home | `explore_target`, `go_home` |
-| 2. Collector | Loot: take, carry home, bank in the vault | `best_item`, `bank` |
-| 3. Diver | Going down, and remembering the way up | `way_down`, `atlas`, `Descend` |
-| 4. Budgeter | Energy: only start what you can finish | `energy_to_base`, `can_afford`, `should_turn_back` |
-| 5. Survivor | Monsters: when to fight, when to flee, and what they can hear | `duel`, `threat`, `heard`, `Memory` |
+| 0. First steps | Plain Python: scan, walk to the shaft once you've seen it, go down | `Move`, `find_path`, `Descend` |
+| 1. Delver | The game loop: explore until you find the shaft | `explore_target`, `way_down` |
+| 2. Collector | Loot: take the best items on the way | `best_item`, `pick_up_here` |
+| 3. Banker | Stations: bank, recharge, set off again | `bank`, `recharge`, `head_down` |
+| 4. Budgeter | Energy: only start what you can finish | `energy_to_station`, `can_afford`, `should_move_on` |
+| 5. Survivor | Monsters: when to fight, when to sneak, and what they can hear | `duel`, `threat`, `heard`, `Memory` |
 | 6. Quartermaster | Devices: shields for the band, Batteries, Repair Kits, unknown devices | `Use`, `use_when_needed` |
-| 7. Warden-breaker | Bosses and Lifts: a plan across many trips | `lifts`, multi-trip state |
+| 7. Warden-breaker | Bosses: a plan for each Station level | Warden code in the Bestiary |
 
-Each lesson ends with a TRY THIS list, and the teacher pack (guide, primer, reference card, worksheet, rubric, answer key) follows Advolition's `Teachers/` layout.
+Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's `Teachers/` layout.
 
-## 14. Building it from Advolition
-
-Descent is a fork of the Advolition engine plus a layer on top, not a rewrite.
+## 15. Building it from Advolition
 
 | Advolition | In Descent |
 |---|---|
-| `game.ts` (event queue, action resolution, scoring, display) | Kept. Robots and monsters both become "actors" in the existing event queue. Adds levels (only the current one is simulated), energy accounting, stairs, Use, Wait, noise, traps, permadeath, expedition end |
-| `generator.ts` | Ordinary dungeon generator kept, at 30×30; adds stairs placement and distance rules, room types, hazard tiles per band. Quarter maps and hub not used |
-| `hardware.ts`, `items.ts`, `world_data.ts` | Kept; new items, `range` and `energy` stats, device kinds, depth bands as `WorldData` settings (so balance is tuned in one place, as now) |
-| `fov.ts`, `preciseshadowcasting.ts` | Kept unchanged for scans, line of sight and shots |
-| `sandbox.ts` | Kept for the player's robot. Monsters run in a single trusted worker (their code is the game's own, and all monsters on a level share it) |
-| `helpers.ts`, `Python/advolition.py` | Become `descent` helpers; existing helpers kept; new helpers in §8.4. The JS/Python parity tests (`Python/tools/parity.js`) carry over |
-| `game.ts`'s `Bot` interface | Becomes the monster interface: monsters are `Bot`s whose programs come from `Monsters/*.js` |
-| `cards.ts` | Unchanged encoder; front layout adds the record line |
-| `tournament.ts`, Test against | Become Trials and the single-player tournament |
-| `workshop.ts`, `arena.ts` | One robot slot instead of four; add Bestiary, Base upgrades, depth gauge, energy bar |
-| `rng.ts` | Unchanged; one seed per expedition, sub-seeded per level and per monster so levels don't change when the robot's code does |
+| `rng.ts`, `generator.ts`, `fov.ts`, `preciseshadowcasting.ts`, `vector.ts` | Copied unchanged (the generator's time limit is raised so levels never depend on the computer's speed) |
+| `game.ts` | Replaced by a smaller `expedition.ts`: one robot, one level at a time, energy, Stations, the end conditions. Monsters join its turn queue in Milestone 3; Shared dungeon mode puts several robots in one queue, as Advolition does |
+| `arena.ts` level setup | `level.ts`: generation from (seed, depth), Landing, Shaft and Station placement, loot by depth |
+| `items.ts`, `hardware.ts` | Same items and stats; worth scaled by depth; new items and devices from Milestone 4 |
+| `helpers.ts`, `Python/advolition.py` | Become the `descent` helpers: the path and map helpers carry over, plus §8.4 and §8.5. The JS/Python parity tests carry over |
+| `sandbox.ts` | The same worker sandbox (locked down, seeded `Math.random`, time limit) for robots. Monsters run in one trusted worker |
+| `cards.ts`, `tournament.ts`, `workshop.ts` | Carried over in later milestones |
 
-**Determinism**: as in Advolition, the same code on the same seed must always give the same expedition. Level generation is seeded by `(expedition seed, depth)` only, so a level is identical whatever the robot did before reaching it, which keeps Trial comparisons fair.
+### 15.1 Milestones
 
-### 14.1 Milestones
-
-1. **One level, one robot.** Fork the engine; 30×30 level with stairs; `Descend`/`Ascend` to a second level; Base with Dock and Vault; energy; permadeath. No monsters.
-2. **The descent.** Persistent levels, `atlas`, `energy_to_base`, `go_home`, depth-scaled loot, the depth gauge, the recap, Trials on fixed seeds.
-3. **Monsters.** Monster programs in a worker; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise; weapon range; the Bestiary.
-4. **Devices.** `Use`, `Wait`, the device table, traps and the Sensor, unknown devices and the Analyzer.
-5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens and Lifts; wanderers; The Deep.
-6. **Modes.** Campaign upgrades, Daily Descent, cards with records, the class tournament.
-7. **Teaching.** Lessons 0–7 in Python and JavaScript, samples, teacher pack.
+1. **The descent.** Levels from (seed, depth) with Landing, Shaft and Stations; energy; `Descend`, `Send`, `Wait`; vault and score; death stops the game; seeds (random or typed, shareable link); JavaScript robots in the sandbox; Expedition and Race (2–4 robots side by side) views; depth gauge; recap; sample robots; a headless test runner.
+2. **Python and Trials.** Python robots (`from descent import *`), helper parity, Trials with seed-by-seed comparison, lessons 0–4.
+3. **Monsters.** Monster programs in a worker; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise; weapon range and energy; the Bestiary.
+4. **Devices.** `Use`, the device table, traps and the Sensor, unknown devices and the Analyzer, room types.
+5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
+6. **Together.** Shared dungeon mode, cards with records, the class tournament.
+7. **Teaching.** Lessons 5–7, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
-Milestones 1–3 make a complete, playable game; the rest deepen it.
+## 16. Balance targets
 
-## 15. Balance targets
+On 50 trial seeds:
 
-To check while tuning, on the 50 Trial seeds with the standard chassis:
-
-| Robot | Average depth | Average score | Deaths + strandings |
+| Robot | Average depth | Average score | How it usually ends |
 |---|---|---|---|
-| Lesson 1 (Delver) | 1 | ~100 | < 10% |
-| Lesson 4 (Budgeter) | 3–4 | ~1,500 | < 20% |
-| Lesson 7 (Warden-breaker) | 8–10 | ~5,000 | ~30% |
-| A strong player robot | 12–15 | 10,000+ | ~30% |
+| Lesson 1 (Delver) | 6–8 (no monsters) / 3–4 (with) | ~1,000 | Stranded |
+| Lesson 4 (Budgeter) | 8–10 | ~3,000 | Destroyed by the first Warden it can't beat |
+| Lesson 7 (Warden-breaker) | 12–15 | ~7,000 | Destroyed deep |
+| A strong player robot | 18+ | 12,000+ | Destroyed deep |
 
-Rules of thumb: a robot that never turns back should be stranded or destroyed on almost every seed; a robot that never goes below Depth 2 should score clearly worse than one that dives sensibly; no single item should be worth always carrying (check equip rates in the recap data); and every monster should have at least two counters a player can read from its code.
+Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank little, and score below a balanced one; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
 
-## 16. Open questions
+## 17. Open questions
 
-1. **Permadeath vs. respawn.** This draft makes destruction end the expedition, which is the roguelike way and gives the turn-back decision teeth. A gentler alternative for younger classes: a destroyed robot respawns at Base, but loses everything carried *and* the expedition loses 20,000 ticks. Worth a setting?
-2. **Lifts.** Are Lifts every 5 levels too generous, making deep runs routine once the robot can beat Wardens? Alternative: a Lift only goes *up*, so every trip still walks down.
-3. **Campaign upgrades.** Keep them (more "game", a reason to keep playing) or drop them (simpler, everything is about the code)? They never touch Trials either way.
-4. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too, at the cost of start-up time?
-5. **Map size.** 30×30 per level keeps a level on screen at Advolition's tile size. Deeper bands could grow to 40×40 for longer walks home.
-6. **Co-op.** A later two-robot mode (one scout, one hauler, coded by two players, sharing a vault) fits the engine, which already runs four robots. In scope, or a separate game?
+1. **Station spacing.** Every 5 levels, with 8,000 energy, is a first guess. Milestone 1's headless runner will measure how far the sample robots get, so it can be tuned with numbers.
+2. **Shared dungeon rules.** In the shared mode, should robots be able to shoot each other (Advolition-style rivals), or only race (no robot damage), or both as a setting?
+3. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too?
+4. **Map size.** 30×30 keeps a level on screen, even with four side by side. Deeper bands could grow to 40×40.
