@@ -49,6 +49,15 @@ class Send extends Action {
 class Wait extends Action {
     constructor(ticks) { super(); this.command = 'wait'; this.ticks = ticks; }
 }
+/** At a Shop: sells an item you carry (not equipped) for credits. */
+class Sell extends Action {
+    constructor(item, index) { super(); this.command = 'sell'; this.item = item; if (index !== undefined)
+        this.index = index; }
+}
+/** At a Shop: buys an item on sale, with credits. */
+class Buy extends Action {
+    constructor(item) { super(); this.command = 'buy'; this.item = item; }
+}
 /** Uses a device: a consumable (used up) or an active device. Some take a target position. */
 class Use extends Action {
     constructor(item, target, index) {

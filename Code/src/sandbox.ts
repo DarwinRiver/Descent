@@ -5,7 +5,7 @@
  * as Advolition's sandbox.ts, for JavaScript robots.)
  */
 
-const API_CLASSES: Function[] = [Vector, Action, Move, Scan, Take, Drop, Equip, Unequip, Attack, Say, Descend, Send, Wait, Use, Program];
+const API_CLASSES: Function[] = [Vector, Action, Move, Scan, Take, Drop, Equip, Unequip, Attack, Say, Descend, Send, Wait, Use, Sell, Buy, Program];
 
 /** The source of everything a program can use: classes, helpers and constants. */
 function botApiSource(): string {

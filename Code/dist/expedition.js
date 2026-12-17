@@ -24,6 +24,8 @@ class Expedition {
     energy;
     vault = [];
     stationVisited = false; // stood on this level's Station yet
+    credits = 0; // from selling at Shops, to spend at Shops (not part of the score)
+    trade = { sold: 0, earned: 0, bought: 0, spent: 0 };
     // What the robot knows about the current level.
     tileMap = [];
     itemMap = [];
@@ -80,6 +82,10 @@ class Expedition {
     }
     /** Depth pressure: how many times as much energy each action costs on this level. */
     get drain() { return 1 + this.rules.depthDrain * (this.depth - 1); }
+    get onShop() { return this.level.shop !== null && this.pos.isEqualTo(this.level.shop); }
+    get nextShop() { return nextShopDepth(this.seed, this.depth); }
+    /** What a Shop pays for an item. */
+    sellPrice(item) { return Math.round(item.stats.worth * this.rules.sellRate); }
     get onStation() { return this.level.station !== null && this.pos.isEqualTo(this.level.station); }
     // ---------------------------------------------------------------- stats
     stats() {
@@ -150,7 +156,7 @@ class Expedition {
         this.seeOwnTile();
         this.levels.push({ depth, arrived: this.time, left: -1, explored: 0, taken: 0, leftBehind: 0, seenLeftBehind: 0, energyIn: this.energy, monsters: this.monsters.length, kills: 0 });
         if (depth > 1)
-            this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ' (Station level)' : ''}`, 'depth');
+            this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ' (Station level)' : this.level.hasShop ? ' (Shop level)' : ''}`, 'depth');
     }
     leaveLevel() {
         const record = this.levels[this.levels.length - 1];
@@ -249,6 +255,12 @@ class Expedition {
             station: this.level.station ? { x: this.level.station.x, y: this.level.station.y } : null,
             hasStation: this.level.hasStation,
             nextStation: this.nextStation,
+            // The survey plate also shows the Shop and its price list.
+            hasShop: this.level.hasShop,
+            shop: this.level.shop ? { x: this.level.shop.x, y: this.level.shop.y } : null,
+            stock: this.level.stock.filter(o => o.count > 0),
+            nextShop: this.nextShop,
+            credits: this.credits,
             vault: this.vault,
             vaultWorth: this.wealth,
             monsters: [...this.knownMonsters.values()],
@@ -329,6 +341,8 @@ class Expedition {
             case 'say': return this.doSay(action);
             case 'attack': return this.doAttack(action);
             case 'use': return this.doUse(action);
+            case 'sell': return this.doSell(action);
+            case 'buy': return this.doBuy(action);
             default: return this.fail(String(action.command), `unknown command "${action.command}"`);
         }
     }
@@ -340,7 +354,7 @@ class Expedition {
         const needsTarget = raw.command === 'move' || raw.command === 'attack';
         if (needsTarget && !(raw.target && Number.isFinite(raw.target.x) && Number.isFinite(raw.target.y)))
             return `${raw.command === 'move' ? 'Move' : 'Attack'} takes one position {x, y}`;
-        if (['take', 'drop', 'equip', 'unequip', 'send', 'use'].includes(raw.command) && typeof raw.item !== 'string')
+        if (['take', 'drop', 'equip', 'unequip', 'send', 'use', 'sell', 'buy'].includes(raw.command) && typeof raw.item !== 'string')
             return `${raw.command} takes an item name`;
         if (raw.command === 'use' && raw.target && !(Number.isFinite(raw.target.x) && Number.isFinite(raw.target.y)))
             return 'Use takes an item name and, for some devices, a position {x, y}';
@@ -635,6 +649,47 @@ class Expedition {
         this.vault.push(item);
         this.addLog(`Sends ${item.name} up to the vault (+${item.stats.worth})`);
         this.addFeed(`Banked ${item.name} (+${item.stats.worth})`, 'bank');
+    }
+    /** Sells a carried item (unequipped ones first) to the Shop it stands on, for credits. */
+    doSell(action) {
+        if (!this.onShop)
+            return this.fail('sell', 'not on a Shop');
+        const i = this.findCarried(action.item, action.index, 'unequipped');
+        if (i < 0)
+            return this.fail('sell', this.missing(action));
+        if (!this.spend('sell', this.actionTime(), this.actionTime(), 'items'))
+            return;
+        const [item] = this.items.splice(i, 1);
+        const price = this.sellPrice(item);
+        this.credits += price;
+        this.trade.sold++;
+        this.trade.earned += price;
+        this.addLog(`Sells ${item.name} for ${price} credits (${this.credits})`);
+        this.addFeed(`Sold ${item.name} for ${price}`, 'shop');
+    }
+    /** Buys an item from the Shop it stands on, with credits. */
+    doBuy(action) {
+        if (!this.onShop)
+            return this.fail('buy', 'not on a Shop');
+        const offer = this.level.stock.find(o => o.name === action.item);
+        if (!offer)
+            return this.fail('buy', `this Shop doesn't sell ${action.item}`);
+        if (offer.count <= 0)
+            return this.fail('buy', `sold out of ${action.item}`);
+        if (offer.price > this.credits)
+            return this.fail('buy', `${action.item} costs ${offer.price} and it has ${this.credits} credits`);
+        if (this.items.length >= this.stats().maxCarry)
+            return this.fail('buy', 'inventory full');
+        if (!this.spend('buy', this.actionTime(), this.actionTime(), 'items'))
+            return;
+        offer.count--;
+        this.credits -= offer.price;
+        this.trade.bought++;
+        this.trade.spent += offer.price;
+        const item = makeItem(offer.name, this.depth);
+        this.items.push(item);
+        this.addLog(`Buys ${item.name} for ${offer.price} credits (${this.credits} left)`);
+        this.addFeed(`Bought ${item.name} for ${offer.price}`, 'shop');
     }
     doDescend() {
         if (!this.pos.isEqualTo(this.level.shaft))
@@ -1306,6 +1361,8 @@ class Expedition {
         const sprung = this.feed.filter(f => f.kind === 'trap' && f.text.startsWith('Set off')).length;
         if (sprung)
             lines.push(`Traps it set off: ${sprung}.`);
+        if (this.trade.sold || this.trade.bought)
+            lines.push(`At Shops it sold ${this.trade.sold} item${this.trade.sold === 1 ? '' : 's'} for ${this.trade.earned} credits and bought ${this.trade.bought} for ${this.trade.spent}${this.credits ? ` (${this.credits} unspent)` : ''}.`);
         if (this.errors)
             lines.push(`Program errors: ${this.errors} (first: ${this.firstError}).`);
         let tip = '';

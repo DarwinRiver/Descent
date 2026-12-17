@@ -63,6 +63,29 @@ async function check(name, fn) {
         assert.ok(vaults > 3 && traps > 20 && shrines > 3 && turrets > 3, `vaults ${vaults}, traps ${traps}, shrines ${shrines}, turret rooms ${turrets}`);
     });
 
+    await check('one Shop in each stretch of five levels, never on a Station level, reachable and away from the Landing', () => {
+        const shopDepthIn = game.get('shopDepthIn'), SHOP = game.get('SHOP');
+        for (const seedText of ['shops-1', 'shops-2', 'shops-3']) {
+            const seed = hashSeed(seedText);
+            const depths = [];
+            for (let d = 1; d <= 25; d++) {
+                const L = new Level(seed, d);
+                assert.strictEqual(L.hasShop, shopDepthIn(seed, d) === d);
+                if (!L.hasShop) { assert.strictEqual(L.shop, null); continue; }
+                depths.push(d);
+                assert.ok(!L.hasStation, `depth ${d}: Shop on a Station level`);
+                const dist = L.distancesFrom(L.landing);
+                assert.ok(dist[L.shop.x][L.shop.y] >= 6 && Number.isFinite(dist[L.shop.x][L.shop.y]), `depth ${d}: Shop too close or unreachable`);
+                assert.strictEqual(L.tiles[L.shop.x][L.shop.y], SHOP);
+                assert.strictEqual(L.items[L.shop.x][L.shop.y].length, 0);
+                assert.ok(L.stock.some(o => o.name === 'Repair Kit') && L.stock.length >= 4);
+                for (const o of L.stock) assert.ok(o.price > game.get('makeItem')(o.name, d).stats.worth * R.sellRate, `${o.name} is cheaper to buy than to sell`);
+            }
+            assert.strictEqual(depths.length, 5, `${seedText}: Shops on ${depths}`);
+            depths.forEach((d, i) => assert.ok(d > 5 * i && d < 5 * (i + 1), `${seedText}: Shop on ${d}`));
+        }
+    });
+
     await check('the same code on the same seed plays out the same way', async () => {
         const code = sample('delver.js');
         const a = await runExpedition(game, code, 'replay'), b = await runExpedition(game, code, 'replay');
@@ -136,7 +159,7 @@ async function check(name, fn) {
             }
         }
         console.log('     ', JSON.stringify(scores));
-        for (const top of ['lesson5-survivor.js', 'lesson6-quartermaster.js']) {
+        for (const top of ['lesson5-survivor.js', 'lesson6-quartermaster.js', 'lesson7-trader.js']) {
             for (const [file, score] of Object.entries(scores)) if (/lesson[0-4]-/.test(file)) assert.ok(scores[top] > score, `${file} ${score} >= ${top} ${scores[top]}`);
         }
     });
@@ -281,6 +304,38 @@ async function check(name, fn) {
         assert.strictEqual(d.depth, 2);
         assert.ok(!d.pos.isEqualTo(d.level.landing), 'lands away from the Landing');
         assert.strictEqual(d.stats().armor, 60 - R.pitDamage);
+    });
+
+    await check('on a Shop, a robot sells for credits and buys what it can pay for, while stock lasts', () => {
+        const Sell = game.get('Sell'), Buy = game.get('Buy');
+        const e = bench();
+        e.items.push(make('Ruby'));
+        e.carryOut(new Sell('Ruby'));
+        assert.match(e.lastAction.reason, /not on a Shop/);
+        e.level.shop = e.pos;
+        e.level.stock = [{ name: 'Repair Kit', price: 20, count: 1 }, { name: 'Railgun', price: 999, count: 1 }];
+        const worth = e.items.find(i => i.name === 'Ruby').stats.worth;
+        e.time = e.robotReady; e.carryOut(new Sell('Ruby'));
+        assert.strictEqual(e.credits, Math.round(worth * R.sellRate));
+        assert.ok(!e.items.some(i => i.name === 'Ruby'));
+        // Equipped gear can be sold too (like Send): it comes off first.
+        e.time = e.robotReady; e.carryOut(new Sell('Scanner'));
+        assert.ok(!e.items.some(i => i.name === 'Scanner'));
+        e.credits = 0;
+        e.credits = 30;
+        e.time = e.robotReady; e.carryOut(new Buy('Railgun'));
+        assert.match(e.lastAction.reason, /costs 999/);
+        e.time = e.robotReady; e.carryOut(new Buy('Repair Kit'));
+        assert.strictEqual(e.credits, 10);
+        assert.ok(e.items.some(i => i.name === 'Repair Kit' && !i.hidden));
+        e.time = e.robotReady; e.carryOut(new Buy('Repair Kit'));
+        assert.match(e.lastAction.reason, /sold out/);
+        e.time = e.robotReady; e.carryOut(new Buy('Grapple'));
+        assert.match(e.lastAction.reason, /doesn't sell/);
+        const my = e.myData();
+        assert.strictEqual(my.credits, 10);
+        assert.deepStrictEqual(my.stock.map(o => o.name), ['Railgun']);
+        assert.strictEqual(e.score, e.wealth + R.depthScore, 'credits counted in the score');
     });
 
     await check('a Keycard opens a Locked Door next to the robot; a Mine hurts the monster that steps on it', () => {

@@ -86,6 +86,10 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
             g.beginPath();
             g.moveTo(X + px / 2, Y + 1); g.lineTo(X + px - 1, Y + px / 2); g.lineTo(X + px / 2, Y + px - 1); g.lineTo(X + 1, Y + px / 2);
             g.closePath(); g.fill();
+        } else if (tile === SHOP) {
+            g.fillStyle = '#1d4a3d';
+            g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+            glyph(g, '$', X, Y, '#7fe0c0');
         }
     }
 
@@ -244,6 +248,10 @@ function drawGauge(canvas: HTMLCanvasElement, e: Expedition, colour: string) {
             g.fillStyle = '#3cc8e6';
             const cy = y + row / 2;
             g.beginPath(); g.moveTo(6, cy - 4); g.lineTo(10, cy); g.lineTo(6, cy + 4); g.lineTo(2, cy); g.closePath(); g.fill();
+        }
+        if (d % every !== 0 && shopDepthIn(e.seed, d) === d && (record || d === e.nextShop)) {
+            g.fillStyle = '#7fe0c0'; g.font = 'bold 9px system-ui';
+            g.fillText('$', 3, y + row / 2 + 3);
         }
         if (d === e.depth) { g.strokeStyle = e.ended ? '#ff6b6b' : '#fff'; g.lineWidth = 2; g.strokeRect(14, y + 1, width - 16, row - 2); }
     }

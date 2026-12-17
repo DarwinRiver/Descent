@@ -12,6 +12,7 @@ const LESSONS = [
     ['lesson4-budgeter', 'Lesson 4: Budgeter'],
     ['lesson5-survivor', 'Lesson 5: Survivor'],
     ['lesson6-quartermaster', 'Lesson 6: Quartermaster'],
+    ['lesson7-trader', 'Lesson 7: Trader'],
 ];
 const SAMPLES: SampleRobot[] = [
     ...['js', 'py'].flatMap(ext => [
@@ -328,7 +329,8 @@ function renderView(r: Runner, showPlans: boolean) {
     (v.querySelector('.stats') as HTMLElement).innerHTML =
         `Depth <strong>${e.depth}</strong> · Energy <strong>${e.energy}</strong>/${max} · ` +
         `Carrying <strong>${e.carriedWorth}</strong> (${carried.length} item${carried.length === 1 ? '' : 's'}) · ` +
-        `Armor <strong>${stats.armor}</strong> · Speed ${stats.bulk} ticks/step · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong>` +
+        `Armor <strong>${stats.armor}</strong> · Speed ${stats.bulk} ticks/step · Banked <strong>${e.wealth}</strong> · ` +
+        (e.credits || e.trade.sold ? `Credits <strong>${e.credits}</strong> · ` : '') + `Score <strong>${e.score}</strong>` +
         (e.kills.length ? ` · ${e.kills.length} monster${e.kills.length > 1 ? 's' : ''} destroyed` : '');
     (v.querySelector('.feed') as HTMLElement).innerHTML = e.feed.slice(-4).reverse()
         .map(f => `<div class="${f.kind}">${f.time.toLocaleString()}: ${escapeHTML(f.text)}</div>`).join('');

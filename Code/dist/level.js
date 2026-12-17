@@ -10,15 +10,43 @@ const TILES = [
     { name: 'Shaft', key: '>', transparent: true },
     { name: 'Station', key: 'S', transparent: true },
     { name: 'Locked Door', key: '=', transparent: false },
+    { name: 'Shop', key: '$', transparent: true },
 ];
-const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6;
+const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6, SHOP = 7;
+/** The depth of the Shop in the stretch of levels that holds `depth` (one per stretch, never on a Station level). */
+function shopDepthIn(seed, depth) {
+    const r = DescentRules, every = r.shopEvery;
+    const start = Math.floor((depth - 1) / every) * every; // 0, 5, 10, ...
+    const choices = every - r.shopFirst; // 2, 3 or 4 in a stretch of 5
+    return start + r.shopFirst + (levelSeed(seed, start, 7000) % choices);
+}
+/** The depth of the next Shop at or below `depth`. */
+function nextShopDepth(seed, depth) {
+    const here = shopDepthIn(seed, depth);
+    return here >= depth ? here : shopDepthIn(seed, depth + DescentRules.shopEvery);
+}
+/** What a Shop on this depth has for sale: always Repair Kits and Battery Cells, and a few kinds of gear and devices. */
+function shopStock(depth, random) {
+    const r = DescentRules;
+    const price = (name) => Math.round(makeItem(name, depth).stats.worth * r.buyMarkup);
+    const stock = [
+        { name: 'Repair Kit', price: price('Repair Kit'), count: 3 },
+        { name: 'Battery Cell', price: price('Battery Cell'), count: 2 },
+    ];
+    const kinds = [...GEAR, ...DEVICES].filter(k => (k.from || 1) <= depth + 2 && !stock.some(s => s.name === k.name) && k.name !== 'Keycard');
+    for (let i = 0; i < r.shopRandomStock && kinds.length; i++) {
+        const kind = kinds.splice(Math.floor(random() * kinds.length), 1)[0];
+        stock.push({ name: kind.name, price: price(kind.name), count: 1 + Math.floor(random() * 2) });
+    }
+    return stock;
+}
 const TRAP_KINDS = [
     { name: 'Alarm', from: 2 },
     { name: 'Shock Plate', from: 2 },
     { name: 'Snare', from: 3 },
     { name: 'Pit', from: 4 },
 ];
-const WALKABLE = ['Floor', 'Door', 'Landing', 'Shaft', 'Station'];
+const WALKABLE = ['Floor', 'Door', 'Landing', 'Shaft', 'Station', 'Shop'];
 class Level {
     depth;
     size;
@@ -34,10 +62,14 @@ class Level {
     guards = []; // where Sentry Turrets guard a turret room
     rooms = []; // vaults, shrines and turret rooms
     seed = 0;
+    hasShop;
+    shop = null;
+    stock = [];
     constructor(seed, depth) {
         this.depth = depth;
         this.size = DescentRules.mapSize;
         this.hasStation = depth % DescentRules.stationEvery === 0;
+        this.hasShop = !this.hasStation && shopDepthIn(seed, depth) === depth;
         // Almost every attempt works; a level whose stairs end up too close
         // together is made again from the next attempt's seed.
         for (let attempt = 0; attempt < 50; attempt++) {
@@ -127,6 +159,19 @@ class Level {
             this.station = middle[0].p;
             this.tiles[this.station.x][this.station.y] = STATION;
         }
+        // A Shop, in the middle of a room of its own, away from the Landing.
+        if (this.hasShop) {
+            const fromShaft = this.distancesFrom(this.shaft);
+            const inside = (room, p) => p.x >= room.getLeft() && p.x <= room.getRight() && p.y >= room.getTop() && p.y <= room.getBottom();
+            const centres = rooms.filter((room) => !inside(room, this.landing) && !inside(room, this.shaft) && !(this.station && inside(room, this.station)))
+                .map((room) => { const [x, y] = room.getCenter(); return new Vector(x, y); })
+                .filter((p) => this.tiles[p.x][p.y] === FLOOR && fromLanding[p.x][p.y] >= 6 && Number.isFinite(fromLanding[p.x][p.y]) && fromShaft[p.x][p.y] >= 3);
+            if (centres.length === 0)
+                return false;
+            this.shop = centres[Math.floor(random() * centres.length)];
+            this.tiles[this.shop.x][this.shop.y] = SHOP;
+            this.stock = shopStock(this.depth, random);
+        }
         // Loot, on open floor (never on the special tiles).
         const spots = floor.filter(p => this.tiles[p.x][p.y] === FLOOR);
         const count = DescentRules.itemsPerLevel + Math.floor(this.depth / 2);
@@ -147,7 +192,7 @@ class Level {
     addRooms(rooms, random) {
         const r = DescentRules;
         const inside = (room, p) => p.x >= room.getLeft() && p.x <= room.getRight() && p.y >= room.getTop() && p.y <= room.getBottom();
-        const special = [this.landing, this.shaft, ...(this.station ? [this.station] : [])];
+        const special = [this.landing, this.shaft, ...(this.station ? [this.station] : []), ...(this.shop ? [this.shop] : [])];
         const free = rooms.filter(room => !special.some(p => inside(room, p)));
         const pick = () => free.length ? free.splice(Math.floor(random() * free.length), 1)[0] : null;
         const tilesOf = (room) => {

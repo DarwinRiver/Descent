@@ -109,6 +109,11 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity) {
                 g.closePath();
                 g.fill();
             }
+            else if (tile === SHOP) {
+                g.fillStyle = '#1d4a3d';
+                g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+                glyph(g, '$', X, Y, '#7fe0c0');
+            }
         }
     // Special rooms: a faint outline (vaults gold, shrines violet, turret rooms red).
     for (const room of e.level.rooms) {
@@ -348,6 +353,11 @@ function drawGauge(canvas, e, colour) {
             g.lineTo(2, cy);
             g.closePath();
             g.fill();
+        }
+        if (d % every !== 0 && shopDepthIn(e.seed, d) === d && (record || d === e.nextShop)) {
+            g.fillStyle = '#7fe0c0';
+            g.font = 'bold 9px system-ui';
+            g.fillText('$', 3, y + row / 2 + 3);
         }
         if (d === e.depth) {
             g.strokeStyle = e.ended ? '#ff6b6b' : '#fff';

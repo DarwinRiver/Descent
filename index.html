@@ -71,8 +71,12 @@
             <tr><td><code>new Send(name)</code></td><td>On a Station: sends the item up to the vault, where it's banked for good.</td></tr>
             <tr><td><code>new Wait(ticks)</code></td><td>1 to 500 ticks. 1 energy per 10 ticks; on a Station it charges 10 a tick.</td></tr>
             <tr><td><code>new Use(name, target)</code></td><td>Uses a device you carry (see Devices below). Some take a target position. Consumables are used up.</td></tr>
+            <tr><td><code>new Sell(name)</code></td><td>On a Shop <code>$</code>: sells a carried item for credits, half its worth.</td></tr>
+            <tr><td><code>new Buy(name)</code></td><td>On a Shop: buys an item on its price list with credits.</td></tr>
             <tr><td><code>new Say(text)</code></td><td>Writes in the robot's log.</td></tr>
           </table>
+          <h4>Shops</h4>
+          <p>One level in each stretch of five (Depth 2–4, 7–9, 12–14…) has a Shop. It's on the Landing's survey plate: <code>myData.shop</code> is where it is (<code>null</code> on other levels), <code>myData.stock</code> its price list (<code>[{ name, price, count }]</code>), and <code>myData.nextShop</code> the depth of the next one. A Shop pays half of an item's worth in credits (<code>myData.credits</code>) and charges 1.6 times an item's worth. It always has Repair Kits and Battery Cells, and a few kinds of gear and devices; what it sells is never faulty or unknown. Credits don't count in the score: a Shop turns loot that would never reach a Station into what keeps the robot going.</p>
           <h4>Devices</h4>
           <p><strong>Passive</strong> devices work while equipped: <strong>Sensor</strong> (scans find traps), <strong>Capacitor</strong> (+3,000 max energy), <strong>Cargo Rack</strong> (+4 items carried), <strong>Servo Pack</strong> (action time −2, down to 3), <strong>Muffler</strong> (halves the noise of moves and attacks), <strong>Analyzer</strong> (scans identify Unknown Devices). Armor comes as <strong>Armor</strong> (60), <strong>Heavy Plating</strong> (140, bulk 4) and <strong>Reactive Armor</strong> (80; halves the first hit every 100 ticks).</p>
           <table>
@@ -113,6 +117,8 @@
             <tr><td><code>canHit(myData, monster)</code>, <code>hitDamage(attacker, target)</code>, <code>duel(myData, monster)</code>, <code>weaponRange(myData)</code></td><td>Fight sums, as in Advolition.</td></tr>
             <tr><td><code>dangerMap(myData)</code></td><td>Tiles monsters you know can hit. <code>goTo</code> and <code>findPath</code> walk around them and around monsters.</td></tr>
             <tr><td><code>useWhenNeeded(myData, { repairAt, margin })</code></td><td>A Repair Kit at half armor, a Battery Cell when you're short of energy for the next Station, an EMP Charge when monsters crowd you. An action or null.</td></tr>
+            <tr><td><code>visitShop(myData, keep, wants, upTo)</code></td><td>Goes to this level's Shop if there's loot to sell or something in <code>wants</code> to buy (default Repair Kit and Battery Cell, up to 2 of each), and it can afford the walk. On the Shop it sells everything not in <code>keep</code>, then buys. An action or null.</td></tr>
+            <tr><td><code>sellLoot(myData, keep)</code>, <code>shopPick(myData, wants, upTo)</code>, <code>offer(myData, name)</code>, <code>sellPrice(myData, item)</code>, <code>onShop(myData)</code></td><td>The pieces <code>visitShop</code> is made of.</td></tr>
             <tr><td><code>openVault(myData)</code></td><td>With a Keycard: to the nearest Locked Door, and opens it. An action or null.</td></tr>
             <tr><td><code>isTrap(myData, x, y)</code>, <code>trapMap(myData)</code>, <code>lockedDoors(myData)</code></td><td>Traps you've found; Locked Doors on your map. <code>goTo</code> and <code>findPath</code> walk around known traps.</td></tr>
             <tr><td><code>findPath</code>, <code>distanceMap</code>, <code>nearestTile</code>, <code>me</code>, <code>here</code>, <code>samePlace</code>, <code>itemNamed</code>, <code>lootItems</code>, <code>carriedWorth</code>, <code>onStation</code>, <code>wayDown</code></td><td>As in Advolition, plus a few new ones.</td></tr>

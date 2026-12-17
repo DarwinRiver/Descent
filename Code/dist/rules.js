@@ -66,5 +66,11 @@ const DescentRules = {
     vaultFrom: 3, vaultChance: 0.5,
     shrineFrom: 2, shrineChance: 0.35,
     turretRoomFrom: 8, turretRoomChance: 0.3,
+    // Shops
+    shopEvery: 5, // one Shop in each stretch of this many levels, on a level without a Station
+    shopFirst: 2, // ... no shallower than this in its stretch (Depth 2, 3 or 4; then 7, 8 or 9; ...)
+    sellRate: 0.5, // a Shop pays this share of an item's worth, in credits
+    buyMarkup: 1.6, // and charges this many times an item's worth
+    shopRandomStock: 4, // kinds of item on sale besides Repair Kits and Battery Cells
     dangerMemory: 300, // ... for monsters seen within this many ticks          // a robot always notices monsters this close (on the next turn)         // without the survey map: a step through unseen ground costs about this many known steps (detours and scans)
 };

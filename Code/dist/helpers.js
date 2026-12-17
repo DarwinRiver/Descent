@@ -654,10 +654,75 @@ function openVault(myData) {
     }
     return null;
 }
+// ------------------------------------------------------------------- shops
+// One level in each stretch of five (Depth 2-4, 7-9, ...) has a Shop: it's
+// on the survey plate (myData.shop), with its price list (myData.stock) and
+// the depth of the next one (myData.nextShop). On the Shop, Sell an item
+// for credits (myData.credits) and Buy what it sells. Shops pay half of an
+// item's worth and charge more than it's worth, and credits don't count in
+// the score: trade loot that would never reach a Station for what keeps the
+// robot going.
+/** True if you're standing on this level's Shop. */
+function onShop(myData) { return !!myData.shop && samePlace(myData.shop, me(myData).pos); }
+/** What this level's Shop would pay for a carried item. */
+function sellPrice(myData, item) { return Math.round(item.stats.worth * myData.rules.sellRate); }
+/** This level's price list entry for `name`, if the Shop has one left. */
+function offer(myData, name) { return (myData.stock || []).find((o) => o.name == name && o.count > 0) || null; }
+/**
+ * On a Shop: sells the most valuable unequipped item whose name isn't in
+ * `keep`. Returns null off a Shop, or with nothing to sell.
+ */
+function sellLoot(myData, keep = []) {
+    if (!onShop(myData))
+        return null;
+    const loot = lootItems(myData).filter((i) => !keep.includes(i.name)).sort((a, b) => b.stats.worth - a.stats.worth);
+    return loot.length > 0 ? new Sell(loot[0].name) : null;
+}
+/**
+ * The first of `wants` the Shop sells that you can pay for and carry, and
+ * that you hold fewer than `upTo` of; null if none.
+ */
+function shopPick(myData, wants, upTo = 2, credits = myData.credits) {
+    const robot = me(myData);
+    if (robot.items.length >= robot.stats.maxCarry)
+        return null;
+    for (const name of wants) {
+        const o = offer(myData, name);
+        const held = robot.items.filter((i) => i.name == name).length;
+        if (o && o.price <= credits && held < upTo)
+            return name;
+    }
+    return null;
+}
+/**
+ * Trades at this level's Shop: goes there if it can afford the walk and
+ * there's loot to sell or something in `wants` it could buy; on the Shop,
+ * sells loot (except names in `keep`), then buys from `wants` (up to `upTo`
+ * of each). Returns null when there's nothing worth doing here.
+ */
+function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], upTo = 2) {
+    if (!myData.shop)
+        return null;
+    if (onShop(myData)) {
+        const sell = sellLoot(myData, keep);
+        if (sell)
+            return sell;
+        const pick = shopPick(myData, wants, upTo);
+        return pick ? new Buy(pick) : null;
+    }
+    const forSale = lootItems(myData).filter((i) => !keep.includes(i.name));
+    const credits = myData.credits + forSale.reduce((s, i) => s + sellPrice(myData, i), 0);
+    const robot = me(myData);
+    const room = robot.items.length - forSale.length < robot.stats.maxCarry;
+    const worthIt = forSale.length > 0 || (room && shopPick(myData, wants, upTo, credits) !== null);
+    if (!worthIt || !canAfford(myData, myData.shop))
+        return null;
+    return goTo(myData, myData.shop, 'Shop');
+}
 /** The helpers given to robot programs, in order. */
 const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
     knownMonsters, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
     goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown,
-    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault];
+    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, sellLoot, shopPick, visitShop];

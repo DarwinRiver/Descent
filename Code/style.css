@@ -93,7 +93,7 @@ select, input[type=text] {
 .stats strong { color: var(--text); }
 .log { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #c7ccd4; background: #0b0d10; border-radius: 6px; padding: 6px 8px; margin-top: 6px; height: 132px; overflow: hidden; }
 .feed { font-size: 12.5px; margin-top: 6px; color: #c7ccd4; max-height: 90px; overflow: hidden; }
-.feed .bank { color: #ffd34d; } .feed .depth { color: #8fb8ff; } .feed .end { color: #ff8f8f; } .feed .find { color: #ffd34d; }
+.feed .bank { color: #ffd34d; } .feed .shop { color: #7fe0c0; } .feed .depth { color: #8fb8ff; } .feed .end { color: #ff8f8f; } .feed .find { color: #ffd34d; }
 .feed .trap { color: #ff9f7a; } .feed .device { color: #5fd3a8; } .feed .fight { color: #e0b0a0; }
 .recap { margin-top: 8px; padding: 10px; background: #0b0d10; border-radius: 6px; font-size: 13.5px; }
 .recap .ended { color: #ff8f8f; font-weight: 600; }

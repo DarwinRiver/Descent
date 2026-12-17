@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 5 (updated with what Milestones 1–4 measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 6 (updated with what Milestones 1–4 and Shops measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
@@ -66,7 +66,17 @@ A Station is the only safe place in the dungeon. Standing on it:
 
 Stations are what make depth possible. The battery holds enough for one stretch of five levels if the robot is careful, and not if it explores everything. A robot that reaches a Station with loot banks it, charges up, and sets off on the next stretch.
 
-### 3.3 Energy
+### 3.3 Shops
+
+One level in each stretch of five has a **Shop** `$`: Depth 2, 3 or 4, then 7, 8 or 9, and so on, picked by the seed and never on a Station level. It stands in the middle of a room of its own, at least 6 steps from the Landing, and it's on the survey plate with its price list. Standing on it:
+- `Sell(item)` turns a carried item into **credits**, at half its worth;
+- `Buy(item)` buys from its price list with credits. A Shop always stocks 3 Repair Kits and 2 Battery Cells, and 4 other kinds of gear and devices (one or two of each, up to two depths deeper than it is). It charges 1.6 times an item's worth at that depth, and what it sells is never faulty or unknown.
+
+Credits **don't count in the score**: only the vault does. So a Shop is not a way to bank; it's a way to turn loot that would never reach a Station (loot from the levels between Stations, spare gear, unknown devices) into what gets the robot deeper. Buying costs twice what selling pays, so there's no profit in trading for its own sake, and stock runs out. Credits carry over to the next Shop.
+
+*As built:* shops came between Milestones 4 and 5. Lesson 7 (Trader) collects on Shop levels as it does on Station levels, sells what it won't keep, and buys Repair Kits and Battery Cells. Over 50 seeds it gets 0.6 of a level deeper than Lesson 6 (8.4 against 7.8) and scores a little more, though it banks less: it sells some loot it would otherwise have carried to a Station.
+
+### 3.4 Energy
 
 The battery is Descent's clock: it's what a robot must watch.
 
@@ -80,7 +90,7 @@ The battery is Descent's clock: it's what a robot must watch.
 
 For scale (measured in Milestone 1), with the starting kit (bulk 11) a step costs 11 energy on Depth 1, so a full battery is about 700 steps. Crossing a level from Landing to Drop Shaft takes about 40 steps (10% of levels take 26 or fewer, 10% take 60 or more). Exploring a whole level costs several times that, mostly in scans. With depth pressure, a robot that never picks anything up runs flat around Depth 30; one that drops its useless-for-now Blaster and Armor reaches about 49.
 
-### 3.4 Levels are never restocked
+### 3.5 Levels are never restocked
 
 A level holds the items it was generated with, plus whatever its monsters carry. Nothing new appears, and there's no way back to a level once the robot has left it. Wealth comes from going deeper (§4.4).
 
@@ -108,6 +118,7 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 | Landing | `<` | Yes | Yes | Where the robot arrives. Sealed: no way up |
 | Drop Shaft | `>` | Yes | Yes | `Descend()` here |
 | Station | `◆` | Yes | Yes | Every 5th level: recharge, repair, `Send` (§3.2) |
+| Shop | `$` | Yes | Yes | One level in each stretch of five: `Sell`, `Buy` (§3.3) |
 | Locked Door | `%` | With a Keycard | No | `Use('Keycard', door)` from an adjacent tile opens it for good |
 | Rubble | `:` | No | No | Cleared by a Drill (`Attack` it: 3 hits), opens shortcuts |
 | Water | `~` | Yes | Yes | Moves through water take 2× time. A robot standing in water takes 2× EM damage |
@@ -344,6 +355,8 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `Descend()` | On a Drop Shaft: go to the Landing of the next level down. Takes 3 × the robot's action time |
 | `Send(item, index=None)` | On a Station: sends the item up the cargo lift to the vault, where it's banked |
 | `Use(item, target=None)` | Use an active device (§6.3) |
+| `Sell(item, index=None)` | On a Shop: sell a carried item for credits, half its worth (§3.3) |
+| `Buy(item)` | On a Shop: buy an item from its price list with credits |
 | `Wait(ticks)` | Do nothing for 1–500 ticks, quietly, at 1 energy per 10 ticks (on a Station, it recharges instead). Woken early if hit or if it hears a noise within 4 tiles |
 
 `Move`, `Scan`, `Take`, `Drop`, `Equip`, `Unequip`, `Attack` and `Say` are unchanged, except that `Attack` on Rubble with a Drill digs it.
@@ -547,7 +560,8 @@ As Advolition's, each lesson is a complete robot that adds one idea.
 | 4. Budgeter | Energy: only start what you can finish | `energy_to_station`, `can_afford`, `should_move_on` |
 | 5. Survivor | Monsters: when to fight, when to sneak, and what they can hear | `duel`, `threat`, `heard`, `Memory` |
 | 6. Quartermaster | Devices: shields for the band, Batteries, Repair Kits, unknown devices | `Use`, `use_when_needed` |
-| 7. Warden-breaker | Bosses: a plan for each Station level | Warden code in the Bestiary |
+| 7. Trader | Shops: sell what won't reach a Station, buy what keeps you going | `visit_shop`, `sell_loot`, `shop_pick`, `my.stock`, `my.credits` |
+| 8. Warden-breaker | Bosses: a plan for each Station level | Warden code in the Bestiary |
 
 Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's `Teachers/` layout.
 
@@ -584,6 +598,14 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 5. Survivor | 7.3 (5–10) | 137 | 691 |
 | 6. Quartermaster | 7.8 (5–15) | 213 | 887 |
 
+*As built (Shops):* Lesson 7 (Trader) plays as Lesson 6, and on a Shop level it collects as on a Station level, sells everything but its Repair Kits, Battery Cells, Keycards and EMP Charges, and buys Repair Kits and Battery Cells (up to 2 of each). Placing Shops changed the levels again. On 20 seeds:
+
+| Lesson | Average depth | Average banked | Average score |
+|---|---|---|---|
+| 5. Survivor | 7.3 | 139 | 700 |
+| 6. Quartermaster | 7.5 (5–10) | 165 | 759 |
+| 7. Trader | 8.3 (4–14) | 156 | 885 |
+
 ## 15. Building it from Advolition
 
 | Advolition | In Descent |
@@ -602,9 +624,10 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 2. **Python and Trials.** *(Done.)* Python robots (`from descent import *`) with Pyodide, every helper in snake_case, parity checked turn by turn; Python twins of the samples; Trials with seed-by-seed comparison and Watch; lessons 0–4 in both languages.
 3. **Monsters.** *(Done.)* Monster programs with their own seeded randomness, on one clock with the robot; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise, hearing and waking; weapon range, shot energy and piercing; the robot learns who shot it; fight helpers and danger-aware paths; monsters, shots and noises in the arena; the Bestiary with each monster's code; Lesson 5.
 4. **Devices.** *(Done.)* `Use`; every device in §6.3 but the Insulated Hull; Heavy Plating and Reactive Armor; traps (Alarm, Shock Plate, Snare, Pit) and the Sensor; Unknown Devices, faulty ones, the Analyzer and Station identification; vaults with Keycards, shrines and turret rooms; helpers (`useWhenNeeded`, `openVault`, `isTrap`, `trapMap`, `lockedDoors`; paths avoid known traps); traps, doors, devices and rooms in the arena; Lesson 6.
+   **Shops.** *(Done, between 4 and 5.)* A Shop on one level in each stretch of five; `Sell`, `Buy` and credits; `myData.shop`, `stock`, `nextShop`, `credits`; helpers (`visitShop`, `sellLoot`, `shopPick`, `offer`, `sellPrice`, `onShop`); Shops in the arena and the depth gauge; Lesson 7 (Trader).
 5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
 6. **Together.** Shared dungeon mode, cards with records, the class tournament.
-7. **Teaching.** Lessons 5–7, samples, teacher pack.
+7. **Teaching.** Lesson 8, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
 ## 16. Balance targets
@@ -644,14 +667,15 @@ Traps and guarded rooms made the dungeon harder, and devices win most of it back
 |---|---|---|
 | Lesson 1 | 4–6 | Destroyed by the first monster it can't beat |
 | Lesson 4 (Budgeter) | 8–10 | Destroyed by the first Warden |
-| Lesson 7 (Warden-breaker) | 15–20 | Stranded or destroyed deep |
+| Lesson 8 (Warden-breaker) | 15–20 | Stranded or destroyed deep |
 | A strong player robot | 25+ | Stranded deep |
 
 Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank nothing, and score below one that banks well; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
 
 ## 17. Open questions
 
-1. **Survey plate and depth pressure** (added in Milestone 1, see §3.3 and §4.1). Both are rules settings (`surveyShowsMap`, `depthDrain`), so they're easy to change if the game feels better without them.
+1. **Survey plate and depth pressure** (added in Milestone 1, see §3.4 and §4.1). Both are rules settings (`surveyShowsMap`, `depthDrain`), so they're easy to change if the game feels better without them.
 2. **Shared dungeon rules.** In the shared mode, should robots be able to shoot each other (Advolition-style rivals), or only race (no robot damage), or both as a setting?
 3. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too?
-4. **Map size.** 30×30 keeps a level on screen, even with four side by side. Deeper bands could grow to 40×40.
+4. **Credits and the score** (added with Shops). Credits left over at the end count for nothing. Should they count, at a discount, or should a Shop's prices fall the deeper it is? For now a Shop is only for getting deeper.
+5. **Map size.** 30×30 keeps a level on screen, even with four side by side. Deeper bands could grow to 40×40.

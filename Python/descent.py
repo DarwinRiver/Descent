@@ -42,9 +42,9 @@ except ImportError:  # older Pyodide
 __all__ = [
     # positions and data
     'Pos', 'pos', 'me', 'here', 'same_place', 'distance', 'item_named', 'items_here', 'loot_items', 'carried_worth',
-    'on_station', 'way_down',
+    'on_station', 'way_down', 'on_shop', 'sell_price', 'offer',
     # actions
-    'Scan', 'Move', 'Attack', 'Take', 'Drop', 'Equip', 'Unequip', 'Say', 'Descend', 'Send', 'Wait', 'Use', 'show',
+    'Scan', 'Move', 'Attack', 'Take', 'Drop', 'Equip', 'Unequip', 'Say', 'Descend', 'Send', 'Wait', 'Use', 'Sell', 'Buy', 'show',
     # getting around
     'find_path', 'walking_distance', 'distance_map', 'nearest_tile', 'can_walk',
     # exploring
@@ -58,6 +58,8 @@ __all__ = [
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
+    # shops
+    'sell_loot', 'shop_pick', 'visit_shop',
     'go_to', 'look_around', 'defend', 'flee', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
     'INFINITY', 'to_py',
 ]
@@ -525,6 +527,16 @@ def Use(item, target=None, index=None):
     return js.Use.new(name, js.Vector.new(x, y)) if index is None else js.Use.new(name, js.Vector.new(x, y), index)
 
 
+def Sell(item, index=None):
+    """On a Shop: sell a carried item for credits (half its worth). An unequipped one goes first."""
+    return _item_action(js.Sell, item, index)
+
+
+def Buy(item):
+    """On a Shop: buy an item from its price list (my.stock) with credits."""
+    return js.Buy.new(_name(item))
+
+
 def show(target, note=''):
     """Show your plan in the arena (with "Show plans" ticked): a route to target, and a note.
     show(None) clears the route. It doesn't change how the game plays."""
@@ -774,6 +786,43 @@ def use_when_needed(my, repair_at=0.5, margin=1.3):
     opts.repairAt = repair_at
     opts.margin = margin
     return _call('use_when_needed', js.useWhenNeeded, my, opts)
+
+
+def on_shop(my):
+    """True if you're standing on this level's Shop."""
+    return my.shop is not None and same_place(my.shop, me(my).pos)
+
+
+def sell_price(my, item):
+    """What this level's Shop would pay for a carried item."""
+    return _call('sell_price', js.sellPrice, my, item)
+
+
+def offer(my, name):
+    """This level's price list entry for name (name, price, count), or None if the Shop has none left."""
+    return _call('offer', js.offer, my, _name(name))
+
+
+def _names(names):
+    return js.Array.of(*[_name(n) for n in (names or [])])
+
+
+def sell_loot(my, keep=()):
+    """On a Shop: sell the most valuable unequipped item whose name isn't in keep, or None."""
+    return _call('sell_loot', js.sellLoot, my, _names(keep))
+
+
+def shop_pick(my, wants, up_to=2, credits=None):
+    """The first of wants the Shop sells that you can pay for and carry, holding fewer than up_to; or None."""
+    if credits is None:
+        credits = my.credits
+    return _call('shop_pick', js.shopPick, my, _names(wants), up_to, credits)
+
+
+def visit_shop(my, keep=(), wants=('Repair Kit', 'Battery Cell'), up_to=2):
+    """Trade at this level's Shop: go there if it's worth it and affordable, sell loot (except keep),
+    then buy from wants (up to up_to of each). None when there's nothing worth doing here."""
+    return _call('visit_shop', js.visitShop, my, _names(keep), _names(wants), up_to)
 
 
 def open_vault(my):
