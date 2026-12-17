@@ -5,7 +5,7 @@
  * it's sent each turn, the action classes and the helpers. (The same design
  * as Advolition's sandbox.ts, for JavaScript robots.)
  */
-const API_CLASSES = [Vector, Action, Move, Scan, Take, Drop, Equip, Unequip, Attack, Say, Descend, Send, Wait, Program];
+const API_CLASSES = [Vector, Action, Move, Scan, Take, Drop, Equip, Unequip, Attack, Say, Descend, Send, Wait, Use, Program];
 /** The source of everything a program can use: classes, helpers and constants. */
 function botApiSource() {
     return [

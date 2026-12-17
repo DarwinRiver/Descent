@@ -44,7 +44,7 @@ __all__ = [
     'Pos', 'pos', 'me', 'here', 'same_place', 'distance', 'item_named', 'items_here', 'loot_items', 'carried_worth',
     'on_station', 'way_down',
     # actions
-    'Scan', 'Move', 'Attack', 'Take', 'Drop', 'Equip', 'Unequip', 'Say', 'Descend', 'Send', 'Wait', 'show',
+    'Scan', 'Move', 'Attack', 'Take', 'Drop', 'Equip', 'Unequip', 'Say', 'Descend', 'Send', 'Wait', 'Use', 'show',
     # getting around
     'find_path', 'walking_distance', 'distance_map', 'nearest_tile', 'can_walk',
     # exploring
@@ -56,6 +56,8 @@ __all__ = [
     # monsters and fighting
     'known_monsters', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard',
     # one-line steps for common jobs
+    # devices and traps
+    'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
     'go_to', 'look_around', 'defend', 'flee', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
     'INFINITY', 'to_py',
 ]
@@ -513,6 +515,16 @@ def Wait(ticks=1):
     return js.Wait.new(int(ticks))
 
 
+def Use(item, target=None, index=None):
+    """Use a device you carry: a consumable (used up), or an active device such as the Grapple.
+    Some take a target position: Use('Decoy', pos), Use('Grapple', pos), Use('Keycard', door)."""
+    name = _name(item)
+    if target is None:
+        return js.Use.new(name) if index is None else js.Use.new(name, None, index)
+    x, y = _xy(target)
+    return js.Use.new(name, js.Vector.new(x, y)) if index is None else js.Use.new(name, js.Vector.new(x, y), index)
+
+
 def show(target, note=''):
     """Show your plan in the arena (with "Show plans" ticked): a route to target, and a note.
     show(None) clears the route. It doesn't change how the game plays."""
@@ -729,6 +741,44 @@ def defend(my, max_age=30):
     """Fire at the nearest monster seen in the last max_age ticks that you can hit and would beat
     (harmless ones only while you carry loot), else None."""
     return _call('defend', js.defend, my, max_age)
+
+
+# ---------------------------------------------------------------- devices and traps
+# my.traps lists the traps you've found (with a Sensor's scans, or by setting
+# one off): pos, kind and sprung. Locked Doors are on the survey plate: a
+# Keycard opens one, and there's a vault behind it.
+
+def trap_map(my):
+    """trap[x][y] is True where you know of a trap that hasn't gone off."""
+    return _call('trap_map', js.trapMap, my)
+
+
+def is_trap(my, x, y=None):
+    """True if you know of a trap at x, y (or at the position x) that hasn't gone off."""
+    if y is None:
+        x, y = _xy(x)
+    return _call('is_trap', js.isTrap, my, x, y)
+
+
+def locked_doors(my):
+    """The Locked Doors on your map."""
+    return _call('locked_doors', js.lockedDoors, my)
+
+
+def use_when_needed(my, repair_at=0.5, margin=1.3):
+    """Use a Repair Kit, Battery Cell or EMP Charge when it's clearly worth it, or None.
+    A Repair Kit when your armor is down to repair_at of full or less (0.5: half), a Battery Cell
+    when the energy left won't reach the next Station with margin to spare, an EMP Charge when two
+    or more armed monsters are within its reach."""
+    opts = js.Object.new()
+    opts.repairAt = repair_at
+    opts.margin = margin
+    return _call('use_when_needed', js.useWhenNeeded, my, opts)
+
+
+def open_vault(my):
+    """With a Keycard: go to the nearest Locked Door you can afford to reach and open it, or None."""
+    return _call('open_vault', js.openVault, my)
 
 
 def flee(my, away_from):

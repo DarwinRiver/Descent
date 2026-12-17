@@ -19,7 +19,7 @@
     <section id="setup">
       <div class="intro">
         <p>Your robot drops into a dungeon that goes down without end. The shafts only go <strong>down</strong>. Every 5th level has a <strong>Station</strong> <span class="station-key">◆</span>, where it recharges and sends its loot up to its vault. If its battery runs flat between Stations, the expedition is over. The deeper it goes, the faster the battery drains, and the more the loot is worth. Its score is its banked wealth plus 10 × depth².</p>
-        <p class="note"><strong>Monsters</strong> live down there too: programs like yours, whose code you can read in the Bestiary once your robot has met them. Write robots in <strong>Python</strong> or <strong>JavaScript</strong>: the lessons start from scratch. Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
+        <p class="note"><strong>Devices</strong> (Repair Kits, Battery Cells, Keycards for vaults, Sensors that find traps…) help a robot go deeper; some are found as Unknown Devices. <strong>Monsters</strong> live down there too: programs like yours, whose code you can read in the Bestiary once your robot has met them. Write robots in <strong>Python</strong> or <strong>JavaScript</strong>: the lessons start from scratch. Each Landing's survey plate shows the level's layout, but not its loot: scan to find it.</p>
       </div>
 
       <div class="row seed-row">
@@ -70,10 +70,26 @@
             <tr><td><code>new Descend()</code></td><td>On the Drop Shaft <code>&gt;</code>: down to the next level. No way back up.</td></tr>
             <tr><td><code>new Send(name)</code></td><td>On a Station: sends the item up to the vault, where it's banked for good.</td></tr>
             <tr><td><code>new Wait(ticks)</code></td><td>1 to 500 ticks. 1 energy per 10 ticks; on a Station it charges 10 a tick.</td></tr>
+            <tr><td><code>new Use(name, target)</code></td><td>Uses a device you carry (see Devices below). Some take a target position. Consumables are used up.</td></tr>
             <tr><td><code>new Say(text)</code></td><td>Writes in the robot's log.</td></tr>
           </table>
+          <h4>Devices</h4>
+          <p><strong>Passive</strong> devices work while equipped: <strong>Sensor</strong> (scans find traps), <strong>Capacitor</strong> (+3,000 max energy), <strong>Cargo Rack</strong> (+4 items carried), <strong>Servo Pack</strong> (action time −2, down to 3), <strong>Muffler</strong> (halves the noise of moves and attacks), <strong>Analyzer</strong> (scans identify Unknown Devices). Armor comes as <strong>Armor</strong> (60), <strong>Heavy Plating</strong> (140, bulk 4) and <strong>Reactive Armor</strong> (80; halves the first hit every 100 ticks).</p>
+          <table>
+            <tr><td><code>Use('Repair Kit')</code></td><td>60 armor back to your most worn armor.</td></tr>
+            <tr><td><code>Use('Battery Cell')</code></td><td>2,500 energy.</td></tr>
+            <tr><td><code>Use('Keycard', door)</code></td><td>Opens a Locked Door next to you: there's a vault behind it.</td></tr>
+            <tr><td><code>Use('Mine')</code></td><td>Lays a mine here: 20 kinetic damage to the next monster that steps on it.</td></tr>
+            <tr><td><code>Use('Decoy', pos)</code></td><td>A loud noise at <code>pos</code> (up to 8 tiles away): monsters go to look.</td></tr>
+            <tr><td><code>Use('Sonar')</code></td><td>Shows every monster on the level, as it is now.</td></tr>
+            <tr><td><code>Use('EMP Charge')</code></td><td>12 EM damage to every monster within 3 tiles, and stuns them.</td></tr>
+            <tr><td><code>Use('Cargo Beacon')</code></td><td>Sends all your loot to the vault from anywhere, after 60 ticks.</td></tr>
+            <tr><td><code>Use('Grapple', pos)</code></td><td>Jumps up to 5 tiles in a clear line. 30 energy. Kept.</td></tr>
+          </table>
+          <p><strong>Unknown Devices</strong> (from Depth 4) show only their worth and bulk. Equipping or using one, an Analyzer's scan, or standing on a Station says what it is. About 1 in 6 is <strong>faulty</strong>: it works in reverse and drains energy while equipped.</p>
+          <p><strong>Traps</strong> (from Depth 2) are hidden until found: Alarm (a noise heard 20 tiles away), Shock Plate (10 EM damage), Snare (held 100 ticks), Pit (10 damage, and you fall to the next level). Shrines (a device on a pedestal) are often trapped; turret rooms hide treasure behind a Sentry Turret; vaults are behind a Locked Door.</p>
           <h4>myData</h4>
-          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
+          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, <code>traps</code> (those you've found: <code>pos</code>, <code>kind</code>, <code>sprung</code>), <code>mines</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
           <p><strong>Noise.</strong> Moving (heavier robots are louder), scanning, shooting and descending make noise; monsters hear it and come looking. You hear monsters move nearby. A noise within 4 tiles or a hit wakes a waiting robot.</p>
           <h4>Helpers</h4>
           <table>
@@ -96,6 +112,9 @@
             <tr><td><code>heard(myData, maxAge)</code></td><td>The noises you heard recently.</td></tr>
             <tr><td><code>canHit(myData, monster)</code>, <code>hitDamage(attacker, target)</code>, <code>duel(myData, monster)</code>, <code>weaponRange(myData)</code></td><td>Fight sums, as in Advolition.</td></tr>
             <tr><td><code>dangerMap(myData)</code></td><td>Tiles monsters you know can hit. <code>goTo</code> and <code>findPath</code> walk around them and around monsters.</td></tr>
+            <tr><td><code>useWhenNeeded(myData, { repairAt, margin })</code></td><td>A Repair Kit at half armor, a Battery Cell when you're short of energy for the next Station, an EMP Charge when monsters crowd you. An action or null.</td></tr>
+            <tr><td><code>openVault(myData)</code></td><td>With a Keycard: to the nearest Locked Door, and opens it. An action or null.</td></tr>
+            <tr><td><code>isTrap(myData, x, y)</code>, <code>trapMap(myData)</code>, <code>lockedDoors(myData)</code></td><td>Traps you've found; Locked Doors on your map. <code>goTo</code> and <code>findPath</code> walk around known traps.</td></tr>
             <tr><td><code>findPath</code>, <code>distanceMap</code>, <code>nearestTile</code>, <code>me</code>, <code>here</code>, <code>samePlace</code>, <code>itemNamed</code>, <code>lootItems</code>, <code>carriedWorth</code>, <code>onStation</code>, <code>wayDown</code></td><td>As in Advolition, plus a few new ones.</td></tr>
           </table>
         </div>

@@ -46,5 +46,25 @@ const DescentRules = {
     wakeNoiseDistance: 4, // a noise this close wakes a waiting robot
     feelDistance: 1.5,
     dangerStepCost: 8, // findPath counts a step where a monster you can't beat could hit you as this many steps
+    // Devices, traps and rooms (Milestone 4)
+    unknownFrom: 4, // from this depth, some devices are found unidentified
+    unknownChance: 0.4, // ... this share of them
+    faultyChance: 0.17, // ... and about 1 in 6 of those is faulty
+    faultyDrainTicks: 10, // a faulty device drains 1 energy per this many ticks while equipped
+    batteryCharge: 2500,
+    repairKitArmor: 60,
+    mineDamage: 20,
+    decoyRange: 8, decoyNoise: 15,
+    empRange: 3, empDamage: 12, empStun: 30,
+    beaconTicks: 60,
+    grappleRange: 5, grappleEnergy: 30,
+    reactiveEvery: 100, // Reactive Armor halves the first hit every this many ticks
+    trapsFrom: 2, // traps from this depth
+    trapsPerLevel: 1, trapEvery: 3, trapsMax: 6,
+    shockDamage: 10, alarmNoise: 20, pitDamage: 10, snareTicks: 100,
+    trapStepCost: 30, // findPath counts a step onto a known trap as this many steps
+    vaultFrom: 3, vaultChance: 0.5,
+    shrineFrom: 2, shrineChance: 0.35,
+    turretRoomFrom: 8, turretRoomChance: 0.3,
     dangerMemory: 300, // ... for monsters seen within this many ticks          // a robot always notices monsters this close (on the next turn)         // without the survey map: a step through unseen ground costs about this many known steps (detours and scans)
 };

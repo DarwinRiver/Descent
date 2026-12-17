@@ -71,7 +71,18 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity) {
             }
             g.fillStyle = seen ? '#2a3039' : '#171b21';
             g.fillRect(X, Y, px, px);
-            if (tile === DOOR) {
+            if (tile === LOCKED) {
+                // A Locked Door: a red bar with a keyhole.
+                g.fillStyle = '#c0392b';
+                const across = e.level.isWalkable(x - 1, y) || e.level.isWalkable(x + 1, y);
+                if (across)
+                    g.fillRect(X + px / 2 - 3, Y + 1, 6, px - 2);
+                else
+                    g.fillRect(X + 1, Y + px / 2 - 3, px - 2, 6);
+                g.fillStyle = '#ffd34d';
+                g.fillRect(X + px / 2 - 1, Y + px / 2 - 1, 2, 2);
+            }
+            else if (tile === DOOR) {
                 // A door: a bar across the gap, along the wall it's set in.
                 g.fillStyle = seen ? '#9a6b3c' : '#5a4330';
                 const across = e.level.isWalkable(x - 1, y) || e.level.isWalkable(x + 1, y);
@@ -99,6 +110,51 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity) {
                 g.fill();
             }
         }
+    // Special rooms: a faint outline (vaults gold, shrines violet, turret rooms red).
+    for (const room of e.level.rooms) {
+        g.strokeStyle = room.kind === 'vault' ? 'rgba(255, 211, 77, 0.35)' : room.kind === 'shrine' ? 'rgba(180, 140, 255, 0.35)' : 'rgba(229, 72, 77, 0.35)';
+        g.lineWidth = 1;
+        g.strokeRect(room.x1 * px + 0.5, room.y1 * px + 0.5, (room.x2 - room.x1 + 1) * px - 1, (room.y2 - room.y1 + 1) * px - 1);
+    }
+    // Traps: dim where the robot doesn't know of them, bright once found; a sprung one is crossed out.
+    for (const t of e.level.traps) {
+        const known = e.knownTraps.has(e.trapKey(t.x, t.y));
+        const X = t.x * px, Y = t.y * px;
+        g.globalAlpha = t.sprung ? 0.5 : known ? 1 : 0.3;
+        g.strokeStyle = '#ff7a59';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(X + px / 2, Y + 3);
+        g.lineTo(X + px - 3, Y + px - 3);
+        g.lineTo(X + 3, Y + px - 3);
+        g.closePath();
+        g.stroke();
+        g.font = 'bold 8px monospace';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#ff7a59';
+        g.fillText(t.kind[0], X + px / 2, Y + px / 2 + 2);
+        if (t.sprung) {
+            g.beginPath();
+            g.moveTo(X + 2, Y + 2);
+            g.lineTo(X + px - 2, Y + px - 2);
+            g.stroke();
+        }
+    }
+    g.globalAlpha = 1;
+    g.textAlign = 'start';
+    g.textBaseline = 'alphabetic';
+    // Mines the robot has laid.
+    for (const m of e.level.mines) {
+        const cx = m.x * px + px / 2, cy = m.y * px + px / 2;
+        g.fillStyle = '#e5484d';
+        g.beginPath();
+        g.arc(cx, cy, 3.5, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#fff';
+        g.lineWidth = 1;
+        g.stroke();
+    }
     // Loot: what's really there. Faded where the robot hasn't seen it.
     for (let x = 0; x < n; x++)
         for (let y = 0; y < n; y++) {
@@ -118,6 +174,23 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity) {
                 g.lineTo(cx - 5, cy);
                 g.closePath();
                 g.fill();
+            }
+            else if (items.some(i => i.isDevice || i.name === UNKNOWN_DEVICE)) {
+                // Devices: a circle (an Unknown Device has a question mark).
+                const unknown = items.some(i => i.name === UNKNOWN_DEVICE);
+                g.fillStyle = unknown ? '#b48cff' : '#5fd3a8';
+                g.beginPath();
+                g.arc(cx, cy, 4, 0, Math.PI * 2);
+                g.fill();
+                if (unknown) {
+                    g.fillStyle = '#111';
+                    g.font = 'bold 8px monospace';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('?', cx, cy + 1);
+                    g.textAlign = 'start';
+                    g.textBaseline = 'alphabetic';
+                }
             }
             else {
                 g.fillStyle = '#b9c2cf';

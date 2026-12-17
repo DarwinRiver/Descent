@@ -184,6 +184,12 @@ function spawnMonsters(level: Level, seed: number, depth: number): Monster[] {
         if (level.tiles[x][y] === FLOOR && fromLanding[x][y] >= DescentRules.monsterSafeDistance && Number.isFinite(fromLanding[x][y])) spots.push(new Vector(x, y));
     }
     const monsters: Monster[] = [];
+    // Turret rooms: a Sentry Turret guards the treasure.
+    const turret = MONSTER_KINDS.find(k => k.name === 'Sentry Turret' && k.factory);
+    if (turret) for (const g of level.guards) {
+        taken.add(key(g.x, g.y));
+        monsters.push(new Monster(monsters.length, turret, new Vector(g.x, g.y), depth, levelSeed(seed, depth, 2000 + monsters.length)));
+    }
     const groups = Math.min(DescentRules.monsterGroupsMax, DescentRules.monsterGroups + Math.floor(depth / DescentRules.monsterGroupEvery));
     const totalWeight = kinds.reduce((s, k) => s + k.weight, 0);
     for (let g = 0; g < groups && spots.length > 0; g++) {

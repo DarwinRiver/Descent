@@ -41,6 +41,9 @@ class Expedition {
     kills = [];
     metKinds = new Set();
     lastWait = { start: -1, end: -1 }; // the robot's last Wait, as it turned out (for the arena's fast-forward)
+    knownTraps = new Set(); // "x,y" of traps the robot has found (by Sensor, or by setting one off)
+    lastReactive = -Infinity; // when Reactive Armor last halved a hit
+    used = {}; // devices used, by name
     recentMoves = []; // the last few steps, for drawing the robot between tiles
     lastAction = null;
     shown = null;
@@ -101,12 +104,25 @@ class Expedition {
             s.maxEquip += item.stats.maxEquip;
             s.maxEnergy += item.stats.maxEnergy;
             s.range = Math.max(s.range, item.stats.range || 0);
+            s.maxArmor += item.stats.maxArmor || 0;
+            s.speed += item.stats.speed || 0;
+            s.quiet += item.stats.quiet || 0;
+            s.trapSense += item.stats.trapSense || 0;
+            s.analyze += item.stats.analyze || 0;
         }
+        // A Servo Pack shortens the action time, down to 3; a faulty one lengthens it.
+        if (s.speed !== 0)
+            s.bulk = s.speed < 0 ? Math.max(3, s.bulk + s.speed) : s.bulk + s.speed;
         return s;
     }
     actionTime() { return this.stats().bulk; }
+    /** A Muffler halves the noise of moves and attacks (a faulty one doubles it). */
+    noiseFactor() {
+        const q = this.stats().quiet;
+        return q > 0 ? 0.5 : q < 0 ? 2 : 1;
+    }
     // --------------------------------------------------------------- levels
-    enterLevel(depth) {
+    enterLevel(depth, fell = false) {
         this.recentMoves = [];
         if (this.level)
             this.leaveLevel();
@@ -123,7 +139,8 @@ class Expedition {
         // stays -1) until it's scanned.
         if (this.rules.surveyShowsMap)
             this.tileMap = this.level.tiles.map(col => col.slice());
-        this.pos = new Vector(this.level.landing.x, this.level.landing.y);
+        this.pos = fell ? this.level.pitLanding() : new Vector(this.level.landing.x, this.level.landing.y);
+        this.knownTraps = new Set();
         this.monsters = spawnMonsters(this.level, this.seed, depth);
         for (const m of this.monsters)
             m.ready = this.robotReady + 1 + Math.floor(m.random() * (m.stats.bulk + 1));
@@ -169,9 +186,18 @@ class Expedition {
         this.tileMap[x][y] = this.level.tiles[x][y];
         this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
         this.scanTime[x][y] = this.gameTime;
-        if (this.level.station && this.pos.isEqualTo(this.level.station))
+        if (this.level.station && this.pos.isEqualTo(this.level.station)) {
             this.stationVisited = true;
+            // A Station identifies every Unknown Device the robot carries.
+            for (const item of this.items)
+                if (item.hidden) {
+                    identify(item);
+                    this.addLog(`The Station identifies an Unknown Device: ${this.describe(item)}`);
+                }
+        }
     }
+    describe(item) { return `${item.faulty ? 'a faulty ' : ''}${item.name}`; }
+    trapKey(x, y) { return `${x},${y}`; }
     known(p) {
         return p && this.tileMap[p.x][p.y] >= 0 ? { x: p.x, y: p.y } : null;
     }
@@ -228,6 +254,8 @@ class Expedition {
             monsters: [...this.knownMonsters.values()],
             monsterMap: this.monsterMap(),
             noises: this.heardNoises(),
+            traps: this.level.traps.filter(t => this.knownTraps.has(this.trapKey(t.x, t.y))).map(t => ({ pos: { x: t.x, y: t.y }, kind: t.kind, sprung: t.sprung })),
+            mines: this.level.mines.map(m => ({ x: m.x, y: m.y })),
             rules: this.rules,
         });
     }
@@ -300,6 +328,7 @@ class Expedition {
             case 'wait': return this.doWait(action);
             case 'say': return this.doSay(action);
             case 'attack': return this.doAttack(action);
+            case 'use': return this.doUse(action);
             default: return this.fail(String(action.command), `unknown command "${action.command}"`);
         }
     }
@@ -311,8 +340,10 @@ class Expedition {
         const needsTarget = raw.command === 'move' || raw.command === 'attack';
         if (needsTarget && !(raw.target && Number.isFinite(raw.target.x) && Number.isFinite(raw.target.y)))
             return `${raw.command === 'move' ? 'Move' : 'Attack'} takes one position {x, y}`;
-        if (['take', 'drop', 'equip', 'unequip', 'send'].includes(raw.command) && typeof raw.item !== 'string')
+        if (['take', 'drop', 'equip', 'unequip', 'send', 'use'].includes(raw.command) && typeof raw.item !== 'string')
             return `${raw.command} takes an item name`;
+        if (raw.command === 'use' && raw.target && !(Number.isFinite(raw.target.x) && Number.isFinite(raw.target.y)))
+            return 'Use takes an item name and, for some devices, a position {x, y}';
         return '';
     }
     /**
@@ -330,6 +361,9 @@ class Expedition {
     /** Takes the energy for `ticks` of activity (times the depth's drain), or charges and repairs on a Station. */
     account(energy, ticks, kind) {
         const charging = this.onStation;
+        const faulty = this.items.filter(i => i.isEquipped && i.faulty).length;
+        if (faulty)
+            energy += Math.ceil(faulty * ticks / this.rules.faultyDrainTicks);
         energy = Math.round(energy * this.drain);
         if (!charging && energy >= this.energy) {
             this.energyUse[kind] += this.energy;
@@ -339,13 +373,16 @@ class Expedition {
         }
         this.energyUse[kind] += energy;
         this.energy -= energy;
+        const maxEnergy = this.stats().maxEnergy;
         if (charging) {
-            this.energy = Math.min(this.stats().maxEnergy, this.energy + this.rules.stationCharge * ticks);
+            this.energy = Math.min(maxEnergy, this.energy + this.rules.stationCharge * ticks);
             for (const item of this.items) {
-                if (item.isEquipped && item.name === 'Armor')
-                    item.stats.armor = Math.min(60, item.stats.armor + Math.floor(ticks / this.rules.stationRepairInterval));
+                if (item.isEquipped && item.stats.maxArmor > 0)
+                    item.stats.armor = Math.min(item.stats.maxArmor, item.stats.armor + Math.floor(ticks / this.rules.stationRepairInterval));
             }
         }
+        if (this.energy > maxEnergy)
+            this.energy = Math.max(0, maxEnergy);
         return true;
     }
     fail(command, reason, log = true) {
@@ -397,9 +434,41 @@ class Expedition {
         this.recentMoves.push({ from, to: next, start, end: this.robotReady });
         if (this.recentMoves.length > 4)
             this.recentMoves.shift();
-        this.makeNoise(this.pos, this.rules.noiseMove + this.actionTime() / 4, -1);
+        this.makeNoise(this.pos, (this.rules.noiseMove + this.actionTime() / 4) * this.noiseFactor(), -1);
         this.seeOwnTile();
         this.addLog(`Moves to (${next.x}, ${next.y})`);
+        this.stepOnto();
+    }
+    /** What happens on the tile the robot just reached: a trap goes off. */
+    stepOnto() {
+        const trap = this.level.trapAt(this.pos.x, this.pos.y);
+        if (!trap)
+            return;
+        trap.sprung = true;
+        this.knownTraps.add(this.trapKey(trap.x, trap.y));
+        const r = this.rules;
+        this.addFeed(`Set off a ${trap.kind} on Depth ${this.depth}`, 'trap');
+        if (trap.kind === 'Alarm') {
+            this.addLog(`Steps on an Alarm: it wails (heard ${r.alarmNoise} tiles away)`);
+            this.makeNoise(this.pos, r.alarmNoise, -1);
+        }
+        else if (trap.kind === 'Snare') {
+            this.addLog(`Caught in a Snare for ${r.snareTicks} ticks`);
+            this.robotReady += r.snareTicks;
+        }
+        else if (trap.kind === 'Shock Plate') {
+            this.addLog('Steps on a Shock Plate');
+            this.damageRobot([0, 0, r.shockDamage], 'a Shock Plate');
+        }
+        else if (trap.kind === 'Pit') {
+            this.addLog('Steps onto a Pit and falls');
+            this.damageRobot([r.pitDamage, 0, 0], 'a Pit');
+            if (this.ended)
+                return;
+            this.addLog(`Lands on Depth ${this.depth + 1}, away from the Landing`);
+            this.enterLevel(this.depth + 1, true);
+            this.addFeed(`Fell through a Pit to Depth ${this.depth}`, 'trap');
+        }
     }
     doScan() {
         const range = this.stats().scanRange;
@@ -419,6 +488,37 @@ class Expedition {
             }
         this.lastScanPos = new Vector(this.pos.x, this.pos.y);
         this.lastScanTime = this.gameTime;
+        const stats = this.stats();
+        if (stats.trapSense > 0) {
+            let found = 0;
+            for (const t of this.level.traps) {
+                const k = this.trapKey(t.x, t.y);
+                if (visible[t.x][t.y] > 0 && !this.knownTraps.has(k)) {
+                    this.knownTraps.add(k);
+                    found++;
+                }
+            }
+            if (found)
+                this.addLog(`The Sensor finds ${found} trap${found > 1 ? 's' : ''}`);
+        }
+        if (stats.analyze > 0) {
+            for (const item of this.items)
+                if (item.hidden) {
+                    identify(item);
+                    this.addLog(`The Analyzer identifies an Unknown Device it carries: ${this.describe(item)}`);
+                }
+            for (let x = 0; x < this.level.size; x++)
+                for (let y = 0; y < this.level.size; y++) {
+                    if (visible[x][y] <= 0)
+                        continue;
+                    let changed = false;
+                    for (const item of this.level.items[x][y])
+                        if (identify(item))
+                            changed = true;
+                    if (changed)
+                        this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
+                }
+        }
         for (const m of this.monsters)
             if (m.alive && visible[m.pos.x][m.pos.y] > 0)
                 this.see(m);
@@ -494,6 +594,8 @@ class Expedition {
             return;
         const [item] = this.items.splice(i, 1);
         item.isEquipped = true;
+        if (identify(item))
+            this.addLog(`The Unknown Device is ${this.describe(item)}`);
         // Over the limit, the item equipped longest ago comes off (equipped items
         // are at the front, newest first).
         const equipped = this.items.filter(it => it.isEquipped);
@@ -580,6 +682,200 @@ class Expedition {
         this.addLog(`Says: ${text}`);
         this.robotReady = this.time + 1;
     }
+    // -------------------------------------------------------------- devices
+    /**
+     * Uses a device. Consumables are used up; the Grapple can be used again.
+     * Using an Unknown Device identifies it first: a passive device is then
+     * only identified (equip it to use it), and a faulty consumable fizzles.
+     */
+    doUse(action) {
+        const i = this.findCarried(action.item, action.index, 'unequipped');
+        if (i < 0)
+            return this.fail('use', this.missing(action));
+        const item = this.items[i];
+        const r = this.rules;
+        const target = action.target ? new Vector(Math.round(action.target.x), Math.round(action.target.y)) : null;
+        const inside = (p) => p.x >= 0 && p.y >= 0 && p.x < this.level.size && p.y < this.level.size;
+        const duration = this.actionTime();
+        if (item.hidden) {
+            if (!this.spend('use', duration, duration, 'items'))
+                return;
+            identify(item);
+            this.addLog(`Tries the Unknown Device: it's ${this.describe(item)}`);
+            if (item.use === '')
+                return; // passive: identified, and that's all
+            if (item.faulty) {
+                this.consume(item);
+                this.addLog(`The ${item.name} fizzles: it was faulty`);
+                return;
+            }
+            return this.useEffect(item, target, true);
+        }
+        if (item.use === '')
+            return this.fail('use', `${item.name} isn't used: equip it`);
+        // Checks that can fail before any time is spent.
+        switch (item.name) {
+            case 'Repair Kit':
+                if (!this.items.some(it => it.isEquipped && it.stats.maxArmor > it.stats.armor))
+                    return this.fail('use', 'no equipped armor needs repair');
+                break;
+            case 'Keycard': {
+                const door = target || this.adjacentLockedDoor();
+                if (!door || !inside(door) || this.level.tiles[door.x][door.y] !== LOCKED)
+                    return this.fail('use', 'no Locked Door there');
+                if (this.pos.getDistanceTo(door) > 1.5)
+                    return this.fail('use', 'stand next to the Locked Door');
+                break;
+            }
+            case 'Decoy':
+                if (!target || !inside(target))
+                    return this.fail('use', 'Decoy takes a position to throw it to');
+                if (this.pos.getDistanceTo(target) > r.decoyRange + 0.5)
+                    return this.fail('use', `a Decoy reaches ${r.decoyRange} tiles`);
+                break;
+            case 'Mine':
+                if (this.level.mines.some(m => m.isEqualTo(this.pos)))
+                    return this.fail('use', 'there is a Mine here already');
+                break;
+            case 'Grapple':
+                if (!target || !inside(target))
+                    return this.fail('use', 'Grapple takes a position to jump to');
+                if (this.pos.getDistanceTo(target) > r.grappleRange + 0.5)
+                    return this.fail('use', `the Grapple reaches ${r.grappleRange} tiles`);
+                if (target.isEqualTo(this.pos))
+                    return this.fail('use', 'already there');
+                if (!this.level.isWalkable(target.x, target.y) || this.monsterAt(target.x, target.y))
+                    return this.fail('use', "can't land there");
+                if (!clearLine(this.level.tiles, TILES, this.pos, target))
+                    return this.fail('use', 'no clear line to jump along');
+                break;
+        }
+        const time = item.name === 'Cargo Beacon' ? r.beaconTicks : duration;
+        const energy = duration + (item.name === 'Grapple' ? r.grappleEnergy : 0);
+        if (!this.spend('use', time, energy, 'items'))
+            return;
+        this.useEffect(item, target, false);
+    }
+    adjacentLockedDoor() {
+        for (let dx = -1; dx <= 1; dx++)
+            for (let dy = -1; dy <= 1; dy++) {
+                const x = this.pos.x + dx, y = this.pos.y + dy;
+                if (x >= 0 && y >= 0 && x < this.level.size && y < this.level.size && this.level.tiles[x][y] === LOCKED)
+                    return new Vector(x, y);
+            }
+        return null;
+    }
+    consume(item) {
+        const k = this.items.indexOf(item);
+        if (k >= 0)
+            this.items.splice(k, 1);
+        this.used[item.name] = (this.used[item.name] || 0) + 1;
+    }
+    /** A device's effect (its time and energy are already spent). `tried`: it was an Unknown Device, so its target may not suit it. */
+    useEffect(item, target, tried) {
+        const r = this.rules;
+        const fizzle = (why) => { this.consume(item); this.addLog(`The ${item.name} is wasted: ${why}`); };
+        switch (item.name) {
+            case 'Battery Cell': {
+                const before = this.energy;
+                this.energy = Math.min(this.stats().maxEnergy, this.energy + r.batteryCharge);
+                this.consume(item);
+                this.addLog(`Uses a Battery Cell: energy ${before} → ${this.energy}`);
+                return;
+            }
+            case 'Repair Kit': {
+                const worn = this.items.filter(it => it.isEquipped && it.stats.maxArmor > it.stats.armor)
+                    .sort((a, b) => (b.stats.maxArmor - b.stats.armor) - (a.stats.maxArmor - a.stats.armor))[0];
+                if (!worn)
+                    return fizzle('nothing needed repair');
+                worn.stats.armor = Math.min(worn.stats.maxArmor, worn.stats.armor + r.repairKitArmor);
+                this.consume(item);
+                this.addLog(`Uses a Repair Kit on its ${worn.name} (armor ${this.stats().armor})`);
+                return;
+            }
+            case 'Keycard': {
+                const door = (target && this.level.tiles[target.x]?.[target.y] === LOCKED && this.pos.getDistanceTo(target) <= 1.5) ? target : this.adjacentLockedDoor();
+                if (!door)
+                    return fizzle('no Locked Door next to it');
+                this.level.tiles[door.x][door.y] = DOOR;
+                this.level.mask[door.x][door.y] = true;
+                this.tileMap[door.x][door.y] = DOOR;
+                this.scanTime[door.x][door.y] = this.gameTime;
+                this.consume(item);
+                this.addLog(`Opens the Locked Door at (${door.x}, ${door.y}) with a Keycard`);
+                this.addFeed(`Opened a vault on Depth ${this.depth}`, 'device');
+                return;
+            }
+            case 'Mine':
+                if (this.level.mines.some(m => m.isEqualTo(this.pos)))
+                    return fizzle('there was a Mine here already');
+                this.level.mines.push(new Vector(this.pos.x, this.pos.y));
+                this.consume(item);
+                this.addLog(`Lays a Mine at (${this.pos.x}, ${this.pos.y})`);
+                return;
+            case 'Decoy': {
+                const at = target && this.pos.getDistanceTo(target) <= r.decoyRange + 0.5 ? target : this.pos;
+                this.consume(item);
+                this.makeNoise(at, r.decoyNoise, -1);
+                this.addLog(`Throws a Decoy to (${at.x}, ${at.y}): it makes a racket`);
+                return;
+            }
+            case 'Sonar': {
+                const alive = this.monsters.filter(m => m.alive);
+                for (const m of alive)
+                    this.see(m);
+                this.consume(item);
+                this.addLog(`Pings Sonar: ${alive.length} monster${alive.length === 1 ? '' : 's'} on this level`);
+                return;
+            }
+            case 'EMP Charge': {
+                const hit = this.monsters.filter(m => m.alive && this.pos.getDistanceTo(m.pos) <= r.empRange + 0.5);
+                this.consume(item);
+                this.makeNoise(this.pos, r.noiseAttack, -1);
+                this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: new Vector(this.pos.x, this.pos.y), time: this.time, hit: hit.length > 0, byRobot: true });
+                this.addLog(`Sets off an EMP Charge: ${hit.length} monster${hit.length === 1 ? '' : 's'} caught`);
+                for (const m of hit) {
+                    this.see(m);
+                    this.hitMonster(m, [0, 0, r.empDamage], this.pos, 'The EMP hits');
+                    if (m.alive)
+                        m.ready = Math.max(m.ready, this.time + r.empStun);
+                }
+                return;
+            }
+            case 'Cargo Beacon': {
+                const loot = this.items.filter(it => !it.isEquipped && it !== item);
+                this.consume(item);
+                let worth = 0;
+                for (const it of loot) {
+                    this.items.splice(this.items.indexOf(it), 1);
+                    this.vault.push(it);
+                    worth += it.stats.worth;
+                }
+                this.addLog(`The Cargo Beacon sends ${loot.length} item${loot.length === 1 ? '' : 's'} up to the vault (+${worth})`);
+                if (loot.length)
+                    this.addFeed(`Beaconed ${loot.length} item${loot.length === 1 ? '' : 's'} to the vault (+${worth})`, 'bank');
+                return;
+            }
+            case 'Grapple': {
+                if (!target || tried && (this.pos.getDistanceTo(target) > r.grappleRange + 0.5 || !this.level.isWalkable(target.x, target.y) || this.monsterAt(target.x, target.y) || !clearLine(this.level.tiles, TILES, this.pos, target))) {
+                    this.addLog('The Grapple finds nothing to hold on to');
+                    return;
+                }
+                const from = this.pos;
+                this.pos = target;
+                this.recentMoves.push({ from, to: target, start: this.time, end: this.robotReady });
+                if (this.recentMoves.length > 4)
+                    this.recentMoves.shift();
+                this.used[item.name] = (this.used[item.name] || 0) + 1;
+                this.makeNoise(this.pos, this.rules.noiseMove * this.noiseFactor(), -1);
+                this.seeOwnTile();
+                this.addLog(`Grapples to (${target.x}, ${target.y})`);
+                this.stepOnto();
+                return;
+            }
+        }
+        this.addLog(`Uses the ${item.name}: nothing happens`);
+    }
     // ------------------------------------------------------------- fighting
     /**
      * Fires every equipped weapon that reaches the target. The shot hits the
@@ -599,7 +895,7 @@ class Expedition {
         const duration = this.actionTime();
         if (!this.spend('attack', duration, duration + firing.reduce((s, w) => s + w.stats.shotEnergy, 0), 'fight'))
             return;
-        this.makeNoise(this.pos, this.rules.noiseAttack, -1);
+        this.makeNoise(this.pos, this.rules.noiseAttack * this.noiseFactor(), -1);
         const attack = [0, 0, 0];
         for (const w of firing)
             for (let e = 0; e < 3; e++)
@@ -656,10 +952,10 @@ class Expedition {
     damageAfterShields(attack, shield) {
         return attack.map((a, e) => Math.max(0, a - Math.min(shield[e], Math.ceil(a * this.rules.maxShieldBlock))));
     }
-    hitMonster(m, attack) {
+    hitMonster(m, attack, from = this.pos, what = '') {
         const damage = this.damageAfterShields(attack, m.stats.shield);
         const total = damage.reduce((s, d) => s + d, 0);
-        m.lastHit = { time: this.gameTime, from: { x: this.pos.x, y: this.pos.y }, damage: total };
+        m.lastHit = { time: this.gameTime, from: { x: from.x, y: from.y }, damage: total };
         if (damage[2] > 0 && !m.slowed && m.stats.shield[2] === 0) {
             m.ready += damage[2] * this.rules.emSlowPerDamage;
             m.slowed = true;
@@ -673,7 +969,7 @@ class Expedition {
         const info = this.knownMonsters.get(m.id);
         if (info)
             info.stats.armor = m.stats.armor;
-        this.addLog(`Hits the ${m.kind.name} for ${total} (armor ${m.stats.armor} left)`);
+        this.addLog(`${what || 'Hits'} the ${m.kind.name} for ${total} (armor ${m.stats.armor} left)`);
     }
     killMonster(m) {
         m.alive = false;
@@ -712,9 +1008,23 @@ class Expedition {
             this.waiting.wokenBy = `a hit from a ${m.kind.name}`;
             this.robotReady = Math.min(this.robotReady, this.time + 1);
         }
+        this.absorb(damage, `a ${m.kind.name}`, m.kind.name);
+    }
+    /** Damage from a trap: shields count, as for a hit. */
+    damageRobot(attack, what) {
+        this.absorb(this.damageAfterShields(attack, this.stats().shield), what, what.replace(/^an? /, ''));
+    }
+    /** Armor absorbs damage; damage that gets through destroys the robot. EM slows it. Reactive Armor halves the first hit every so often. */
+    absorb(damage, what, killer) {
+        const stats = this.stats();
         if (damage[2] > 0 && !this.slowedThisAction && stats.shield[2] === 0) {
             this.robotReady += damage[2] * this.rules.emSlowPerDamage;
             this.slowedThisAction = true;
+        }
+        let total = damage.reduce((s, d) => s + d, 0);
+        if (total > 1 && this.items.some(i => i.isEquipped && i.name === 'Reactive Armor') && this.time - this.lastReactive >= this.rules.reactiveEvery) {
+            total = Math.ceil(total / 2);
+            this.lastReactive = this.time;
         }
         let remaining = total;
         for (const item of this.items) {
@@ -725,9 +1035,9 @@ class Expedition {
             remaining -= absorbed;
         }
         if (total > 0)
-            this.addLog(`Hit by a ${m.kind.name} for ${total} (armor ${this.stats().armor} left)`);
+            this.addLog(`Hit by ${what} for ${total} (armor ${this.stats().armor} left)`);
         if (remaining > 0) {
-            this.killer = m.kind.name;
+            this.killer = killer;
             this.end('destroyed');
         }
     }
@@ -869,7 +1179,15 @@ class Expedition {
                 const diagonal = next.x !== m.pos.x && next.y !== m.pos.y;
                 m.pos = next;
                 this.makeNoise(m.pos, this.rules.noiseMove + bulk / 4, m.id);
-                return done(diagonal ? Math.round(bulk * 1.41) : bulk);
+                done(diagonal ? Math.round(bulk * 1.41) : bulk);
+                const mine = this.level.mines.findIndex(p => p.isEqualTo(next));
+                if (mine >= 0) {
+                    this.level.mines.splice(mine, 1);
+                    this.makeNoise(next, this.rules.noiseAttack, m.id);
+                    this.shots.push({ from: next, to: next, time: this.time, hit: true, byRobot: true });
+                    this.hitMonster(m, [this.rules.mineDamage, 0, 0], next, 'A Mine hits');
+                }
+                return;
             }
             case 'attack': {
                 const t = action.target;
@@ -982,6 +1300,12 @@ class Expedition {
                 counts.set(k.kind, (counts.get(k.kind) || 0) + 1);
             lines.push(`It destroyed ${[...counts].map(([kind, n]) => `${n} ${kind}${n > 1 ? 's' : ''}`).join(', ')}.`);
         }
+        const used = Object.entries(this.used);
+        if (used.length)
+            lines.push(`Devices used: ${used.map(([name, n]) => `${n} ${name}${n > 1 ? 's' : ''}`).join(', ')}.`);
+        const sprung = this.feed.filter(f => f.kind === 'trap' && f.text.startsWith('Set off')).length;
+        if (sprung)
+            lines.push(`Traps it set off: ${sprung}.`);
         if (this.errors)
             lines.push(`Program errors: ${this.errors} (first: ${this.firstError}).`);
         let tip = '';
@@ -989,10 +1313,15 @@ class Expedition {
         const thorough = stretch.length > 0 && stretch.reduce((s, l) => s + l.explored, 0) / stretch.length > 0.6;
         const carriedBulk = this.items.filter(i => !i.isEquipped).reduce((s, i) => s + i.stats.bulk, 0);
         const scansHere = this.energyUse.scan;
-        if (this.ended?.reason === 'destroyed' && scansHere === 0)
+        const trapKill = ['Pit', 'Shock Plate'].includes(this.killer);
+        if (this.ended?.reason === 'destroyed' && trapKill)
+            tip = `A ${this.killer} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
+        else if (this.ended?.reason === 'destroyed' && scansHere === 0)
             tip = `A ${this.killer} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;
         else if (this.ended?.reason === 'destroyed' && !this.items.some(i => i.isEquipped && i.name === 'Armor'))
             tip = `A ${this.killer} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. gearUp(myData) equips it.`;
+        else if (this.ended?.reason === 'destroyed' && !this.used['Repair Kit'])
+            tip = `A ${this.killer} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed')
             tip = `A ${this.killer} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
         else if (this.ended?.reason === 'halted')

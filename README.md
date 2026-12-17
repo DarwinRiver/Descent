@@ -7,8 +7,7 @@ Descent builds on the engine, rules and robot API of [Advolition](https://github
 
 - **[Game design](Design/DESIGN.md)**: the expedition, the dungeon and its depth bands, monsters as programs, items and devices, the robot API, scoring, modes, and the plan for building it.
 
-## Playing (Milestone 3)
-Now live: monsters as programs, the Bestiary, Lesson 5 and a speed slider (Milestone 3).
+## Playing (Milestone 4)
 
 Play it at https://ludocia.github.io/Descent/, or open `index.html` from a local web server (`python3 -m http.server` in this folder, then http://localhost:8000). The page loads the sample robots with `fetch`, so opening the file directly won't load them.
 
@@ -18,7 +17,7 @@ Play it at https://ludocia.github.io/Descent/, or open `index.html` from a local
 4. When every expedition has ended, the results say who went deepest and banked most, with a recap and a tip for each robot. **Copy link** shares the seed.
 5. **Run trials** on a robot to play it on 10 (or 50) seeds made from the **trial seeds** phrase. Change the code and run the trials again: the report compares the two versions seed by seed and says whether the change is a clear improvement. **Watch** replays any of the seeds.
 
-**Monsters** are programs too: Rust Mites, Sentry Turrets, Scavengers and Rust Hounds. They see and hear (moving, scanning, shooting and descending all make noise), and the arena shows them as letters in their own colours, dim when the robot doesn't know about them, with shots and noise rings. The **Bestiary** in the workshop lists every kind your robots have met, with its stats and its full code. See the design's §15.1 for the milestones.
+**Monsters** are programs too: Rust Mites, Sentry Turrets, Scavengers and Rust Hounds. They see and hear (moving, scanning, shooting and descending all make noise), and the arena shows them as letters in their own colours, dim when the robot doesn't know about them, with shots and noise rings. The **Bestiary** in the workshop lists every kind your robots have met, with its stats and its full code. **Devices** (Milestone 4): Repair Kits and Battery Cells to use on the way, Keycards for vaults behind Locked Doors, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more. Some are found as Unknown Devices, and a few of those are faulty. Traps (Alarms, Shock Plates, Snares and Pits) hide on the floor from Depth 2. See the design's §15.1 for the milestones.
 
 ## Writing a robot
 A robot is a Python or JavaScript file with a function `run` that returns an action, as in Advolition:
@@ -32,11 +31,11 @@ def run(my):
 
 Python robots run in the browser with Pyodide. The [descent library](Python/descent.py) gives them every helper in snake_case (`head_down`, `best_item(my, min_worth=20, affordable=True)`), and calls the same JavaScript helpers, so a Python robot plays exactly as its JavaScript twin. **Writing a robot** at the bottom of the workshop lists the actions, `my` and the helpers.
 
-The [lessons](Samples/lessons) start from scratch and add one idea each, in both languages: 0 First steps, 1 Recharger, 2 Collector, 3 Banker, 4 Budgeter, 5 Survivor (monsters). The samples in [Samples](Samples) are commented, with things to try:
+The [lessons](Samples/lessons) start from scratch and add one idea each, in both languages: 0 First steps, 1 Recharger, 2 Collector, 3 Banker, 4 Budgeter, 5 Survivor (monsters), 6 Quartermaster (devices). The samples in [Samples](Samples) are commented, with things to try:
 
 - [first-steps](Samples/first-steps.py): the simplest robot. It walks to each shaft and never picks anything up.
 - [diver](Samples/diver.py): dives, fights what it can beat, and grabs loot on Station levels.
-- [delver](Samples/delver.py): fights or flees, listens, and searches each Station level for loot while it can afford to.
+- [delver](Samples/delver.py): fights or flees, listens, keeps Repair Kits and Battery Cells for the way down, and searches each Station level for loot (and its vault) while it can afford to.
 
 Monster programs are in [Monsters](Monsters): reading them is how you find their weaknesses.
 

@@ -10,6 +10,7 @@ const LESSONS = [
     ['lesson3-banker', 'Lesson 3: Banker'],
     ['lesson4-budgeter', 'Lesson 4: Budgeter'],
     ['lesson5-survivor', 'Lesson 5: Survivor'],
+    ['lesson6-quartermaster', 'Lesson 6: Quartermaster'],
 ];
 const SAMPLES = [
     ...['js', 'py'].flatMap(ext => [

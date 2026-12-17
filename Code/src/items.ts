@@ -16,15 +16,27 @@ class Stats {
     maxEnergy = 0;
     range = 0;          // a weapon's range in tiles (for a robot: its longest-range equipped weapon)
     shotEnergy = 0;     // a weapon's energy per shot
+    maxArmor = 0;       // armor when fully repaired
+    speed = 0;          // change to the action time (a Servo Pack: -2)
+    quiet = 0;          // a Muffler: 1 halves the noise of moves and attacks
+    trapSense = 0;      // a Sensor: scans find hidden traps
+    analyze = 0;        // an Analyzer: scans identify Unknown Devices
     permissiveTerrain: string[] = [];
 }
+
+/** What an Unknown Device really is (kept off the robot's copy of the item). */
+interface HiddenDevice { name: string, stats: Stats, use: string, faulty: boolean }
 
 class Item {
     name: string;
     stats: Stats;
     isEquipped = false;
     isTreasure = false;
+    isDevice = false;
+    use = '';           // '' (equip it), 'consumable' (Use it, once) or 'active' (Use it, again and again)
     depth = 0;          // where it was found (0 for the starting kit)
+    faulty = false;     // shown once a faulty device is identified
+    declare hidden?: HiddenDevice;   // an Unknown Device's secret: not enumerable, so robots never get it
 
     constructor(name: string, stats: Stats) {
         this.name = name;
@@ -38,6 +50,10 @@ interface ItemKind {
     bulk: number;
     treasure?: boolean;
     set?: (s: Stats) => void;
+    from?: number;      // the first depth it's found at
+    weight?: number;    // how often it's found (default 1)
+    use?: string;       // devices: '', 'consumable' or 'active'
+    device?: boolean;
 }
 
 const GEAR: ItemKind[] = [
@@ -48,8 +64,31 @@ const GEAR: ItemKind[] = [
     { name: 'Thermal Shield', worth: 8, bulk: 1, set: s => s.shield[1] = 4 },
     { name: 'Kinetic Shield', worth: 8, bulk: 1, set: s => s.shield[0] = 4 },
     { name: 'EM Shield', worth: 8, bulk: 1, set: s => s.shield[2] = 3 },
-    { name: 'Armor', worth: 6, bulk: 2, set: s => s.armor = 60 },
+    { name: 'Armor', worth: 6, bulk: 2, set: s => { s.armor = 60; s.maxArmor = 60; } },
+    { name: 'Heavy Plating', worth: 15, bulk: 4, from: 6, set: s => { s.armor = 140; s.maxArmor = 140; } },
+    { name: 'Reactive Armor', worth: 30, bulk: 2, from: 11, set: s => { s.armor = 80; s.maxArmor = 80; } },
 ];
+
+// Devices (Milestone 4). Passive ones work while equipped; consumable and
+// active ones are used with Use(name, target). Effects are in expedition.ts.
+const DEVICE_LIST: ItemKind[] = [
+    { name: 'Sensor', worth: 18, bulk: 1, from: 3, set: s => s.trapSense = 1 },
+    { name: 'Capacitor', worth: 25, bulk: 2, from: 2, set: s => s.maxEnergy = 3000 },
+    { name: 'Cargo Rack', worth: 15, bulk: 2, from: 2, set: s => s.maxCarry = 4 },
+    { name: 'Servo Pack', worth: 35, bulk: 1, from: 8, weight: 0.6, set: s => s.speed = -2 },
+    { name: 'Muffler', worth: 20, bulk: 1, from: 6, set: s => s.quiet = 1 },
+    { name: 'Analyzer', worth: 25, bulk: 1, from: 7, set: s => s.analyze = 1 },
+    { name: 'Battery Cell', worth: 10, bulk: 1, from: 1, weight: 1.5, use: 'consumable' },
+    { name: 'Repair Kit', worth: 12, bulk: 1, from: 1, weight: 1.5, use: 'consumable' },
+    { name: 'Keycard', worth: 5, bulk: 0, from: 3, weight: 0.5, use: 'consumable' },
+    { name: 'Mine', worth: 8, bulk: 1, from: 4, use: 'consumable' },
+    { name: 'Decoy', worth: 10, bulk: 1, from: 5, use: 'consumable' },
+    { name: 'Sonar', worth: 15, bulk: 1, from: 4, use: 'consumable' },
+    { name: 'EMP Charge', worth: 20, bulk: 1, from: 9, use: 'consumable' },
+    { name: 'Cargo Beacon', worth: 60, bulk: 1, from: 3, weight: 0.25, use: 'consumable' },
+    { name: 'Grapple', worth: 25, bulk: 2, from: 10, weight: 0.6, use: 'active' },
+];
+const DEVICES: ItemKind[] = DEVICE_LIST.map(d => ({ ...d, device: true, use: d.use || "" }));
 
 // Least to most valuable.
 const TREASURE: ItemKind[] = [
@@ -69,11 +108,13 @@ const SALVAGE: ItemKind[] = [
     { name: 'Scrap', worth: 8, bulk: 1, treasure: true },
 ];
 
-const ITEM_NAMES = [...GEAR, ...TREASURE, ...SALVAGE].map(k => k.name);
+const ALL_KINDS: ItemKind[] = [...GEAR, ...DEVICES, ...TREASURE, ...SALVAGE];
+const ITEM_NAMES = ALL_KINDS.map(k => k.name);
+const UNKNOWN_DEVICE = 'Unknown Device';
 
 /** A new item of the named kind, worth more the deeper it's found. */
 function makeItem(name: string, depth: number = 0): Item {
-    const kind = [...GEAR, ...TREASURE, ...SALVAGE].find(k => k.name === name);
+    const kind = ALL_KINDS.find(k => k.name === name);
     if (!kind) throw new Error(`no item called ${name}`);
     const stats = new Stats();
     stats.worth = Math.round(kind.worth * (1 + DescentRules.depthWorthBonus * depth));
@@ -81,7 +122,52 @@ function makeItem(name: string, depth: number = 0): Item {
     if (kind.set) kind.set(stats);
     const item = new Item(kind.name, stats);
     item.isTreasure = !!kind.treasure;
+    item.isDevice = !!kind.device;
+    item.use = kind.use || '';
     item.depth = depth;
+    return item;
+}
+
+/**
+ * Makes a device unidentified: it shows as an Unknown Device, with only its
+ * worth and bulk. A faulty one works in reverse once equipped.
+ */
+function disguise(item: Item, faulty: boolean): Item {
+    const stats = new Stats();
+    stats.worth = item.stats.worth;
+    stats.bulk = item.stats.bulk;
+    Object.defineProperty(item, 'hidden', { value: { name: item.name, stats: item.stats, use: item.use, faulty }, enumerable: false, writable: true, configurable: true });
+    item.name = UNKNOWN_DEVICE;
+    item.stats = stats;
+    item.use = '';
+    return item;
+}
+
+/** Reveals what an Unknown Device is. A faulty passive device's effect is reversed. Returns true if it was unknown. */
+function identify(item: Item): boolean {
+    const h = item.hidden;
+    if (!h) return false;
+    item.name = h.name;
+    item.stats = h.stats;
+    item.use = h.use;
+    item.faulty = h.faulty;
+    if (h.faulty) {
+        const s = item.stats;
+        s.maxEnergy = -s.maxEnergy; s.maxCarry = -s.maxCarry; s.speed = -s.speed; s.quiet = -s.quiet;
+        s.trapSense = 0; s.analyze = 0;
+    }
+    Object.defineProperty(item, 'hidden', { value: undefined, enumerable: false, writable: true, configurable: true });
+    return true;
+}
+
+/** A device or piece of gear for this depth (weighted), drawn with `random`. */
+function randomGear(depth: number, random: () => number): Item {
+    const kinds = [...GEAR, ...DEVICES].filter(k => (k.from || 1) <= depth);
+    const total = kinds.reduce((s, k) => s + (k.weight ?? 1), 0);
+    let r = random() * total, kind = kinds[0];
+    for (const k of kinds) { r -= k.weight ?? 1; if (r < 0) { kind = k; break; } }
+    const item = makeItem(kind.name, depth);
+    if (kind.device && depth >= DescentRules.unknownFrom && random() < DescentRules.unknownChance) disguise(item, random() < DescentRules.faultyChance);
     return item;
 }
 
@@ -95,5 +181,20 @@ function randomItem(depth: number, random: () => number): Item {
         const k = Math.min(TREASURE.length - 1, Math.floor(TREASURE.length * Math.pow(random(), 1 / skew)));
         return makeItem(TREASURE[k].name, depth);
     }
-    return makeItem(GEAR[Math.floor(random() * GEAR.length)].name, depth);
+    return randomGear(depth, random);
+}
+
+/** A treasure for this depth, skewed toward the valuable kinds as `randomItem` is. */
+function randomTreasure(depth: number, random: () => number): Item {
+    const skew = 1 + depth / 6;
+    const k = Math.min(TREASURE.length - 1, Math.floor(TREASURE.length * Math.pow(random(), 1 / skew)));
+    return makeItem(TREASURE[k].name, depth);
+}
+
+/** A device for a shrine's pedestal: never a Keycard. */
+function randomDevice(depth: number, random: () => number): Item {
+    const kinds = DEVICES.filter(k => (k.from || 1) <= depth + 2 && k.name !== 'Keycard');
+    const item = makeItem(kinds[Math.floor(random() * kinds.length)].name, depth);
+    if (depth >= DescentRules.unknownFrom && random() < DescentRules.unknownChance) disguise(item, random() < DescentRules.faultyChance);
+    return item;
 }

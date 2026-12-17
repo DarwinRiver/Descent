@@ -45,6 +45,15 @@ class Wait extends Action {
     constructor(ticks: number) { super(); this.command = 'wait'; this.ticks = ticks; }
 }
 
+/** Uses a device: a consumable (used up) or an active device. Some take a target position. */
+class Use extends Action {
+    constructor(item: string, target?: Vector | { x: number, y: number } | null, index?: number) {
+        super(); this.command = 'use'; this.item = item;
+        if (target) this.target = new Vector(target.x, target.y);
+        if (index !== undefined) this.index = index;
+    }
+}
+
 /** A monster's special move, such as Ability('snatch', target). Monsters only. */
 class Ability extends Action {
     constructor(name: string, target?: Vector) { super(); this.command = 'ability'; this.message = name; if (target) this.target = target; }

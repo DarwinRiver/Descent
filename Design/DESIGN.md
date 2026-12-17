@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 4 (updated with what Milestones 1–3 measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 5 (updated with what Milestones 1–4 measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
@@ -96,6 +96,8 @@ Rules that matter to code:
 - The Landing and the Drop Shaft are at least 20 walking steps apart.
 - On a Station level, the Station is about halfway between them, so banking means crossing half the level first.
 - Room types (from Milestone 4): plain rooms, **vaults** (behind a Locked Door, more and better loot), **turret rooms** (treasure guarded by Sentry Turrets), **nests** (a Brood spawner and its swarm), **shrines** (one device on a pedestal, often trapped).
+
+  *As built (Milestone 4):* vaults from Depth 3 (on half the levels): a room with a single door, which is locked, holding 2 + depth ÷ 5 items (each the better of two draws), with its Keycard lying somewhere the robot can reach. Shrines from Depth 2 (35% of levels): a device on the room's centre tile, with two traps beside it. Turret rooms from Depth 8 (30% of levels): two treasures and a Sentry Turret. They came in at Depth 3 at first, and the extra turrets cost the samples more than a level on average. Nests wait for the Brood Mother (Milestone 5). The survey plate shows Locked Doors, but not what a room is for.
 
 ### 4.2 Tiles
 
@@ -282,7 +284,7 @@ Devices are the new category. **Passive** devices work while equipped (they take
 | Keycard | Consumable | 5 | 0 | Opens one Locked Door | 3 |
 | Mine | Consumable | 8 | 1 | `Use('Mine')` drops it here; the next monster to step on it takes 20 kinetic damage | 4 |
 | Decoy | Consumable | 10 | 1 | `Use('Decoy', pos)`: makes a noise of radius 15 at `pos` (within 8 tiles) | 5 |
-| Sonar | Consumable | 15 | 1 | Reveals the layout (tiles only, no items or monsters) of the whole level | 4 |
+| Sonar | Consumable | 15 | 1 | Shows every monster on the level, where it is now (*as built*: the survey plate already shows the layout, so Sonar finds monsters instead) | 4 |
 | EMP Charge | Consumable | 20 | 1 | 12 EM damage to every monster within 3 tiles, and stops each one's current action | 9 |
 | Cargo Beacon | Consumable | 60 | 1 | Sends every unequipped item to the vault from anywhere, after 60 ticks of charging during which the robot can't act. Banking without a Station | 3 (rare) |
 | Grapple | Active | 25 | 2 | `Use('Grapple', pos)`: jumps to a tile up to 5 away in line of sight, over Water and traps. 30 energy | 10 |
@@ -293,6 +295,8 @@ From Depth 4 down, some devices are found **unidentified**: their name is `Unkno
 - equipping or using it (risky: see below), or
 - scanning it with an **Analyzer** equipped, or
 - standing on a Station, which identifies everything the robot carries.
+
+*As built (Milestone 4):* an Unknown Device shows its worth and bulk (what the cargo lift would credit, and what it weighs), but nothing else. 40% of the devices found from Depth 4 are unknown. A faulty consumable fizzles when used. Heavy Plating (from Depth 6) and Reactive Armor (from Depth 11) are built; the Insulated Hull waits for Water (Milestone 5).
 
 Most unknown devices are ordinary devices from the table above. About 1 in 6 is **faulty**: it drains 1 energy per 10 ticks while equipped, and its effect is reversed (a faulty Capacitor *lowers* max energy). Faulty devices can always be unequipped and are still worth their worth when banked. This gives code a classic roguelike decision (try it now, or carry it home?) without making a single bad roll end a run.
 
@@ -568,6 +572,18 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 4. Budgeter | 3.4 (1–6) | 0 | 134 |
 | 5. Survivor | 8.6 (5–14) | 187 | 985 |
 
+*As built (Milestone 4):* Lesson 6 (Quartermaster) came early too, with the devices. It plays as Lesson 5, uses `useWhenNeeded` (a Repair Kit at half armor, a Battery Cell when short of energy for the next Station, an EMP Charge when monsters crowd it), keeps those devices instead of banking them, picks them up when they're close on any level, and opens vaults on Station levels. Two things we tried made it worse, and its TRY THIS says so: a scan on arriving at every level (the noise draws Rust Hounds), and carrying big loot from levels without a Station (slower in fights). With traps and guarded rooms, on 20 seeds (the levels changed, so these aren't comparable with the table above):
+
+| Lesson | Average depth | Average banked | Average score |
+|---|---|---|---|
+| 0. First steps | 4.0 (1–6) | 0 | 190 |
+| 1. Recharger | 4.0 (1–7) | 0 | 192 |
+| 2. Collector | 3.4 (1–7) | 0 | 136 |
+| 3. Banker | 3.8 (1–6) | 10 | 179 |
+| 4. Budgeter | 3.7 (1–6) | 12 | 175 |
+| 5. Survivor | 7.3 (5–10) | 137 | 691 |
+| 6. Quartermaster | 7.8 (5–15) | 213 | 887 |
+
 ## 15. Building it from Advolition
 
 | Advolition | In Descent |
@@ -585,7 +601,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 1. **The descent.** *(Done.)* Levels from (seed, depth) with Landing, Shaft and Stations; the survey plate; energy and depth pressure; `Descend`, `Send`, `Wait`; vault and score; death stops the game; seeds (random or typed, shareable link); JavaScript robots in the sandbox; Expedition and Race (2–4 robots side by side) views; depth gauge; recap with tips; three sample robots; a headless runner, tests and a measuring tool.
 2. **Python and Trials.** *(Done.)* Python robots (`from descent import *`) with Pyodide, every helper in snake_case, parity checked turn by turn; Python twins of the samples; Trials with seed-by-seed comparison and Watch; lessons 0–4 in both languages.
 3. **Monsters.** *(Done.)* Monster programs with their own seeded randomness, on one clock with the robot; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise, hearing and waking; weapon range, shot energy and piercing; the robot learns who shot it; fight helpers and danger-aware paths; monsters, shots and noises in the arena; the Bestiary with each monster's code; Lesson 5.
-4. **Devices.** `Use`, the device table, traps and the Sensor, unknown devices and the Analyzer, room types.
+4. **Devices.** *(Done.)* `Use`; every device in §6.3 but the Insulated Hull; Heavy Plating and Reactive Armor; traps (Alarm, Shock Plate, Snare, Pit) and the Sensor; Unknown Devices, faulty ones, the Analyzer and Station identification; vaults with Keycards, shrines and turret rooms; helpers (`useWhenNeeded`, `openVault`, `isTrap`, `trapMap`, `lockedDoors`; paths avoid known traps); traps, doors, devices and rooms in the arena; Lesson 6.
 5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
 6. **Together.** Shared dungeon mode, cards with records, the class tournament.
 7. **Teaching.** Lessons 5–7, samples, teacher pack.
@@ -611,7 +627,18 @@ Measured in Milestone 3 (with the four monsters), on 20 seeds:
 | Diver | 8.1 (4–14) | 59 | 748 | 20 of 20 |
 | Delver (and Lesson 5) | 8.6 (5–14) | 187 | 985 | 15 of 20 |
 
-Monsters now end most expeditions, which is where the room for better code is: most deaths are to Rust Hounds (the robot fights them while slowed by heavy loot) and Sentry Turrets (it walks into their range). Without Repair Kits (Milestone 4) a robot can only repair at Stations, so every fight costs armor for good until the next one. Milestone 4's devices should push the samples toward the targets below. The targets:
+Monsters now end most expeditions, which is where the room for better code is: most deaths are to Rust Hounds (the robot fights them while slowed by heavy loot) and Sentry Turrets (it walks into their range).
+
+Measured in Milestone 4 (devices, traps and special rooms), on 20 seeds:
+
+| Robot | Average depth | Average banked | Average score | Destroyed |
+|---|---|---|---|---|
+| First Steps | 4.0 (1–7) | 0 | 192 | 20 of 20 |
+| Diver | 7.5 (4–11) | 94 | 680 | 20 of 20 |
+| Lesson 5 | 7.3 (5–10) | 137 | 691 | 18 of 20 |
+| Delver 3.0 (and Lesson 6) | 7.8 (5–15) | 213 | 887 | 18 of 20 |
+
+Traps and guarded rooms made the dungeon harder, and devices win most of it back: using Repair Kits and Battery Cells and opening vaults is worth about half a level and 30% more score over Lesson 5. Rust Hounds and Sentry Turrets still do most of the damage; traps finish off about one expedition in ten. The targets:
 
 | Robot | Average depth | How it usually ends |
 |---|---|---|

@@ -9,8 +9,15 @@ const TILES = [
     { name: 'Landing', key: '<', transparent: true },
     { name: 'Shaft', key: '>', transparent: true },
     { name: 'Station', key: 'S', transparent: true },
+    { name: 'Locked Door', key: '=', transparent: false },
 ];
-const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5;
+const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6;
+const TRAP_KINDS = [
+    { name: 'Alarm', from: 2 },
+    { name: 'Shock Plate', from: 2 },
+    { name: 'Snare', from: 3 },
+    { name: 'Pit', from: 4 },
+];
 const WALKABLE = ['Floor', 'Door', 'Landing', 'Shaft', 'Station'];
 class Level {
     depth;
@@ -22,6 +29,11 @@ class Level {
     shaft = new Vector(0, 0);
     station = null;
     hasStation;
+    traps = []; // hidden until found
+    mines = []; // laid by the robot
+    guards = []; // where Sentry Turrets guard a turret room
+    rooms = []; // vaults, shrines and turret rooms
+    seed = 0;
     constructor(seed, depth) {
         this.depth = depth;
         this.size = DescentRules.mapSize;
@@ -29,8 +41,10 @@ class Level {
         // Almost every attempt works; a level whose stairs end up too close
         // together is made again from the next attempt's seed.
         for (let attempt = 0; attempt < 50; attempt++) {
-            if (this.generate(levelSeed(seed, depth, attempt)))
+            if (this.generate(levelSeed(seed, depth, attempt))) {
+                this.seed = levelSeed(seed, depth, attempt);
                 return;
+            }
         }
         throw new Error(`couldn't make level ${depth}`);
     }
@@ -121,8 +135,133 @@ class Level {
             const spot = spots.splice(k, 1)[0];
             this.items[spot.x][spot.y].push(randomItem(this.depth, random));
         }
+        this.addRooms(rooms, random);
+        this.addTraps(random);
         this.mask = this.tiles.map(col => col.map(t => TILES[t].transparent));
         return true;
+    }
+    trapAt(x, y) {
+        return this.traps.find(t => t.x === x && t.y === y && !t.sprung) || null;
+    }
+    /** Special rooms: a vault behind a Locked Door (its Keycard is elsewhere on the level), a shrine, a turret room. */
+    addRooms(rooms, random) {
+        const r = DescentRules;
+        const inside = (room, p) => p.x >= room.getLeft() && p.x <= room.getRight() && p.y >= room.getTop() && p.y <= room.getBottom();
+        const special = [this.landing, this.shaft, ...(this.station ? [this.station] : [])];
+        const free = rooms.filter(room => !special.some(p => inside(room, p)));
+        const pick = () => free.length ? free.splice(Math.floor(random() * free.length), 1)[0] : null;
+        const tilesOf = (room) => {
+            const out = [];
+            for (let x = room.getLeft(); x <= room.getRight(); x++)
+                for (let y = room.getTop(); y <= room.getBottom(); y++)
+                    if (this.tiles[x][y] === FLOOR)
+                        out.push(new Vector(x, y));
+            return out;
+        };
+        const record = (kind, room) => this.rooms.push({ kind, x1: room.getLeft(), y1: room.getTop(), x2: room.getRight(), y2: room.getBottom() });
+        if (this.depth >= r.vaultFrom && random() < r.vaultChance) {
+            // A room with a single door, which is locked.
+            const candidates = free.filter(room => { let n = 0; room.getDoors(() => n++); return n === 1 && tilesOf(room).length >= 6; });
+            if (candidates.length) {
+                const room = candidates[Math.floor(random() * candidates.length)];
+                let door = null;
+                room.getDoors((x, y) => { door = new Vector(x, y); });
+                const d = door;
+                if (d && this.tiles[d.x][d.y] === DOOR) {
+                    this.tiles[d.x][d.y] = LOCKED;
+                    const reach = this.distancesFrom(this.landing);
+                    const sealed = tilesOf(room).every(p => !Number.isFinite(reach[p.x][p.y]))
+                        && Number.isFinite(reach[this.shaft.x][this.shaft.y]) && (!this.station || Number.isFinite(reach[this.station.x][this.station.y]));
+                    // Its Keycard: somewhere the robot can reach, away from the Landing.
+                    const spots = [];
+                    for (let x = 0; x < this.size; x++)
+                        for (let y = 0; y < this.size; y++) {
+                            if (this.tiles[x][y] === FLOOR && Number.isFinite(reach[x][y]) && reach[x][y] >= 5 && this.items[x][y].length === 0)
+                                spots.push(new Vector(x, y));
+                        }
+                    if (!sealed || spots.length === 0)
+                        this.tiles[d.x][d.y] = DOOR;
+                    else {
+                        free.splice(free.indexOf(room), 1);
+                        record('vault', room);
+                        const inRoom = tilesOf(room);
+                        const count = 2 + Math.floor(this.depth / 5);
+                        for (let i = 0; i < count && inRoom.length; i++) {
+                            const spot = inRoom.splice(Math.floor(random() * inRoom.length), 1)[0];
+                            const a = randomItem(this.depth, random), b = randomItem(this.depth, random);
+                            this.items[spot.x][spot.y].push(a.stats.worth >= b.stats.worth ? a : b);
+                        }
+                        const k = spots[Math.floor(random() * spots.length)];
+                        this.items[k.x][k.y].push(makeItem('Keycard', this.depth));
+                    }
+                }
+            }
+        }
+        if (this.depth >= r.shrineFrom && random() < r.shrineChance) {
+            const room = pick();
+            if (room) {
+                const [cx, cy] = room.getCenter();
+                if (this.tiles[cx][cy] === FLOOR) {
+                    record('shrine', room);
+                    this.items[cx][cy] = [randomDevice(this.depth, random)];
+                    // Often trapped: traps beside the pedestal.
+                    const around = tilesOf(room).filter(p => !(p.x === cx && p.y === cy) && Math.abs(p.x - cx) <= 1 && Math.abs(p.y - cy) <= 1);
+                    for (let i = 0; i < 2 && around.length; i++) {
+                        const p = around.splice(Math.floor(random() * around.length), 1)[0];
+                        this.traps.push({ x: p.x, y: p.y, kind: this.trapKind(random), sprung: false });
+                    }
+                }
+            }
+        }
+        if (this.depth >= r.turretRoomFrom && random() < r.turretRoomChance) {
+            const room = pick();
+            const fromLanding = this.distancesFrom(this.landing);
+            const spots = room ? tilesOf(room).filter(p => this.items[p.x][p.y].length === 0 && fromLanding[p.x][p.y] >= r.monsterSafeDistance) : [];
+            if (room && spots.length >= 3) {
+                record('turret', room);
+                const guard = spots.splice(Math.floor(random() * spots.length), 1)[0];
+                this.guards.push(guard);
+                for (let i = 0; i < 2; i++) {
+                    const p = spots.splice(Math.floor(random() * spots.length), 1)[0];
+                    this.items[p.x][p.y].push(randomTreasure(this.depth, random));
+                }
+            }
+        }
+    }
+    trapKind(random) {
+        const kinds = TRAP_KINDS.filter(k => k.from <= this.depth);
+        return kinds[Math.floor(random() * kinds.length)].name;
+    }
+    /** Hidden traps on open floor, away from the Landing, never on loot or special tiles. */
+    addTraps(random) {
+        const r = DescentRules;
+        if (this.depth < r.trapsFrom)
+            return;
+        const count = Math.min(r.trapsMax, r.trapsPerLevel + Math.floor(this.depth / r.trapEvery));
+        const fromLanding = this.distancesFrom(this.landing);
+        const spots = [];
+        for (let x = 0; x < this.size; x++)
+            for (let y = 0; y < this.size; y++) {
+                if (this.tiles[x][y] === FLOOR && fromLanding[x][y] >= 4 && Number.isFinite(fromLanding[x][y]) && this.items[x][y].length === 0
+                    && !this.traps.some(t => t.x === x && t.y === y) && !this.guards.some(g => g.x === x && g.y === y))
+                    spots.push(new Vector(x, y));
+            }
+        for (let i = 0; i < count && spots.length; i++) {
+            const p = spots.splice(Math.floor(random() * spots.length), 1)[0];
+            this.traps.push({ x: p.x, y: p.y, kind: this.trapKind(random), sprung: false });
+        }
+    }
+    /** Where a robot that falls down a Pit from the level above lands: open floor the Landing can reach. */
+    pitLanding() {
+        const random = mulberry32(this.seed ^ 0x5bd1e995);
+        const reach = this.distancesFrom(this.landing);
+        const spots = [];
+        for (let x = 0; x < this.size; x++)
+            for (let y = 0; y < this.size; y++) {
+                if (this.tiles[x][y] === FLOOR && Number.isFinite(reach[x][y]) && !this.trapAt(x, y))
+                    spots.push(new Vector(x, y));
+            }
+        return spots.length ? spots[Math.floor(random() * spots.length)] : new Vector(this.landing.x, this.landing.y);
     }
     /** The level as text, one row per line (for tests and logs). */
     toText() {
@@ -130,7 +269,7 @@ class Level {
         for (let y = 0; y < this.size; y++) {
             let row = '';
             for (let x = 0; x < this.size; x++)
-                row += this.items[x][y].length && this.tiles[x][y] === FLOOR ? '*' : TILES[this.tiles[x][y]].key;
+                row += this.trapAt(x, y) ? '^' : this.items[x][y].length && this.tiles[x][y] === FLOOR ? '*' : TILES[this.tiles[x][y]].key;
             rows.push(row);
         }
         return rows.join('\n');

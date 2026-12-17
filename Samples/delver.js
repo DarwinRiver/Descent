@@ -4,9 +4,10 @@
 // @description Dives through ordinary levels. On each Station level it
 //   scans, collects the best loot it can afford, banks it at the Station,
 //   recharges and repairs, and dives on. It fights the monsters it can beat
-//   and keeps away from the rest.
+//   and keeps away from the rest. It keeps Repair Kits and Battery Cells
+//   for the way down, and opens vaults on Station levels.
 // @designer Descent samples
-// @version 2.0
+// @version 3.0
 // @colour teal
 //
 // Why collect only on Station levels? Every item it carries makes each step
@@ -15,14 +16,18 @@
 //
 // What it does, in order:
 //   1. Equips what it has (a Railgun, if it finds one).
-//   2. On a Station: banks its loot.
-//   3. Fires at any monster it has seen lately that it would beat.
-//   4. Gets away from monsters it wouldn't beat (but fights back against
+//   2. On a Station: banks its loot (but keeps its Repair Kits and such).
+//   3. Uses a Repair Kit at half armor, a Battery Cell when it's short of
+//      energy for the next Station, an EMP Charge when monsters crowd it.
+//   4. Fires at any monster it has seen lately that it would beat.
+//   5. Gets away from monsters it wouldn't beat (but fights back against
 //      ones too fast to outrun).
-//   5. Scans when it hears something, or has just been hit.
-//   6. On a Station: charges up to full (that repairs its armor too).
-//   7. On a Station level, while it can afford to: collects loot.
-//   8. Otherwise heads on: to the Station, or down the shaft.
+//   6. Scans when it hears something, or has just been hit.
+//   7. On a Station: charges up to full (that repairs its armor too).
+//   8. Picks up handy devices close by, on any level.
+//   9. On a Station level, while it can afford to: collects loot, and
+//      opens the vault if it has a Keycard.
+//  10. Otherwise heads on: to the Station, or down the shaft.
 //
 // TRY THIS
 //   - MARGIN and SPARE decide how careful it is with energy.
@@ -35,6 +40,7 @@ const MARGIN = 1.3;         // plan for this many times the energy it expects to
 const SPARE = 300;          // and keep this much on top
 const MIN_WORTH = 10;       // skip loot worth less than this (times the depth's drain)
 const LISTEN = 40;          // scan when it has heard a noise in the last this many ticks
+const HANDY = ['Repair Kit', 'Battery Cell', 'Keycard', 'EMP Charge'];   // kept, not banked
 
 function danger(myData) {
     for (const m of knownMonsters(myData, 40)) {
@@ -44,8 +50,23 @@ function danger(myData) {
     return null;
 }
 
+function bankLoot(myData) {
+    if (!onStation(myData)) return null;
+    const loot = lootItems(myData).filter(i => !HANDY.includes(i.name)).sort((a, b) => b.stats.worth - a.stats.worth);
+    return loot.length > 0 ? new Send(loot[0].name) : null;
+}
+
+function fetchHandy(myData) {
+    const robot = me(myData);
+    if (robot.items.length >= robot.stats.maxCarry) return null;
+    const here = itemsHere(myData).find(i => HANDY.includes(i.name));
+    if (here) return new Take(here.name);
+    const near = findItems(myData, { maxSteps: 10, affordable: true }).find(f => HANDY.includes(f.item.name));
+    return near ? goTo(myData, near.pos, near.item.name) : null;
+}
+
 function run(myData) {
-    const action = gearUp(myData) || bank(myData) || defend(myData);
+    const action = gearUp(myData) || bankLoot(myData) || useWhenNeeded(myData) || defend(myData);
     if (action) return action;
 
     const bad = danger(myData);
@@ -66,9 +87,14 @@ function run(myData) {
     const charge = recharge(myData);
     if (charge) return charge;
 
+    if (!shouldMoveOn(myData, MARGIN, SPARE)) {
+        const handy = fetchHandy(myData);
+        if (handy) return handy;
+    }
+
     if (myData.nextStation == myData.depth && !shouldMoveOn(myData, MARGIN, SPARE)) {
         const minWorth = MIN_WORTH * myData.drain;
-        const work = pickUpHere(myData, minWorth) || scanWhenUseful(myData);
+        const work = pickUpHere(myData, minWorth) || scanWhenUseful(myData) || openVault(myData);
         if (work) return work;
         const best = bestItem(myData, { minWorth, affordable: true });
         if (best) return goTo(myData, best.pos, best.item.name);

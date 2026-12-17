@@ -14,7 +14,7 @@ async function check(name, fn) {
 
 (async () => {
     const game = loadGame();
-    const Level = game.get('Level'), hashSeed = game.get('hashSeed'), Expedition = game.get('Expedition'), R = game.get('DescentRules');
+    const Level = game.get('Level'), LOCKED = game.get('LOCKED'), hashSeed = game.get('hashSeed'), Expedition = game.get('Expedition'), R = game.get('DescentRules');
 
     await check('a level depends only on (seed, depth)', () => {
         const a = new Level(hashSeed('ember-falls-417'), 7).toText();
@@ -36,8 +36,31 @@ async function check(name, fn) {
             assert.strictEqual(L.hasStation, d % R.stationEvery === 0);
             if (L.hasStation) assert.ok(Number.isFinite(dist[L.station.x][L.station.y]), `depth ${d}: Station unreachable`);
             const items = L.items.flat().reduce((n, list) => n + list.length, 0);
-            assert.strictEqual(items, R.itemsPerLevel + Math.floor(d / 2));
+            assert.ok(items >= R.itemsPerLevel + Math.floor(d / 2), `depth ${d}: too few items`);
         }
+    });
+
+    await check('vaults are sealed by a Locked Door, with a Keycard the robot can reach; traps keep away from the Landing', () => {
+        let vaults = 0, traps = 0, shrines = 0, turrets = 0;
+        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 20; d++) {
+            const L = new Level(hashSeed(seedText), d);
+            const dist = L.distancesFrom(L.landing);
+            for (const room of L.rooms) {
+                if (room.kind === 'shrine') shrines++;
+                if (room.kind === 'turret') { turrets++; assert.strictEqual(L.guards.length, 1); }
+                if (room.kind !== 'vault') continue;
+                vaults++;
+                for (let x = room.x1; x <= room.x2; x++) for (let y = room.y1; y <= room.y2; y++) assert.ok(!Number.isFinite(dist[x][y]), `depth ${d}: the vault is open`);
+                const keycards = [];
+                for (let x = 0; x < L.size; x++) for (let y = 0; y < L.size; y++) if (L.items[x][y].some(i => i.name === 'Keycard')) keycards.push(dist[x][y]);
+                assert.ok(keycards.some(Number.isFinite), `depth ${d}: no reachable Keycard`);
+                assert.ok(L.tiles.flat().includes(LOCKED));
+            }
+            for (const t of L.traps) { traps++; assert.ok(dist[t.x][t.y] >= 4 || L.rooms.some(r => r.kind === 'shrine'), `depth ${d}: trap next to the Landing`); }
+            assert.ok(Number.isFinite(dist[L.shaft.x][L.shaft.y]));
+            if (d < R.trapsFrom) assert.strictEqual(L.traps.length, 0);
+        }
+        assert.ok(vaults > 3 && traps > 20 && shrines > 3 && turrets > 3, `vaults ${vaults}, traps ${traps}, shrines ${shrines}, turret rooms ${turrets}`);
     });
 
     await check('the same code on the same seed plays out the same way', async () => {
@@ -101,7 +124,7 @@ async function check(name, fn) {
         assert.match(e.firstError, /nope is not defined/);
     });
 
-    await check('every lesson runs without errors, and Lesson 5 beats Lessons 0 to 4 on the same seed', async () => {
+    await check('every lesson runs without errors, and Lessons 5 and 6 (monsters, devices) beat Lessons 0 to 4 on the same seeds', async () => {
         const scores = {};
         for (const file of fs.readdirSync(path.join(ROOT, 'Samples/lessons')).filter(f => f.endsWith('.js')).sort()) {
             scores[file] = 0;
@@ -113,8 +136,9 @@ async function check(name, fn) {
             }
         }
         console.log('     ', JSON.stringify(scores));
-        const best = scores['lesson5-survivor.js'];
-        for (const [file, score] of Object.entries(scores)) if (file !== 'lesson5-survivor.js') assert.ok(best > score, `${file} ${score} >= Lesson 5 ${best}`);
+        for (const top of ['lesson5-survivor.js', 'lesson6-quartermaster.js']) {
+            for (const [file, score] of Object.entries(scores)) if (/lesson[0-4]-/.test(file)) assert.ok(scores[top] > score, `${file} ${score} >= ${top} ${scores[top]}`);
+        }
     });
 
     await check('monsters depend only on the seed and depth, and keep away from the Landing', () => {
@@ -170,6 +194,156 @@ async function check(name, fn) {
         assert.ok(!e.monsters[0].alive, 'the mite survived');
         assert.ok(L.items[spot.x][spot.y].some(i => i.name === 'Scrap'), 'no Scrap dropped');
         assert.strictEqual(e.kills.length, 1);
+    });
+
+    // A robot on Depth 1 with no monsters about, whose turns the test plays by hand.
+    const bench = () => {
+        const e = new Expedition('t', 'devices', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        e.monsters = [];
+        return e;
+    };
+    const make = (name) => game.get('makeItem')(name, 1);
+    const Use = game.get('Use'), Vector = game.get('Vector'), Move = game.get('Move'), Equip = game.get('Equip'), Scan = game.get('Scan');
+    const openNeighbour = (e) => {
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const x = e.pos.x + dx, y = e.pos.y + dy;
+            if ((dx || dy) && e.level.tiles[x][y] === 0) return new Vector(x, y);
+        }
+        throw new Error('no open floor next to the Landing');
+    };
+
+    await check('Repair Kits, Battery Cells and the Cargo Beacon do what they say, and are used up', () => {
+        const e = bench();
+        const armor = e.items.find(i => i.name === 'Armor');
+        e.items.push(make('Repair Kit'));
+        e.carryOut(new Use('Repair Kit'));
+        assert.strictEqual(e.lastAction.status, 'failed', 'a Repair Kit with nothing to repair');
+        assert.ok(e.items.some(i => i.name === 'Repair Kit'), 'kept when it failed');
+        armor.stats.armor = 10;
+        e.carryOut(new Use('Repair Kit'));
+        assert.strictEqual(armor.stats.armor, 60);
+        assert.ok(!e.items.some(i => i.name === 'Repair Kit'), 'used up');
+        e.energy = 1000;
+        e.items.push(make('Battery Cell'));
+        e.carryOut(new Use('Battery Cell'));
+        assert.ok(e.energy > 3000 && e.energy <= 3500, `energy ${e.energy}`);
+        e.items.push(make('Ruby'), make('Cargo Beacon'));
+        e.time = e.robotReady;
+        e.carryOut(new Use('Cargo Beacon'));
+        assert.ok(e.vault.some(i => i.name === 'Ruby') && !e.items.some(i => !i.isEquipped), 'beaconed to the vault');
+        assert.ok(e.robotReady - e.time > R.beaconTicks, 'the Beacon takes its time');
+    });
+
+    await check('an Unknown Device keeps its secret from the robot until it is identified; a faulty one works in reverse', () => {
+        const disguise = game.get('disguise');
+        const e = bench();
+        e.items.push(disguise(make('Capacitor'), false));
+        const seen = JSON.stringify(e.myData());
+        assert.ok(seen.includes('Unknown Device') && !seen.includes('Capacitor'), 'the robot can see what it is');
+        e.carryOut(new Equip('Unknown Device'));
+        assert.strictEqual(e.stats().maxEnergy, R.maxEnergy + 3000);
+        assert.ok(e.items.some(i => i.name === 'Capacitor' && i.isEquipped));
+
+        const f = bench();
+        f.items.push(disguise(make('Capacitor'), true));
+        f.carryOut(new Equip('Unknown Device'));
+        assert.strictEqual(f.stats().maxEnergy, R.maxEnergy - 3000);
+        assert.ok(f.items.some(i => i.faulty));
+        const before = f.energy;
+        f.time = f.robotReady;
+        f.carryOut(new Move(openNeighbour(f)));
+        assert.ok(before - f.energy > f.actionTime(), 'a faulty device drains energy');
+    });
+
+    await check('traps: a Sensor finds them; Snares hold, Shock Plates hurt, Pits drop the robot a level', () => {
+        const e = bench();
+        const spot = openNeighbour(e);
+        e.level.traps = [{ x: spot.x, y: spot.y, kind: 'Snare', sprung: false }];
+        assert.strictEqual(e.myData().traps.length, 0, 'a hidden trap');
+        const sensor = make('Sensor'); e.items.push(sensor);
+        e.carryOut(new Equip('Sensor'));
+        e.time = e.robotReady; e.carryOut(new Scan());
+        assert.strictEqual(e.myData().traps.length, 1, 'the Sensor found it');
+        e.time = e.robotReady; e.carryOut(new Move(spot));
+        assert.ok(e.robotReady - e.time >= R.snareTicks, 'held by the Snare');
+        assert.ok(e.myData().traps[0].sprung);
+
+        const s = bench();
+        const p = openNeighbour(s);
+        s.level.traps = [{ x: p.x, y: p.y, kind: 'Shock Plate', sprung: false }];
+        s.carryOut(new Move(p));
+        assert.strictEqual(s.stats().armor, 60 - R.shockDamage);
+
+        const d = bench();
+        const q = openNeighbour(d);
+        d.level.traps = [{ x: q.x, y: q.y, kind: 'Pit', sprung: false }];
+        d.carryOut(new Move(q));
+        assert.strictEqual(d.depth, 2);
+        assert.ok(!d.pos.isEqualTo(d.level.landing), 'lands away from the Landing');
+        assert.strictEqual(d.stats().armor, 60 - R.pitDamage);
+    });
+
+    await check('a Keycard opens a Locked Door next to the robot; a Mine hurts the monster that steps on it', () => {
+        const e = bench();
+        const door = openNeighbour(e);
+        e.level.tiles[door.x][door.y] = LOCKED;
+        e.items.push(make('Keycard'));
+        e.carryOut(new Use('Keycard'));
+        assert.strictEqual(e.level.tiles[door.x][door.y], game.get('DOOR'));
+        assert.ok(!e.items.some(i => i.name === 'Keycard'));
+
+        const m = bench();
+        m.items.push(make('Mine'));
+        m.carryOut(new Use('Mine'));
+        assert.strictEqual(m.level.mines.length, 1);
+        const mine = m.level.mines[0];
+        const step = openNeighbour(m);
+        m.time = m.robotReady; m.carryOut(new Move(step));
+        // A Sentry Turret (24 armor), made to walk onto the Mine.
+        const Monster = game.get('Monster'), turret = game.get('MONSTER_KINDS').find(k => k.name === 'Sentry Turret');
+        let start = null;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const x = mine.x + dx, y = mine.y + dy;
+            if ((dx || dy) && m.level.isWalkable(x, y) && !(x === m.pos.x && y === m.pos.y)) start = new Vector(x, y);
+        }
+        assert.ok(start, 'room for the monster');
+        const monster = new Monster(0, turret, start, 1, 7);
+        m.monsters = [monster];
+        monster.run = () => new Move(mine);
+        monster.ready = m.time;
+        const before = monster.stats.armor;
+        m.robotReady = m.time + 50;
+        m.runMonsters();
+        assert.strictEqual(m.level.mines.length, 0, 'the Mine went off');
+        assert.strictEqual(before - monster.stats.armor, R.mineDamage);
+    });
+
+    await check('the Grapple jumps; Sonar finds every monster; an EMP Charge hits those close by; a Decoy makes a noise over there', () => {
+        const e = bench();
+        const clearLine = game.get('clearLine'), TILES = game.get('TILES');
+        let target = null;
+        for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
+            const x = e.pos.x + dx, y = e.pos.y + dy;
+            if (Math.hypot(dx, dy) >= 3 && Math.hypot(dx, dy) <= 5 && e.level.isWalkable(x, y) && clearLine(e.level.tiles, TILES, e.pos, { x, y })) target = new Vector(x, y);
+        }
+        assert.ok(target, 'somewhere to jump to');
+        e.items.push(make('Grapple'));
+        e.carryOut(new Use('Grapple', target));
+        assert.ok(e.pos.isEqualTo(target), 'it jumped');
+        assert.ok(e.items.some(i => i.name === 'Grapple'), 'the Grapple is kept');
+
+        const Monster = game.get('Monster'), mite = game.get('MONSTER_KINDS').find(k => k.name === 'Rust Mite');
+        const near = openNeighbour(e);
+        e.monsters = [new Monster(0, mite, near, 1, 1), new Monster(1, mite, new Vector(e.level.shaft.x, e.level.shaft.y), 1, 2)];
+        e.items.push(make('Sonar'), make('EMP Charge'), make('Decoy'));
+        e.time = e.robotReady; e.carryOut(new Use('Sonar'));
+        assert.strictEqual(e.myData().monsters.length, 2, 'Sonar saw both');
+        e.time = e.robotReady; e.carryOut(new Use('EMP Charge'));
+        assert.ok(!e.monsters[0].alive, 'the EMP destroyed the mite next to it');
+        assert.ok(e.monsters[1].alive, 'the far one was out of reach');
+        e.time = e.robotReady; e.carryOut(new Use('Decoy', target));
+        const last = e.noises[e.noises.length - 1];
+        assert.ok(last.x === target.x && last.y === target.y && last.loudness === R.decoyNoise && last.source === -1, 'a Decoy noise, as if the robot made it');
     });
 
     await check('every JavaScript sample and lesson has a Python twin', () => {

@@ -86,6 +86,9 @@ function distanceMap(myData: any, from: any, allowUnknown: boolean = false, unkn
     };
     const danger = avoidMonsters ? dangerMap(myData) : null;
     const dangerCost = myData.rules ? myData.rules.dangerStepCost : 8;
+    // Known traps: a step onto one counts as many steps, so routes go around them when they can.
+    const traps = myData.traps && myData.traps.length ? trapMap(myData) : null;
+    const trapCost = myData.rules ? myData.rules.trapStepCost : 30;
     const dist: number[][] = [];
     for (let x = 0; x < width; x++) dist.push(new Array(height).fill(Infinity));
     const sx = Math.round(from.x), sy = Math.round(from.y);
@@ -121,7 +124,7 @@ function distanceMap(myData: any, from: any, allowUnknown: boolean = false, unkn
             for (let dy = -1; dy <= 1; dy++) {
                 const x = cx + dx, y = cy + dy;
                 if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= width || y >= height || !open(x, y)) continue;
-                const nd = d + ((dx != 0 && dy != 0) ? 1.41 : 1) * (myData.tileMap[x][y] < 0 ? unknownCost : 1) * (danger && danger[x][y] ? dangerCost : 1);
+                const nd = d + ((dx != 0 && dy != 0) ? 1.41 : 1) * (myData.tileMap[x][y] < 0 ? unknownCost : 1) * (danger && danger[x][y] ? dangerCost : 1) + (traps && traps[x][y] ? trapCost : 0);
                 if (nd < dist[x][y] - 1e-9) { dist[x][y] = nd; push([nd, x, y]); }
             }
         }
@@ -545,9 +548,72 @@ function headDown(myData: any) {
     return new Scan();
 }
 
+// ------------------------------------------------------- devices and traps
+// myData.traps lists the traps you've found (with a Sensor's scans, or by
+// setting one off): pos, kind and sprung. Locked Doors are on the survey
+// plate: a Keycard opens one, and there's a vault behind it.
+
+/** trapMap[x][y]: true where you know of a trap that hasn't gone off. */
+function trapMap(myData: any): boolean[][] {
+    const map: boolean[][] = [];
+    for (let x = 0; x < myData.mapSize.x; x++) map.push(new Array(myData.mapSize.y).fill(false));
+    for (const t of myData.traps || []) if (!t.sprung) map[t.pos.x][t.pos.y] = true;
+    return map;
+}
+
+/** True if you know of a trap at x, y that hasn't gone off. */
+function isTrap(myData: any, x: number, y: number): boolean {
+    return (myData.traps || []).some((t: any) => !t.sprung && t.pos.x == Math.round(x) && t.pos.y == Math.round(y));
+}
+
+/** The Locked Doors on your map. */
+function lockedDoors(myData: any): Vector[] {
+    const out: Vector[] = [];
+    const locked = myData.tiles.findIndex((t: any) => t.name == 'Locked Door');
+    for (let x = 0; x < myData.mapSize.x; x++) for (let y = 0; y < myData.mapSize.y; y++) if (myData.tileMap[x][y] == locked) out.push(new Vector(x, y));
+    return out;
+}
+
+/**
+ * Uses a device when it's clearly worth it, or returns null:
+ * a Repair Kit when your armor is down to `repairAt` of full or less
+ * (default 0.5: half); a Battery Cell when the energy left
+ * won't reach the next Station with `margin` to spare; an EMP Charge when
+ * two or more armed monsters are within its reach.
+ */
+function useWhenNeeded(myData: any, options: any = {}) {
+    const robot = me(myData), r = myData.rules;
+    const has = (name: string) => robot.items.some((i: any) => i.name == name);
+    const repairAt = options.repairAt ?? 0.5;
+    const margin = options.margin ?? 1.3;
+    if (has('Repair Kit') && robot.stats.maxArmor > 0 && robot.stats.armor <= repairAt * robot.stats.maxArmor) return new Use('Repair Kit');
+    if (has('Battery Cell') && !onStation(myData) && myData.energy + r.batteryCharge <= myData.maxEnergy + r.batteryCharge / 2
+        && myData.energy < margin * energyToStation(myData)) return new Use('Battery Cell');
+    if (has('EMP Charge')) {
+        const close = knownMonsters(myData, 10).filter((m: any) => m.distance <= r.empRange && !threat(myData, m).harmless);
+        if (close.length >= 2) return new Use('EMP Charge');
+    }
+    return null;
+}
+
+/**
+ * With a Keycard: goes to the nearest Locked Door you can afford to reach
+ * and opens it. Returns null without a Keycard or a door to open.
+ */
+function openVault(myData: any) {
+    if (!itemNamed(myData, 'Keycard')) return null;
+    for (const door of lockedDoors(myData)) {
+        if (here(myData).getDistanceTo(door) <= 1.5) return new Use('Keycard', door);
+        const beside = nearestTile(myData, (x, y) => Math.max(Math.abs(x - door.x), Math.abs(y - door.y)) == 1 && canWalk(myData, x, y));
+        if (beside && canAfford(myData, beside)) return goTo(myData, beside, 'vault');
+    }
+    return null;
+}
+
 /** The helpers given to robot programs, in order. */
 const HELPERS: Function[] = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
     knownMonsters, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
-    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown];
+    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown,
+    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault];
