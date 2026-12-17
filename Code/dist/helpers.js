@@ -239,10 +239,21 @@ function isFrontier(myData, x, y) {
         }
     return false;
 }
-/** The nearest edge of your map (see isFrontier; not your own tile), or null once you know all of the level you can reach. */
+/**
+ * The nearest edge of your map (see isFrontier; not your own tile), or null
+ * once you know all of the level you can reach. Edges where a monster you
+ * can't beat could hit you (see dangerMap) come last.
+ */
 function exploreTarget(myData) {
     const at = here(myData);
-    return nearestTile(myData, (x, y) => !(x == at.x && y == at.y) && isFrontier(myData, x, y));
+    const edge = (x, y) => !(x == at.x && y == at.y) && isFrontier(myData, x, y);
+    const danger = myData.monsters && myData.monsters.length ? dangerMap(myData) : null;
+    if (danger) {
+        const safe = nearestTile(myData, (x, y) => !danger[x][y] && edge(x, y));
+        if (safe)
+            return safe;
+    }
+    return nearestTile(myData, edge);
 }
 /** How many tiles within scan range of here are still unknown and next to the edge of your map: what a scan here would chart. */
 function unknownInRange(myData) {

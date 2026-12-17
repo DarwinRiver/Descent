@@ -165,7 +165,7 @@
             <tr><td><code>explore(myData)</code></td><td>Scans when there's unknown ground in range, else walks to the nearest edge of your map. Always an action. <code>myData.shaft</code>, <code>station</code> and <code>shop</code> are <code>null</code> until you've seen them.</td></tr>
             <tr><td><code>scanWhenUseful(myData, minUnseen)</code></td><td>Scans if there's enough new ground in range.</td></tr>
             <tr><td><code>bestItem(myData, { minWorth, maxSteps, affordable })</code></td><td>The best loot you know of: <code>{ pos, item, steps, value }</code>, or null.</td></tr>
-            <tr><td><code>exploreTarget(myData)</code>, <code>unknownInRange(myData)</code></td><td>The nearest edge of your map (known floor next to a tile you know nothing about); how many unknown tiles a scan here would chart.</td></tr>
+            <tr><td><code>exploreTarget(myData)</code>, <code>unknownInRange(myData)</code></td><td>The nearest edge of your map (known floor next to a tile you know nothing about), away from monsters you can't beat when it can; how many unknown tiles a scan here would chart.</td></tr>
             <tr><td><code>goTo(myData, pos, note)</code></td><td>One step toward <code>pos</code>, shown in the arena.</td></tr>
             <tr><td><code>energyTo(myData, pos)</code>, <code>energyToStation(myData)</code></td><td>Energy estimates.</td></tr>
             <tr><td><code>canAfford(myData, pos, extraBulk, margin, spare)</code></td><td>Can you go there and still reach the next Station?</td></tr>

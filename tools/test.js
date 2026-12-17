@@ -208,7 +208,7 @@ async function check(name, fn) {
             }
         }
         console.log('     ', JSON.stringify(scores));
-        for (const top of ['lesson5-survivor.js', 'lesson6-quartermaster.js', 'lesson7-trader.js']) {
+        for (const top of ['lesson5-survivor.js', 'lesson6-quartermaster.js', 'lesson7-trader.js', 'lesson8-warden-breaker.js']) {
             for (const [file, score] of Object.entries(scores)) if (/lesson[0-4]-/.test(file)) assert.ok(scores[top] > score, `${file} ${score} >= ${top} ${scores[top]}`);
         }
     });

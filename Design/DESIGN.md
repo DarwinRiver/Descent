@@ -626,7 +626,7 @@ As Advolition's, each lesson is a complete robot that adds one idea.
 | 5. Survivor | Monsters: when to fight, when to sneak, and what they can hear | `duel`, `threat`, `heard`, `Memory` |
 | 6. Quartermaster | Devices: shields for the band, Batteries, Repair Kits, unknown devices | `Use`, `use_when_needed` |
 | 7. Trader | Shops: sell what won't reach a Station, buy what keeps you going | `visit_shop`, `sell_loot`, `shop_pick`, `my.stock`, `my.credits` |
-| 8. Warden-breaker | Bosses: a plan for each Station level | Warden code in the Bestiary |
+| 8. Warden-breaker | Bosses: a plan for each Station level, and the right shield for each Warden | `my.wardens`, `monster.warden`, `Equip`/`Unequip`, `threat` with a margin |
 
 Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's `Teachers/` layout.
 
@@ -685,6 +685,17 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | Diver | 5.8 (4–8) | 58 | 399 | 6.7 |
 
 The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), Sentry Turrets and Rust Hounds most of the rest. None of the lessons yet does anything about a Warden on purpose: that's Lesson 8. Calm dungeons (Lessons 0–4) have Water and Pads but no monsters, Wardens or firing Vents: Lesson 0 9.9, Lesson 1 19.8, Lesson 2 6.3, Lesson 3 15.1 (1,099 banked), Lesson 4 16.4 (1,605 banked, score 4,462), so the lessons still build in order; Water makes the deeper ones a little shallower than before (Lesson 4 was 18.6).
+
+*As built (Lesson 8):* the Warden-breaker plays as Lesson 7, with a plan for Warden levels: Station first (charge to full, repair with a Repair Kit), wear the shield for this level's Warden (Kinetic for the Foreman, EM for the Teller and the Archivist, Thermal for Crucible; elsewhere the shield that blocks most of what the monsters it has seen hit with), fight a Warden only if `threat` says it would win in two thirds of the time, and otherwise make for the shaft, shooting a Warden only when it stands in the way. It keeps one shield of each kind and buys the next Warden's shield at a Shop. Building it showed that `exploreTarget` led robots back and forth through a Sentry Turret's line of fire, so it now picks map edges away from monsters a robot can't beat when it can; that helped every lesson that meets monsters. On 20 seeds (normal dungeons):
+
+| Robot | Average depth | Average banked | Average score | Killed by Wardens |
+|---|---|---|---|---|
+| 5. Survivor | 7.5 | 142 | 731 | 5 |
+| 6. Quartermaster | 9.8 | 376 | 1,382 | 6 |
+| 7. Trader | 9.7 | 247 | 1,225 | 5 |
+| 8. Warden-breaker | 10.2 | 145 | 1,235 | 4 |
+
+The Teller is still the hardest wall: without an EM Shield its bolts in Water slow a robot down as they hit, so slipping past takes armor a robot rarely has at Depth 10. Lesson 8 passes it in 9 of the 15 runs that reach it.
 
 ## 15. Building it from Advolition
 

@@ -13,6 +13,7 @@ const LESSONS = [
     ['lesson5-survivor', 'Lesson 5: Survivor'],
     ['lesson6-quartermaster', 'Lesson 6: Quartermaster'],
     ['lesson7-trader', 'Lesson 7: Trader'],
+    ['lesson8-warden-breaker', 'Lesson 8: Warden-breaker'],
 ];
 const SAMPLES: SampleRobot[] = [
     ...['js', 'py'].flatMap(ext => [
