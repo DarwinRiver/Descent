@@ -49,6 +49,8 @@ cd Code && npx -p typescript tsc -p .
 
 Commit the updated `Code/dist` along with the source, since GitHub Pages serves it as is.
 
+The site is published by the [Pages workflow](.github/workflows/pages.yml) on every push to `main`: it runs the engine tests and publishes the repository as it is. Pages must be set to deploy from GitHub Actions (Settings → Pages → Source: GitHub Actions).
+
 Headless tools, in Node (they use the compiled `Code/dist`):
 
 ```bash
