@@ -3,16 +3,35 @@
  * One level of the dungeon, made from the expedition seed and its depth.
  */
 const TILES = [
-    { name: 'Floor', key: '.', transparent: true },
-    { name: 'Wall', key: '#', transparent: false },
-    { name: 'Door', key: '+', transparent: false },
-    { name: 'Landing', key: '<', transparent: true },
-    { name: 'Shaft', key: '>', transparent: true },
-    { name: 'Station', key: 'S', transparent: true },
-    { name: 'Locked Door', key: '=', transparent: false },
-    { name: 'Shop', key: '$', transparent: true },
+    { name: 'Floor', key: '.', transparent: true, stepCost: 1 },
+    { name: 'Wall', key: '#', transparent: false, stepCost: 1 },
+    { name: 'Door', key: '+', transparent: false, stepCost: 1 },
+    { name: 'Landing', key: '<', transparent: true, stepCost: 1 },
+    { name: 'Shaft', key: '>', transparent: true, stepCost: 1 },
+    { name: 'Station', key: 'S', transparent: true, stepCost: 1 },
+    { name: 'Locked Door', key: '%', transparent: false, stepCost: 1 },
+    { name: 'Shop', key: '$', transparent: true, stepCost: 1 },
+    { name: 'Water', key: '~', transparent: true, stepCost: 2 },
+    { name: 'Vent', key: '^', transparent: true, stepCost: 1 },
+    { name: 'Charging Pad', key: '=', transparent: true, stepCost: 1 },
 ];
-const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6, SHOP = 7;
+const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6, SHOP = 7, WATER = 8, VENT = 9, PAD = 10;
+/** The depth bands: 1 Upper Workings (1-5), 2 Flooded Vaults (6-10), 3 The Foundry (11-15), 4 Data Crypts (16-20), 5 The Deep (21+). */
+const BANDS = ['', 'Upper Workings', 'Flooded Vaults', 'The Foundry', 'Data Crypts', 'The Deep'];
+function bandOf(depth) { return Math.min(5, Math.max(1, Math.ceil(depth / 5))); }
+/** The Wardens guarding the Drop Shaft on a Station level: one on Depths 5-20, two Echoes from Depth 25. */
+const WARDENS = ['The Foreman', 'The Teller', 'Crucible', 'The Archivist'];
+function wardensFor(seed, depth) {
+    if (depth % DescentRules.stationEvery !== 0)
+        return [];
+    const k = depth / DescentRules.stationEvery;
+    if (k <= WARDENS.length)
+        return [WARDENS[k - 1]];
+    const random = mulberry32(levelSeed(seed, depth, 8000));
+    const first = Math.floor(random() * WARDENS.length);
+    const second = (first + 1 + Math.floor(random() * (WARDENS.length - 1))) % WARDENS.length;
+    return [WARDENS[first], WARDENS[second]];
+}
 /** The depth of the Shop in the stretch of levels that holds `depth` (one per stretch, never on a Station level). */
 function shopDepthIn(seed, depth) {
     const r = DescentRules, every = r.shopEvery;
@@ -46,7 +65,7 @@ const TRAP_KINDS = [
     { name: 'Snare', from: 3 },
     { name: 'Pit', from: 4 },
 ];
-const WALKABLE = ['Floor', 'Door', 'Landing', 'Shaft', 'Station', 'Shop'];
+const WALKABLE = ['Floor', 'Door', 'Landing', 'Shaft', 'Station', 'Shop', 'Water', 'Vent', 'Charging Pad'];
 class Level {
     depth;
     size;
@@ -65,11 +84,19 @@ class Level {
     hasShop;
     shop = null;
     stock = [];
+    band;
+    padCharge = new Map(); // energy left in each Charging Pad, by "x,y"
+    nests = []; // where a Brood Mother sits
+    wardens = []; // the Wardens guarding the Drop Shaft (Station levels)
+    lair = []; // the tiles around the Drop Shaft a Warden guards
+    pedestals = []; // where the Archivist moves between
     constructor(seed, depth) {
         this.depth = depth;
         this.size = DescentRules.mapSize;
         this.hasStation = depth % DescentRules.stationEvery === 0;
         this.hasShop = !this.hasStation && shopDepthIn(seed, depth) === depth;
+        this.band = bandOf(depth);
+        this.wardens = wardensFor(seed, depth);
         // Almost every attempt works; a level whose stairs end up too close
         // together is made again from the next attempt's seed.
         for (let attempt = 0; attempt < 50; attempt++) {
@@ -172,6 +199,7 @@ class Level {
             this.tiles[this.shop.x][this.shop.y] = SHOP;
             this.stock = shopStock(this.depth, random);
         }
+        this.addHazards(rooms, random, fromLanding);
         // Loot, on open floor (never on the special tiles).
         const spots = floor.filter(p => this.tiles[p.x][p.y] === FLOOR);
         const count = DescentRules.itemsPerLevel + Math.floor(this.depth / 2);
@@ -185,6 +213,65 @@ class Level {
         this.mask = this.tiles.map(col => col.map(t => TILES[t].transparent));
         return true;
     }
+    /**
+     * The band's terrain: pools of Water (Flooded Vaults), Vents and Charging
+     * Pads (the Foundry), all of them in The Deep. On a Station level, the
+     * Warden's lair around the Drop Shaft (flooded for the Teller).
+     */
+    addHazards(rooms, random, fromLanding) {
+        const r = DescentRules, band = this.band;
+        const n = this.size;
+        const special = (p) => [this.landing, this.shaft, this.station, this.shop].some(q => q && q.isEqualTo(p));
+        const inside = (room, p) => p.x >= room.getLeft() && p.x <= room.getRight() && p.y >= room.getTop() && p.y <= room.getBottom();
+        const open = (p) => this.tiles[p.x][p.y] === FLOOR && !special(p);
+        if (this.wardens.length) {
+            const fromShaft = this.distancesFrom(this.shaft);
+            for (let x = 0; x < n; x++)
+                for (let y = 0; y < n; y++) {
+                    if (fromShaft[x][y] <= r.lairRadius && this.isWalkable(x, y) && !special(new Vector(x, y)))
+                        this.lair.push(new Vector(x, y));
+                }
+            if (this.wardens.includes('The Teller'))
+                for (const p of this.lair)
+                    if (open(p) && random() < 0.7)
+                        this.tiles[p.x][p.y] = WATER;
+            const spots = this.lair.filter(p => this.tiles[p.x][p.y] === FLOOR && p.getDistanceTo(this.shaft) >= 2);
+            for (let i = 0; i < 3 && spots.length; i++)
+                this.pedestals.push(spots.splice(Math.floor(random() * spots.length), 1)[0]);
+        }
+        const lairs = new Set(this.lair.map(p => `${p.x},${p.y}`));
+        const free = (p) => open(p) && !lairs.has(`${p.x},${p.y}`) && fromLanding[p.x][p.y] >= 3;
+        if (band === 2 || band === 5) {
+            // Pools: a few rooms, mostly flooded.
+            const pools = rooms.filter(room => ![this.landing, this.shaft, this.station, this.shop].some(q => q && inside(room, q)));
+            for (let i = 0; i < r.poolsPerLevel && pools.length; i++) {
+                const room = pools.splice(Math.floor(random() * pools.length), 1)[0];
+                for (let x = room.getLeft(); x <= room.getRight(); x++)
+                    for (let y = room.getTop(); y <= room.getBottom(); y++) {
+                        const p = new Vector(x, y);
+                        if (free(p) && random() < 0.75)
+                            this.tiles[x][y] = WATER;
+                    }
+            }
+        }
+        if (band === 3 || band === 5) {
+            const spots = [];
+            for (let x = 0; x < n; x++)
+                for (let y = 0; y < n; y++)
+                    if (free(new Vector(x, y)) && fromLanding[x][y] >= 5)
+                        spots.push(new Vector(x, y));
+            const vents = r.ventsPerLevel + Math.floor(this.depth / 4);
+            for (let i = 0; i < vents && spots.length; i++) {
+                const p = spots.splice(Math.floor(random() * spots.length), 1)[0];
+                this.tiles[p.x][p.y] = VENT;
+            }
+            for (let i = 0; i < r.padsPerLevel && spots.length; i++) {
+                const p = spots.splice(Math.floor(random() * spots.length), 1)[0];
+                this.tiles[p.x][p.y] = PAD;
+                this.padCharge.set(`${p.x},${p.y}`, r.padCapacity);
+            }
+        }
+    }
     trapAt(x, y) {
         return this.traps.find(t => t.x === x && t.y === y && !t.sprung) || null;
     }
@@ -192,7 +279,7 @@ class Level {
     addRooms(rooms, random) {
         const r = DescentRules;
         const inside = (room, p) => p.x >= room.getLeft() && p.x <= room.getRight() && p.y >= room.getTop() && p.y <= room.getBottom();
-        const special = [this.landing, this.shaft, ...(this.station ? [this.station] : []), ...(this.shop ? [this.shop] : [])];
+        const special = [this.landing, this.shaft, ...(this.station ? [this.station] : []), ...(this.shop ? [this.shop] : []), ...this.lair];
         const free = rooms.filter(room => !special.some(p => inside(room, p)));
         const pick = () => free.length ? free.splice(Math.floor(random() * free.length), 1)[0] : null;
         const tilesOf = (room) => {
@@ -204,7 +291,7 @@ class Level {
             return out;
         };
         const record = (kind, room) => this.rooms.push({ kind, x1: room.getLeft(), y1: room.getTop(), x2: room.getRight(), y2: room.getBottom() });
-        if (this.depth >= r.vaultFrom && random() < r.vaultChance) {
+        if (this.depth >= r.vaultFrom && random() < (this.band >= 4 ? r.cryptVaultChance : r.vaultChance)) {
             // A room with a single door, which is locked.
             const candidates = free.filter(room => { let n = 0; room.getDoors(() => n++); return n === 1 && tilesOf(room).length >= 6; });
             if (candidates.length) {
@@ -258,6 +345,7 @@ class Level {
                 }
             }
         }
+        this.addNest(free, random, tilesOf, record);
         if (this.depth >= r.turretRoomFrom && random() < r.turretRoomChance) {
             const room = pick();
             const fromLanding = this.distancesFrom(this.landing);
@@ -273,6 +361,23 @@ class Level {
             }
         }
     }
+    /** A nest: a Brood Mother's room, from Depth 8. */
+    addNest(free, random, tilesOf, record) {
+        const r = DescentRules;
+        if (this.depth < r.nestFrom || random() >= r.nestChance || free.length === 0)
+            return;
+        const fromLanding = this.distancesFrom(this.landing);
+        const rooms = free.filter(room => tilesOf(room).length >= 6);
+        if (!rooms.length)
+            return;
+        const room = rooms[Math.floor(random() * rooms.length)];
+        const [cx, cy] = room.getCenter();
+        if (this.tiles[cx][cy] !== FLOOR || this.items[cx][cy].length || fromLanding[cx][cy] < r.monsterSafeDistance)
+            return;
+        free.splice(free.indexOf(room), 1);
+        record('nest', room);
+        this.nests.push(new Vector(cx, cy));
+    }
     trapKind(random) {
         const kinds = TRAP_KINDS.filter(k => k.from <= this.depth);
         return kinds[Math.floor(random() * kinds.length)].name;
@@ -282,13 +387,14 @@ class Level {
         const r = DescentRules;
         if (this.depth < r.trapsFrom)
             return;
-        const count = Math.min(r.trapsMax, r.trapsPerLevel + Math.floor(this.depth / r.trapEvery));
+        const count = Math.min(r.trapsMax, r.trapsPerLevel + Math.floor(this.depth / r.trapEvery)) + (this.band >= 4 ? r.cryptExtraTraps : 0);
         const fromLanding = this.distancesFrom(this.landing);
         const spots = [];
         for (let x = 0; x < this.size; x++)
             for (let y = 0; y < this.size; y++) {
                 if (this.tiles[x][y] === FLOOR && fromLanding[x][y] >= 4 && Number.isFinite(fromLanding[x][y]) && this.items[x][y].length === 0
-                    && !this.traps.some(t => t.x === x && t.y === y) && !this.guards.some(g => g.x === x && g.y === y))
+                    && !this.traps.some(t => t.x === x && t.y === y) && !this.guards.some(g => g.x === x && g.y === y)
+                    && !this.nests.some(g => g.x === x && g.y === y) && !this.pedestals.some(g => g.x === x && g.y === y))
                     spots.push(new Vector(x, y));
             }
         for (let i = 0; i < count && spots.length; i++) {
@@ -314,7 +420,7 @@ class Level {
         for (let y = 0; y < this.size; y++) {
             let row = '';
             for (let x = 0; x < this.size; x++)
-                row += this.trapAt(x, y) ? '^' : this.items[x][y].length && this.tiles[x][y] === FLOOR ? '*' : TILES[this.tiles[x][y]].key;
+                row += this.trapAt(x, y) ? '!' : this.items[x][y].length && this.tiles[x][y] === FLOOR ? '*' : TILES[this.tiles[x][y]].key;
             rows.push(row);
         }
         return rows.join('\n');

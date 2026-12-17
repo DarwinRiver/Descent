@@ -124,7 +124,7 @@ async function check(name, fn) {
             const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons', n + '.js'), 'utf8');
             assert.strictEqual(game.get('programField')(code, 'dungeon'), 'calm', n);
             let depth = 0, wealth = 0, score = 0;
-            for (const seed of ['lesson-1', 'lesson-2', 'lesson-3']) { const e = await runExpedition(game, code, seed, n, { calm: true }); depth += e.depth; wealth += e.wealth; score += e.score; }
+            for (let k = 1; k <= 8; k++) { const e = await runExpedition(game, code, `lesson-${k}`, n, { calm: true }); depth += e.depth; wealth += e.wealth; score += e.score; }
             avg[n] = { depth, wealth, score };
         }
         console.log('     ', JSON.stringify(avg));
@@ -446,6 +446,144 @@ async function check(name, fn) {
         e.time = e.robotReady; e.carryOut(new Use('Decoy', target));
         const last = e.noises[e.noises.length - 1];
         assert.ok(last.x === target.x && last.y === target.y && last.loudness === R.decoyNoise && last.source === -1, 'a Decoy noise, as if the robot made it');
+    });
+
+    // ----------------------------------------------------------- Milestone 5
+    await check('each band has its own terrain, and Station levels have their Wardens', () => {
+        const count = (text, ch) => text.split('').filter(c => c === ch).length;
+        let sums = {};
+        for (const depth of [3, 7, 12, 17, 22]) {
+            sums[depth] = { water: 0, vent: 0, pad: 0 };
+            for (const seed of ['a', 'b', 'c']) {
+                const t = new Level(hashSeed(seed), depth).toText();
+                sums[depth].water += count(t, '~'); sums[depth].vent += count(t, '^'); sums[depth].pad += count(t, '=');
+            }
+        }
+        assert.deepStrictEqual(sums[3], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
+        assert.ok(sums[7].water > 10 && sums[7].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[7])}`);
+        assert.ok(sums[12].water === 0 && sums[12].vent > 0 && sums[12].pad > 0, `Foundry: ${JSON.stringify(sums[12])}`);
+        assert.ok(sums[22].water > 0 && sums[22].vent > 0 && sums[22].pad > 0, `The Deep: ${JSON.stringify(sums[22])}`);
+        assert.deepStrictEqual([5, 10, 15, 20].map(d => new Level(hashSeed('w'), d).wardens[0]), ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']);
+        const echoes = new Level(hashSeed('w'), 25);
+        assert.strictEqual(echoes.wardens.length, 2);
+        assert.notStrictEqual(echoes.wardens[0], echoes.wardens[1]);
+        assert.strictEqual(new Level(hashSeed('w'), 6).wardens.length, 0);
+        const L = new Level(hashSeed('w'), 5);
+        assert.ok(L.lair.length > 3 && !L.lair.some(p => L.station && p.isEqualTo(L.station)), 'a lair, without the Station');
+        const ms = game.get('spawnMonsters')(L, hashSeed('w'), 5);
+        const foreman = ms.find(m => m.kind.name === 'The Foreman');
+        assert.ok(foreman && foreman.pos.getDistanceTo(L.shaft) < 2.5, 'the Foreman stands by the shaft');
+    });
+
+    await check('Water takes twice as long to cross and doubles EM damage, unless the robot has an Insulated Hull', () => {
+        const e = bench();
+        const step = openNeighbour(e);
+        const WATER = game.get('WATER');
+        e.level.tiles[step.x][step.y] = WATER;
+        e.time = e.robotReady; const t0 = e.time;
+        e.carryOut(new Move(step));
+        const diagonal = step.x !== e.level.landing.x && step.y !== e.level.landing.y;
+        assert.strictEqual(e.robotReady - t0 - 1, Math.round(e.actionTime() * (diagonal ? 1.41 : 1) * 2));
+        const armor = () => e.stats().armor;
+        let a = armor();
+        e.damageRobot([0, 0, 3], 'a test');
+        assert.strictEqual(a - armor(), 6, 'doubled in Water');
+        e.items.push(make('Insulated Hull'));
+        e.items[e.items.length - 1].isEquipped = true;
+        a = armor();
+        e.damageRobot([0, 0, 3], 'a test');
+        assert.strictEqual(a - armor(), 3, 'not with an Insulated Hull');
+    });
+
+    await check('a Vent burns the robot standing on it; a Charging Pad charges it until it is drained', () => {
+        const e = bench();
+        const step = openNeighbour(e);
+        e.level.tiles[step.x][step.y] = game.get('VENT');
+        e.time = e.robotReady; e.carryOut(new Move(step));
+        const a = e.stats().armor;
+        e.carryOut(new (game.get('Wait'))(120)); e.time = e.robotReady; e.terrain();
+        assert.ok(a - e.stats().armor >= 2 * R.ventDamage, `burned ${a - e.stats().armor}`);
+
+        const p = bench();
+        const pad = openNeighbour(p);
+        p.level.tiles[pad.x][pad.y] = game.get('PAD');
+        p.level.padCharge.set(`${pad.x},${pad.y}`, R.padCapacity);
+        p.time = p.robotReady; p.carryOut(new Move(pad));
+        p.energy = 1000;
+        const wait = (ticks) => { p.time = p.robotReady; p.carryOut(new (game.get('Wait'))(ticks)); p.time = p.robotReady; p.settleWait(); };
+        wait(100);
+        assert.ok(p.energy > 1000 + 100 * R.padRate - 50, `energy ${p.energy}`);
+        for (let i = 0; i < 20; i++) wait(100);
+        assert.strictEqual(p.level.padCharge.get(`${pad.x},${pad.y}`), 0, 'drained');
+    });
+
+    await check('band monsters: the Slag Golem shrugs off heat, the Leech Drone drains, the Wisp hides, the Mimic poses as treasure', () => {
+        const Monster = game.get('Monster'), kinds = game.get('MONSTER_KINDS');
+        const kind = (n) => kinds.find(k => k.name === n);
+        const e = bench();
+        const spot = openNeighbour(e);
+        const golem = new Monster(0, kind('Slag Golem'), spot, 11, 5);
+        e.monsters = [golem];
+        const armor = golem.stats.armor;
+        e.hitMonster(golem, [0, 20, 0]);
+        assert.strictEqual(golem.stats.armor, armor, 'immune to Thermal');
+        e.hitMonster(golem, [5, 0, 0]);
+        assert.ok(golem.stats.armor < armor, 'not to Kinetic');
+        e.see(golem);
+        const d = e.myData();
+        assert.strictEqual(game.get('hitDamage')(d, d.robots[0], d.monsters[0]), 0, 'hitDamage knows (a Blaster only)');
+
+        const l = bench();
+        const leech = new Monster(0, kind('Leech Drone'), openNeighbour(l), 6, 5);
+        l.monsters = [leech];
+        const energy = l.energy;
+        l.hitRobot(leech);
+        assert.ok(energy - l.energy >= 150, 'drained');
+
+        const w = bench();
+        let far = null;
+        for (let dx = -6; dx <= 6 && !far; dx++) for (let dy = -6; dy <= 6 && !far; dy++) {
+            const x = w.pos.x + dx, y = w.pos.y + dy;
+            if (Math.hypot(dx, dy) > 3 && w.level.isWalkable(x, y) && game.get('clearLine')(w.level.tiles, game.get('TILES'), w.pos, { x, y })) far = new Vector(x, y);
+        }
+        assert.ok(far, 'a spot in sight');
+        w.monsters = [new Monster(0, kind('Wisp'), far, 16, 5)];
+        w.time = w.robotReady; w.carryOut(new Scan());
+        assert.strictEqual(w.myData().monsters.length, 0, 'cloaked');
+        w.items.push(make('Sensor')); w.items[w.items.length - 1].isEquipped = true;
+        w.time = w.robotReady; w.carryOut(new Scan());
+        assert.strictEqual(w.myData().monsters.length, 1, 'a Sensor sees it');
+
+        const m = bench();
+        m.monsters = [new Monster(0, kind('Mimic'), far, 7, 5)];
+        m.time = m.robotReady; m.carryOut(new Scan());
+        const shown = m.myData().itemMap[far.x][far.y];
+        assert.ok(shown.length === 1 && shown[0].isTreasure, 'shows as treasure');
+        assert.strictEqual(m.myData().monsters.length, 0);
+        m.see(m.monsters[0]);
+        assert.strictEqual(m.myData().itemMap[far.x][far.y].length, 0, 'found out');
+        assert.strictEqual(m.myData().monsters[0].kind, 'Mimic');
+    });
+
+    await check('a Brood Mother spawns Rust Mites; a Warden drops a Warden Core worth 150 a band', () => {
+        const Monster = game.get('Monster'), kinds = game.get('MONSTER_KINDS');
+        const e = bench();
+        const mother = new Monster(0, kinds.find(k => k.name === 'Brood Mother'), openNeighbour(e), 8, 5);
+        e.monsters = [mother];
+        mother.ready = e.time;
+        e.robotReady = e.time + 400;
+        e.runMonsters();
+        const mites = e.monsters.filter(m => m.kind.name === 'Rust Mite');
+        assert.ok(mites.length >= 1 && mites.length <= R.broodMax, `${mites.length} mites`);
+
+        const w = new Expedition('t', 'warden', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        w.enterLevel(10);
+        const teller = w.monsters.find(m => m.kind.name === 'The Teller');
+        assert.ok(teller, 'the Teller guards Depth 10');
+        w.hitMonster(teller, [999, 0, 0]);
+        const core = w.level.items[teller.pos.x][teller.pos.y].find(i => i.name === 'Warden Core');
+        assert.ok(core && core.stats.worth === 2 * R.wardenCoreWorth, 'a Warden Core');
+        assert.strictEqual(JSON.stringify(w.wardensBeaten), '["The Teller"]');
     });
 
     await check('every JavaScript sample and lesson has a Python twin', () => {

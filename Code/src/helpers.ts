@@ -124,7 +124,11 @@ function distanceMap(myData: any, from: any, allowUnknown: boolean = false, unkn
             for (let dy = -1; dy <= 1; dy++) {
                 const x = cx + dx, y = cy + dy;
                 if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= width || y >= height || !open(x, y)) continue;
-                const nd = d + ((dx != 0 && dy != 0) ? 1.41 : 1) * (myData.tileMap[x][y] < 0 ? unknownCost : 1) * (danger && danger[x][y] ? dangerCost : 1) + (traps && traps[x][y] ? trapCost : 0);
+                // Water takes twice as long to cross; a Vent burns now and then, so routes go around it when they can.
+                const known = myData.tileMap[x][y] >= 0 ? myData.tiles[myData.tileMap[x][y]] : null;
+                const terrainCost = known ? (known.stepCost || 1) : unknownCost;
+                const ventCost = known && known.name == 'Vent' ? (myData.rules ? myData.rules.ventStepCost : 6) : 0;
+                const nd = d + ((dx != 0 && dy != 0) ? 1.41 : 1) * terrainCost * (danger && danger[x][y] ? dangerCost : 1) + (traps && traps[x][y] ? trapCost : 0) + ventCost;
                 if (nd < dist[x][y] - 1e-9) { dist[x][y] = nd; push([nd, x, y]); }
             }
         }
@@ -377,6 +381,8 @@ function hitDamage(myData: any, attacker: any, defender: any): number {
     const maxBlock = myData.rules ? myData.rules.maxShieldBlock : 0.5;
     let total = 0;
     for (let e = 0; e < 3; e++) {
+        // Some monsters are immune to an element (a Slag Golem to Thermal): defender.immune lists them.
+        if (defender.immune && defender.immune.includes(e)) continue;
         const attack = attacker.stats.attack[e];
         total += Math.max(0, attack - Math.min(defender.stats.shield[e], Math.ceil(attack * maxBlock)));
     }

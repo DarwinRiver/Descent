@@ -20,6 +20,17 @@ const MONSTER_LOOKS: { [name: string]: { letter: string, colour: string } } = {
     'Sentry Turret': { letter: 'T', colour: '#e5484d' },
     'Scavenger': { letter: 's', colour: '#8bc34a' },
     'Rust Hound': { letter: 'H', colour: '#c2563a' },
+    'Leech Drone': { letter: 'L', colour: '#5aaaf5' },
+    'Mimic': { letter: 'M', colour: '#e9c03c' },
+    'Brood Mother': { letter: 'B', colour: '#d9822b' },
+    'Slag Golem': { letter: 'G', colour: '#f0643c' },
+    'Wisp': { letter: 'w', colour: '#b48cff' },
+    'Archive Spider': { letter: 'A', colour: '#9aa1ab' },
+    // Wardens: white-edged (see drawLevel).
+    'The Foreman': { letter: 'F', colour: '#f5932a' },
+    'The Teller': { letter: 'T', colour: '#3cc8e6' },
+    'Crucible': { letter: 'C', colour: '#ff5a3c' },
+    'The Archivist': { letter: 'R', colour: '#a35cf0' },
 };
 function monsterLook(name: string) { return MONSTER_LOOKS[name] || { letter: name[0] || '?', colour: '#d0d0d0' }; }
 const SHOT_TICKS = 14;      // how long a shot stays drawn
@@ -93,6 +104,22 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
             g.fillStyle = '#1d4a3d';
             g.fillRect(X + 1, Y + 1, px - 2, px - 2);
             glyph(g, '$', X, Y, '#7fe0c0');
+        } else if (tile === WATER) {
+            g.fillStyle = seen ? '#1d3f66' : '#142a44';
+            g.fillRect(X, Y, px, px);
+            g.strokeStyle = '#4a86c8'; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(X + 3, Y + px / 2); g.quadraticCurveTo(X + px / 4 + 1, Y + px / 2 - 3, X + px / 2, Y + px / 2); g.quadraticCurveTo(X + 3 * px / 4 - 1, Y + px / 2 + 3, X + px - 3, Y + px / 2); g.stroke();
+        } else if (tile === VENT) {
+            g.fillStyle = '#3a2218'; g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+            g.fillStyle = '#ff7a3c';
+            for (let i = 0; i < 3; i++) g.fillRect(X + 3, Y + 4 + i * 3, px - 6, 1.5);
+        } else if (tile === PAD) {
+            const charge = e.level.padCharge.get(`${x},${y}`) || 0;
+            g.fillStyle = '#17361f'; g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+            g.fillStyle = charge > 0 ? '#4cc471' : '#3a4a3f';
+            g.fillRect(X + 3, Y + 4, px - 6, 2); g.fillRect(X + 3, Y + px - 6, px - 6, 2);
+            g.fillStyle = '#4cc471'; g.globalAlpha = 0.5;
+            g.fillRect(X + 3, Y + 7, (px - 6) * charge / e.rules.padCapacity, 2); g.globalAlpha = 1;
         }
     }
 
@@ -161,6 +188,7 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         g.globalAlpha = fresh ? 1 : 0.45;
         g.fillStyle = look.colour;
         g.fillRect(X + 1, Y + 1, px - 2, px - 2);
+        if (info.warden) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(X + 1, Y + 1, px - 2, px - 2); }
         glyph(g, look.letter, X, Y, '#111');
         if (info.stats.armor < info.stats.maxArmor) {
             g.fillStyle = '#000'; g.fillRect(X + 1, Y + px - 3, px - 2, 2);
@@ -174,6 +202,12 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         const age = e.time - shot.time;
         if (age < 0 || age > SHOT_TICKS) continue;
         g.globalAlpha = 1 - age / SHOT_TICKS;
+        if ((shot as any).flare) {
+            // Crucible's heat: a 3 × 3 blaze.
+            g.fillStyle = '#ff7a3c'; g.globalAlpha *= 0.6;
+            g.fillRect((shot.to.x - 1) * px, (shot.to.y - 1) * px, 3 * px, 3 * px);
+            continue;
+        }
         g.strokeStyle = shot.byRobot ? colour : '#ff5a5a'; g.lineWidth = shot.hit ? 2.5 : 1.5;
         g.beginPath();
         g.moveTo(shot.from.x * px + px / 2, shot.from.y * px + px / 2);
@@ -239,6 +273,9 @@ function drawGauge(canvas: HTMLCanvasElement, e: Expedition, colour: string) {
         const record = e.levels.find(l => l.depth === d);
         g.fillStyle = record ? '#2a3039' : '#15181d';
         g.fillRect(14, y + 1, width - 16, row - 2);
+        // Each band has its own tint at the gauge's edge.
+        g.fillStyle = ['', '#6b5a45', '#2f6aa8', '#c05a2a', '#7a5ab8', '#8a2a3a'][bandOf(d)];
+        g.fillRect(width - 3, y + 1, 2, row - 2);
         if (record) {
             const explored = d === e.depth ? e.exploredShare() : record.explored;
             g.fillStyle = colour; g.globalAlpha = 0.55;

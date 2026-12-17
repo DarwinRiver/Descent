@@ -128,6 +128,8 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 | Charging Pad | `=` | Yes | Yes | Recharges 2 energy per tick; holds 1,500 before it's drained |
 | Trap (hidden) | (shows as Floor) | Yes | Yes | See §5.4. Shows as `!` once detected |
 
+*As built (Milestone 5):* Water `~`, Vent `^` and Charging Pad `=` are built; the Locked Door's key is `%`. Each tile in `myData.tiles` has a `stepCost` (Water: 2), and `findPath` counts it, plus `rules.ventStepCost` (6) extra for a step onto a Vent, so routes go around Vents and through Water only when it saves time. A Vent fires every 50 ticks for 6 thermal on whatever stands on it (monsters too: a Slag Golem shrugs it off); Vents don't fire in a calm dungeon. A Charging Pad gives 2 energy a tick to a robot on it, like a small Station, until its 1,500 is used up; `myData.pads` lists the ones the robot has seen and their charge. Rubble and the Drill are not built yet.
+
 ### 4.3 Depth bands
 
 | Band | Depths | Theme | Hazards | Monster element | What to bring |
@@ -137,6 +139,8 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 | The Foundry | 11–15 | Live machinery | Vents, Pads | Thermal | Thermal Shield, energy |
 | Data Crypts | 16–20 | Server tombs | Locked Doors, traps | Mixed, cloaked | Sensor, Keycards |
 | The Deep | 21+ | Endless | All | All, scaling | Everything |
+
+*As built (Milestone 5):* `myData.band` (1–5) and `myData.bandName` say which band a level is in. Flooded Vaults: three rooms a level are mostly Water (pools). The Foundry: 3 Vents plus one per 4 levels of depth, and 2 Charging Pads. Data Crypts: a vault on 90% of levels (50% above), and 2 more traps. The Deep: pools, Vents and Pads together, and every monster kind, whatever its `@depth` range says. A monster's `@depth` range now ends where it says (Rust Mites stop at Depth 6, Rust Hounds at 12, Leech Drones at 14, Slag Golems at 18), except in The Deep.
 
 ### 4.4 Loot by depth
 
@@ -205,7 +209,18 @@ Monster stats scale with depth beyond their first band: **+5% armor and attack p
 | Scavenger | 2+ | 3 | 15 | none | sight 6 | Snatches an item from a robot carrying loot, runs, and hoards at its den |
 | Rust Hound | 4+ | 5 | 16 | Kinetic 2, range 1 | sight 6, hearing 10 | Follows noises and sightings for 200 ticks. Faster than any robot, so it can't simply be outrun |
 
-`@depth`'s upper end is ignored until Milestone 5 brings the next band's monsters: until then, these four keep appearing deeper, stronger.
+*As built (Milestone 5)*, the band monsters, again weaker than the table above and slower firing, so no single kind ends most runs (EM hits slow the robot, so an EM monster that fires faster than every 6 ticks could hold a robot in place):
+
+| Monster | Depths | Bulk | Armor | Attack | Notes |
+|---|---|---|---|---|---|
+| Leech Drone | 6–14 | 6 | 12 | EM 1, range 5 | `@drain 150`: each hit drains 150 energy. Keeps 3–5 tiles away |
+| Mimic | 7+ | 5 | 30 | Kinetic 4, range 1 | `@disguise treasure`: on the robot's map it's a treasure, until the robot comes next to it, bumps into it, or scans it with an Analyzer. Never moves |
+| Brood Mother | 8+ | 8 | 40 | none | `@where nest`: only in nests (30% of levels from Depth 8). Spawns a Rust Mite every 300 ticks, up to 6 alive |
+| Slag Golem | 11–18 | 9 | 60 | Thermal 4, range 1 | `@immune thermal`: Blasters and Arc Welders do nothing. Guards its home; chases within 6 tiles of it |
+| Wisp | 16+ | 5 | 8 | EM 2, range 6 | `@cloaked`: a scan shows it only within 2 tiles, unless the robot has a Sensor. Fires, then runs for 3 turns |
+| Archive Spider | 16+ | 4 | 25 | Kinetic 3 + EM 3, range 1 | Lays up to 4 hidden traps (Snares, Shock Plates) as it patrols: `Ability('trap')` |
+
+Monster header fields added: `@drain`, `@immune`, `@cloaked`, `@disguise`, `@where` (nest or lair: never placed at random) and `@warden`. A robot's `myData.monsters` entries carry `immune`, `drain`, `cloaked` and `warden`, and `hitDamage`, `duel` and `threat` count immunity.
 
 ### 5.3 Senses and noise
 
@@ -248,6 +263,18 @@ Every Station level (every 5th) has a **Warden** guarding its Drop Shaft: a uniq
 | 25, 30, … | **Echoes** | Stronger copies of earlier Wardens, two at a time |
 
 A Warden always drops a **Warden Core** (treasure, worth 150 × the depth band) and one rare device.
+
+*As built (Milestone 5):* each Warden is a monster program (`Monsters/the-foreman.js`, …) with `@warden` and `@where lair`. Its lair is every tile within 4 steps of the Drop Shaft; the Station is always outside it. Monster programs get `my.shaft`, `my.lair` and `my.pedestals`, and new abilities: `call` and `spawn` (Rust Mites), `flare` (heat on a 3 × 3 patch of the lair), `teleport` (to a pedestal) and `trap`.
+
+| Warden | Depth | Bulk | Armor | Attack | What it does |
+|---|---|---|---|---|---|
+| The Foreman | 5 | 7 | 30 | Kinetic 2 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights within 5 steps of the shaft |
+| The Teller | 10 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Never leaves its vault |
+| Crucible | 15 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn |
+| The Archivist | 20 | 6 | 60 | EM 3, range 6 | Cloaked. Teleports between three pedestals every 4 turns, and when hit |
+| Echoes | 25, 30, … | | | | Two of the four, picked by the seed, 5% stronger per level below their first depth |
+
+The first version of the Foreman (bulk 6, armor 45, Kinetic 3, calls every 60 ticks) ended a third of the lesson robots' runs on Depth 5, so it was made slower and weaker. Robots learn who guards a level from `myData.wardens`, and each Warden's `myData.monsters` entry has `warden: true`. Beaten Wardens are listed in the recap.
 
 ### 5.6 Dungeon Master mode (later)
 
@@ -328,6 +355,8 @@ Advolition's nine treasures carry over, scaled by depth (§4.4). Each band adds 
 | Memory Crystal | 120 | 1 | Data Crypts |
 | Sealed Archive | 160 | 6 | Data Crypts |
 | Warden Core | 150 × band | 3 | Wardens only |
+
+*As built (Milestone 5):* the Arc Welder (from Depth 6), Pulse Cannon (11) and Plasma Lance (16) are built as in §6.1; so is the Insulated Hull (from Depth 6: no extra EM damage in Water, and Shock Plates do nothing). Each band's two treasures are found only in that band (and in The Deep). The Warden Core is worth exactly 150 × the band, not scaled by depth. The Drill is not built yet.
 
 Heavy, valuable treasure bites twice in Descent: it slows the robot (as in Advolition) *and* drains the battery faster on every step to the next Station. `time_for_trip`'s `extra_bulk` idea carries straight over to energy (`can_afford`, §8.4).
 
@@ -616,6 +645,17 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 6. Quartermaster | 7.5 (5–10) | 165 | 759 |
 | 7. Trader | 8.3 (4–14) | 156 | 885 |
 
+*As built (Milestone 5):* the bands, their monsters and the Wardens make the dungeon harder below Depth 5. On 20 seeds (`trial-1` to `trial-20`), normal dungeons:
+
+| Robot | Average depth | Average banked | Average score | Before Milestone 5 |
+|---|---|---|---|---|
+| 5. Survivor | 5.7 (4–9) | 151 | 493 | 6.3, 550 |
+| 6. Quartermaster (= Delver) | 6.5 (5–9) | 125 | 566 | 7.1, 626 |
+| 7. Trader | 7.2 (5–10) | 115 | 660 | 8.2, 844 |
+| Diver | 5.8 (4–8) | 58 | 399 | 6.7 |
+
+The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), Sentry Turrets and Rust Hounds most of the rest. None of the lessons yet does anything about a Warden on purpose: that's Lesson 8. Calm dungeons (Lessons 0–4) have Water and Pads but no monsters, Wardens or firing Vents: Lesson 0 9.9, Lesson 1 19.8, Lesson 2 6.3, Lesson 3 15.1 (1,099 banked), Lesson 4 16.4 (1,605 banked, score 4,462), so the lessons still build in order; Water makes the deeper ones a little shallower than before (Lesson 4 was 18.6).
+
 ## 15. Building it from Advolition
 
 | Advolition | In Descent |
@@ -636,7 +676,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 3. **Monsters.** *(Done.)* Monster programs with their own seeded randomness, on one clock with the robot; Rust Mite, Sentry Turret, Scavenger, Rust Hound; noise, hearing and waking; weapon range, shot energy and piercing; the robot learns who shot it; fight helpers and danger-aware paths; monsters, shots and noises in the arena; the Bestiary with each monster's code; Lesson 5.
 4. **Devices.** *(Done.)* `Use`; every device in §6.3 but the Insulated Hull; Heavy Plating and Reactive Armor; traps (Alarm, Shock Plate, Snare, Pit) and the Sensor; Unknown Devices, faulty ones, the Analyzer and Station identification; vaults with Keycards, shrines and turret rooms; helpers (`useWhenNeeded`, `openVault`, `isTrap`, `trapMap`, `lockedDoors`; paths avoid known traps); traps, doors, devices and rooms in the arena; Lesson 6.
    **Shops.** *(Done, between 4 and 5.)* A Shop on one level in each stretch of five; `Sell`, `Buy` and credits; `myData.shop`, `stock`, `nextShop`, `credits`; helpers (`visitShop`, `sellLoot`, `shopPick`, `offer`, `sellPrice`, `onShop`); Shops in the arena and the depth gauge; Lesson 7 (Trader).
-5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
+5. **Bands and Wardens.** *(Done.)* Bands 2–4 and The Deep: Water, Vents and Charging Pads; six band monsters (Leech Drone, Mimic, Brood Mother and nests, Slag Golem, Wisp, Archive Spider) and new monster fields; the Arc Welder, Pulse Cannon, Plasma Lance, Insulated Hull and band treasures; four Wardens and their Echoes, with Warden Cores; `myData.band`, `bandName`, `wardens`, `pads`; terrain-aware paths; the arena draws the new tiles, monsters and Crucible's flares, and tints the depth gauge by band. (Rubble and the Drill wait.)
 6. **Together.** Shared dungeon mode, the class tournament. (*Cards with records: done early.*)
 7. **Teaching.** Lesson 8, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.

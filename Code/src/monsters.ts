@@ -27,12 +27,20 @@ interface MonsterKind {
     pack: [number, number];    // how many appear together
     weight: number;            // how often it's picked for a level
     stationary: boolean;       // @moves never
+    drain: number;             // @drain: energy each of its hits drains from the robot
+    immune: number[];          // @immune: elements that do it no harm
+    cloaked: boolean;          // @cloaked: scans only see it within 2 tiles, unless the robot has a Sensor
+    disguise: string;          // @disguise treasure: shows on the robot's map as treasure until found out
+    where: string;             // @where nest / lair: only placed there (a nest's Brood Mother, a Warden), never at random
+    warden: boolean;           // @warden: a Warden (a unique boss, called by its name)
     description: string;
     source: string;
     factory: Function | null;
 }
 
-const MONSTER_FILES = ['rust-mite', 'sentry-turret', 'scavenger', 'rust-hound'];
+const MONSTER_FILES = ['rust-mite', 'sentry-turret', 'scavenger', 'rust-hound',
+    'leech-drone', 'mimic', 'brood-mother', 'slag-golem', 'wisp', 'archive-spider',
+    'the-foreman', 'the-teller', 'crucible', 'the-archivist'];
 const MONSTER_KINDS: MonsterKind[] = [];
 const ELEMENTS = ['kinetic', 'thermal', 'em'];
 
@@ -65,6 +73,12 @@ function parseMonster(source: string, file: string): MonsterKind {
         pack: [1, 1],
         weight: Number(field('weight')) || 1,
         stationary: /never/i.test(field('moves')),
+        drain: Number(field('drain')) || 0,
+        immune: [0, 1, 2].filter(e => new RegExp(`\\b${ELEMENTS[e]}\\b`, 'i').test(field('immune'))),
+        cloaked: /^\s*\/\/\s*@cloaked\b/m.test(source),
+        disguise: field('disguise').toLowerCase(),
+        where: field('where').toLowerCase(),
+        warden: /^\s*\/\/\s*@warden\b/m.test(source),
         description: longField(source, 'description'),
         source,
         factory: null,
@@ -143,6 +157,10 @@ class Monster {
     random: () => number;
     lastHit: { time: number, from: { x: number, y: number }, damage: number } | null = null;
     slowed = false;            // slowed by EM since its last action
+    disguised = false;         // a Mimic not yet found out
+    fake: Item | null = null;  // ... and the treasure it looks like
+    parent = -1;               // the monster that called or spawned it, if any
+    lastTurn = 0;              // the tick of its last turn (for Vents)
 
     constructor(id: number, kind: MonsterKind, pos: Vector, depth: number, seed: number) {
         this.id = id;
@@ -164,7 +182,12 @@ class Monster {
         const math = Object.create(Math);
         math.random = this.random;
         this.run = kind.factory ? kind.factory(math, ...MONSTER_API_VALUES()) : null;
+        if (kind.disguise) { this.disguised = true; this.fake = randomTreasure(depth, this.random); }
     }
+
+    /** How the log names it: "the Rust Hound", or a Warden by its name. */
+    get called(): string { return this.kind.warden ? this.kind.name : `the ${this.kind.name}`; }
+    get aName(): string { return this.kind.warden ? this.kind.name : `${/^[AEIOU]/.test(this.kind.name) ? 'an' : 'a'} ${this.kind.name}`; }
 }
 
 /**
@@ -172,18 +195,40 @@ class Monster {
  * level), so the same seed always has the same monsters in the same places.
  */
 function spawnMonsters(level: Level, seed: number, depth: number): Monster[] {
-    const kinds = MONSTER_KINDS.filter(k => k.depthMin <= depth && k.factory);
-    if (kinds.length === 0) return [];
+    // A kind appears from the first depth of its range to the last (in The Deep, every kind).
+    const deep = bandOf(depth) === 5;
+    const kinds = MONSTER_KINDS.filter(k => k.depthMin <= depth && (deep || depth <= k.depthMax) && k.factory && !k.where);
+    if (kinds.length === 0 && !level.wardens.length) return [];
     const random = mulberry32(levelSeed(seed, depth, 1000));
     const fromLanding = level.distancesFrom(level.landing);
     const taken = new Set<string>();
     const key = (x: number, y: number) => `${x},${y}`;
-    const free = (x: number, y: number) => level.tiles[x]?.[y] === FLOOR && !taken.has(key(x, y));
+    const free = (x: number, y: number) => (level.tiles[x]?.[y] === FLOOR || level.tiles[x]?.[y] === WATER) && !taken.has(key(x, y)) && !level.items[x][y].length
+        && !level.traps.some(t => t.x === x && t.y === y);
     const spots: Vector[] = [];
     for (let x = 0; x < level.size; x++) for (let y = 0; y < level.size; y++) {
-        if (level.tiles[x][y] === FLOOR && fromLanding[x][y] >= DescentRules.monsterSafeDistance && Number.isFinite(fromLanding[x][y])) spots.push(new Vector(x, y));
+        if (level.tiles[x][y] === FLOOR && fromLanding[x][y] >= DescentRules.monsterSafeDistance && Number.isFinite(fromLanding[x][y]) && !level.lair.some(p => p.x === x && p.y === y)) spots.push(new Vector(x, y));
     }
     const monsters: Monster[] = [];
+    // Wardens: next to the Drop Shaft.
+    for (const name of level.wardens) {
+        const kind = MONSTER_KINDS.find(k => k.name === name && k.factory);
+        const post = level.lair.filter(p => free(p.x, p.y) && !level.pedestals.some(q => q.isEqualTo(p)))
+            .sort((a, b) => a.getDistanceTo(level.shaft) - b.getDistanceTo(level.shaft))[0];
+        if (!kind || !post) continue;
+        taken.add(key(post.x, post.y));
+        const m = new Monster(monsters.length, kind, new Vector(post.x, post.y), depth, levelSeed(seed, depth, 2000 + monsters.length));
+        m.home = new Vector(level.shaft.x, level.shaft.y);
+        monsters.push(m);
+    }
+    // Nests: a Brood Mother in each.
+    const mother = MONSTER_KINDS.find(k => k.where === 'nest' && k.factory);
+    if (mother) for (const p of level.nests) {
+        if (!free(p.x, p.y)) continue;
+        taken.add(key(p.x, p.y));
+        monsters.push(new Monster(monsters.length, mother, new Vector(p.x, p.y), depth, levelSeed(seed, depth, 2000 + monsters.length)));
+    }
+    if (kinds.length === 0) return monsters;
     // Turret rooms: a Sentry Turret guards the treasure.
     const turret = MONSTER_KINDS.find(k => k.name === 'Sentry Turret' && k.factory);
     if (turret) for (const g of level.guards) {

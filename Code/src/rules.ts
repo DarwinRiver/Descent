@@ -74,6 +74,24 @@ const DescentRules = {
     buyMarkup: 1.6,             // and charges this many times an item's worth
     shopRandomStock: 4,         // kinds of item on sale besides Repair Kits and Battery Cells
     dangerMemory: 300,          // ... for monsters seen within this many ticks
+    // Bands and Wardens (Milestone 5)
+    poolsPerLevel: 3,           // Flooded Vaults: rooms with pools of Water
+    waterEMFactor: 2,           // a robot standing in Water takes this many times the EM damage (not with an Insulated Hull)
+    ventsPerLevel: 3,           // the Foundry: Vents (plus one every 4 levels of depth)
+    ventEvery: 50,              // a Vent fires every this many ticks
+    ventDamage: 6,              // ... thermal damage to whatever stands on it
+    ventStepCost: 6,            // findPath counts a step onto a Vent as this many extra steps
+    padsPerLevel: 2,            // Charging Pads on a Foundry level
+    padRate: 2,                 // energy per tick while standing on a Charging Pad
+    padCapacity: 1500,          // ... until it's drained
+    cryptVaultChance: 0.9,      // Data Crypts: a vault on most levels
+    cryptExtraTraps: 2,         // ... and more traps
+    nestFrom: 8, nestChance: 0.3,
+    broodEvery: 300, broodMax: 6,
+    lairRadius: 4,              // a Warden guards the tiles within this many steps of the Drop Shaft
+    wardenCoreWorth: 150,       // a Warden Core is worth this × the band
+    callMax: 4,                 // the Foreman calls Rust Mites, up to this many at once
+    flareDamage: 5,             // Crucible's heat, thermal, per flare
 };
 
 type Rules = typeof DescentRules;

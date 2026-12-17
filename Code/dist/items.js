@@ -21,6 +21,7 @@ class Stats {
     quiet = 0; // a Muffler: 1 halves the noise of moves and attacks
     trapSense = 0; // a Sensor: scans find hidden traps
     analyze = 0; // an Analyzer: scans identify Unknown Devices
+    insulated = 0; // an Insulated Hull: no extra EM damage in Water, and Shock Plates do nothing
     permissiveTerrain = [];
 }
 class Item {
@@ -42,12 +43,16 @@ const GEAR = [
     { name: 'Blaster', worth: 20, bulk: 2, set: s => { s.attack[1] = 4; s.range = 8; s.shotEnergy = 2; } },
     { name: 'Railgun', worth: 25, bulk: 4, set: s => { s.attack[0] = 6; s.range = 12; s.shotEnergy = 4; } },
     { name: 'Ion Gun', worth: 15, bulk: 1, set: s => { s.attack[2] = 3; s.range = 6; s.shotEnergy = 1; } },
+    { name: 'Arc Welder', worth: 30, bulk: 2, from: 6, set: s => { s.attack[1] = 7; s.range = 2; s.shotEnergy = 3; } },
+    { name: 'Pulse Cannon', worth: 45, bulk: 5, from: 11, set: s => { s.attack[0] = 6; s.attack[2] = 4; s.range = 8; s.shotEnergy = 6; } },
+    { name: 'Plasma Lance', worth: 60, bulk: 3, from: 16, set: s => { s.attack[1] = 10; s.range = 10; s.shotEnergy = 5; } },
     { name: 'Thermal Shield', worth: 8, bulk: 1, set: s => s.shield[1] = 4 },
     { name: 'Kinetic Shield', worth: 8, bulk: 1, set: s => s.shield[0] = 4 },
     { name: 'EM Shield', worth: 8, bulk: 1, set: s => s.shield[2] = 3 },
     { name: 'Armor', worth: 6, bulk: 2, set: s => { s.armor = 60; s.maxArmor = 60; } },
     { name: 'Heavy Plating', worth: 15, bulk: 4, from: 6, set: s => { s.armor = 140; s.maxArmor = 140; } },
     { name: 'Reactive Armor', worth: 30, bulk: 2, from: 11, set: s => { s.armor = 80; s.maxArmor = 80; } },
+    { name: 'Insulated Hull', worth: 20, bulk: 1, from: 6, set: s => s.insulated = 1 },
 ];
 // Devices (Milestone 4). Passive ones work while equipped; consumable and
 // active ones are used with Use(name, target). Effects are in expedition.ts.
@@ -80,10 +85,23 @@ const TREASURE = [
     { name: 'Golden Statue', worth: 60, bulk: 5 },
     { name: 'Ancient AI Core', worth: 70, bulk: 1 },
     { name: 'Dragon Egg', worth: 90, bulk: 6 },
+    // Each band's own (and all of them in The Deep).
+    { name: 'Drowned Ledger', worth: 50, bulk: 1, band: 2 },
+    { name: 'Sunken Bullion', worth: 80, bulk: 4, band: 2 },
+    { name: 'Forge Seal', worth: 75, bulk: 1, band: 3 },
+    { name: 'Molten Heart', worth: 110, bulk: 5, band: 3 },
+    { name: 'Memory Crystal', worth: 120, bulk: 1, band: 4 },
+    { name: 'Sealed Archive', worth: 160, bulk: 6, band: 4 },
 ].map(t => ({ ...t, treasure: true }));
+/** The treasures found at a depth, least to most valuable: the common ones and the band's own. */
+function treasuresAt(depth) {
+    const band = bandOf(depth);
+    return TREASURE.filter(t => !t.band || t.band === band || band === 5).sort((a, b) => a.worth - b.worth);
+}
 // Dropped by monsters, never found lying around.
 const SALVAGE = [
     { name: 'Scrap', worth: 8, bulk: 1, treasure: true },
+    { name: 'Warden Core', worth: 150, bulk: 3, treasure: true }, // worth 150 × the band (see makeItem)
 ];
 const ALL_KINDS = [...GEAR, ...DEVICES, ...TREASURE, ...SALVAGE];
 const ITEM_NAMES = ALL_KINDS.map(k => k.name);
@@ -94,7 +112,8 @@ function makeItem(name, depth = 0) {
     if (!kind)
         throw new Error(`no item called ${name}`);
     const stats = new Stats();
-    stats.worth = Math.round(kind.worth * (1 + DescentRules.depthWorthBonus * depth));
+    stats.worth = kind.name === 'Warden Core' ? DescentRules.wardenCoreWorth * bandOf(depth)
+        : Math.round(kind.worth * (1 + DescentRules.depthWorthBonus * depth));
     stats.bulk = kind.bulk;
     if (kind.set)
         kind.set(stats);
@@ -162,18 +181,17 @@ function randomItem(depth, random) {
     const r = DescentRules;
     const treasureChance = Math.min(r.treasureChanceMax, r.treasureChanceStart + r.treasureChancePerLevel * (depth - 1));
     if (random() < treasureChance) {
-        // Deeper down, the valuable kinds are more likely.
-        const skew = 1 + depth / 6;
-        const k = Math.min(TREASURE.length - 1, Math.floor(TREASURE.length * Math.pow(random(), 1 / skew)));
-        return makeItem(TREASURE[k].name, depth);
+        return randomTreasure(depth, random);
     }
     return randomGear(depth, random);
 }
 /** A treasure for this depth, skewed toward the valuable kinds as `randomItem` is. */
 function randomTreasure(depth, random) {
+    // Deeper down, the valuable kinds are more likely.
+    const kinds = treasuresAt(depth);
     const skew = 1 + depth / 6;
-    const k = Math.min(TREASURE.length - 1, Math.floor(TREASURE.length * Math.pow(random(), 1 / skew)));
-    return makeItem(TREASURE[k].name, depth);
+    const k = Math.min(kinds.length - 1, Math.floor(kinds.length * Math.pow(random(), 1 / skew)));
+    return makeItem(kinds[k].name, depth);
 }
 /** A device for a shrine's pedestal: never a Keycard. */
 function randomDevice(depth, random) {

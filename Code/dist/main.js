@@ -675,16 +675,24 @@ function renderBestiary() {
     const elements = ['kinetic', 'thermal', 'EM'];
     const sums = (v) => v.map((n, i) => n ? `${elements[i]} ${n}` : '').filter(Boolean).join(', ') || 'none';
     const known = MONSTER_KINDS.filter(k => met.has(k.name));
+    const depths = (k) => k.warden ? `Warden of Depth ${k.depthMin}` : Number.isFinite(k.depthMax) ? `Depths ${k.depthMin}–${k.depthMax} (and The Deep)` : `from Depth ${k.depthMin}`;
+    const extras = (k) => [
+        k.drain ? `<td>Drains ${k.drain} energy a hit</td>` : '',
+        k.immune.length ? `<td>Immune to ${k.immune.map(e => elements[e]).join(' and ')}</td>` : '',
+        k.cloaked ? '<td>Cloaked</td>' : '',
+        k.disguise ? `<td>Looks like ${escapeHTML(k.disguise)}</td>` : '',
+        k.where === 'nest' ? '<td>Only in nests</td>' : '',
+    ].join('');
     box.innerHTML = `<p>Monsters are programs too, written with the same kind of <code>run(my)</code> function as your robot. Each sees only what it has seen and heard. Once one of your robots meets a kind of monster, its entry and its full code appear here: read it to find its weaknesses. <span class="muted">${known.length} of ${MONSTER_KINDS.length} met.</span></p>` +
         MONSTER_KINDS.map(k => {
             const look = monsterLook(k.name);
             if (!met.has(k.name))
-                return `<div class="beast unknown"><span class="beast-glyph" style="background:#444">?</span> <strong>Not met yet</strong> <span class="muted">(from Depth ${k.depthMin})</span></div>`;
+                return `<div class="beast unknown"><span class="beast-glyph" style="background:#444">?</span> <strong>Not met yet</strong> <span class="muted">(${depths(k)})</span></div>`;
             return `<div class="beast"><span class="beast-glyph" style="background:${look.colour}">${escapeHTML(look.letter)}</span> <strong>${escapeHTML(k.name)}</strong>
-                <span class="muted">from Depth ${k.depthMin}${k.pack[1] > 1 ? ` · packs of ${k.pack[0]}–${k.pack[1]}` : ''}</span>
+                <span class="muted">${depths(k)}${k.pack[1] > 1 ? ` · packs of ${k.pack[0]}–${k.pack[1]}` : ''}</span>
                 <p>${escapeHTML(k.description)}</p>
                 <table class="beast-stats"><tr><td>Armor ${k.armor}</td><td>Attack ${escapeHTML(sums(k.attack))}${k.range ? `, range ${k.range}` : ''}</td><td>Shield ${escapeHTML(sums(k.shield))}</td>
-                <td>Speed ${k.bulk} ticks${k.stationary ? ' (never moves)' : ''}</td><td>Sight ${k.sight}, hearing ${k.hearing}</td><td>Drops ${escapeHTML(k.loot.join(', ').replace('item', 'an item') || 'nothing')}</td></tr></table>
+                <td>Speed ${k.bulk} ticks${k.stationary ? ' (never moves)' : ''}</td><td>Sight ${k.sight}, hearing ${k.hearing}</td><td>Drops ${escapeHTML(k.loot.join(', ').replace(/\bitem\b/g, 'an item').replace(/\bdevice\b/, 'a rare device') || 'nothing')}</td>${extras(k)}</tr></table>
                 <p class="muted">Stronger by ${Math.round(100 * DescentRules.monsterScalePerLevel)}% for each level below Depth ${k.depthMin}.</p>
                 <details><summary>Its code</summary><pre>${escapeHTML(k.source)}</pre></details></div>`;
         }).join('');

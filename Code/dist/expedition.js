@@ -40,11 +40,14 @@ class Expedition {
     lastHit = null;
     slowedThisAction = false;
     killer = '';
+    killerA = ''; // "a Rust Hound", "The Foreman", "a Pit"
     kills = [];
     metKinds = new Set();
     lastWait = { start: -1, end: -1 }; // the robot's last Wait, as it turned out (for the arena's fast-forward)
     knownTraps = new Set(); // "x,y" of traps the robot has found (by Sensor, or by setting one off)
     lastReactive = -Infinity; // when Reactive Armor last halved a hit
+    hazardTime = 0; // the tick terrain (Vents) was last checked up to
+    wardensBeaten = []; // Wardens destroyed
     used = {}; // devices used, by name
     recentMoves = []; // the last few steps, for drawing the robot between tiles
     lastAction = null;
@@ -117,6 +120,7 @@ class Expedition {
             s.quiet += item.stats.quiet || 0;
             s.trapSense += item.stats.trapSense || 0;
             s.analyze += item.stats.analyze || 0;
+            s.insulated += item.stats.insulated || 0;
         }
         // A Servo Pack shortens the action time, down to 3; a faulty one lengthens it.
         if (s.speed !== 0)
@@ -162,7 +166,9 @@ class Expedition {
         this.seeOwnTile();
         this.levels.push({ depth, arrived: this.time, left: -1, explored: 0, taken: 0, leftBehind: 0, seenLeftBehind: 0, energyIn: this.energy, monsters: this.monsters.length, kills: 0 });
         if (depth > 1)
-            this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ' (Station level)' : ''}`, 'depth');
+            this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ` (Station level${this.level.wardens.length ? `, guarded by ${this.level.wardens.join(' and ')}` : ''})` : ''}`, 'depth');
+        if (depth > 1 && bandOf(depth) !== bandOf(depth - 1))
+            this.addFeed(`Entered ${BANDS[bandOf(depth)]}`, 'depth');
     }
     leaveLevel() {
         const record = this.levels[this.levels.length - 1];
@@ -276,6 +282,11 @@ class Expedition {
             shaft: this.known(this.level.shaft),
             station: this.known(this.level.station),
             hasStation: this.level.hasStation, // every 5th level: that's the rule, not a secret
+            band: this.level.band, // 1 Upper Workings, 2 Flooded Vaults, 3 The Foundry, 4 Data Crypts, 5 The Deep
+            bandName: BANDS[this.level.band],
+            wardens: this.level.wardens.slice(), // who guards the Drop Shaft here (Station levels)
+            pads: [...this.level.padCharge.entries()].filter(([k]) => { const [x, y] = k.split(',').map(Number); return this.tileMap[x][y] >= 0; })
+                .map(([k, charge]) => { const [x, y] = k.split(',').map(Number); return { pos: { x, y }, charge }; }),
             nextStation: this.nextStation,
             shop: this.known(this.level.shop),
             stock: this.known(this.level.shop) ? this.level.stock.filter(o => o.count > 0) : [],
@@ -300,6 +311,9 @@ class Expedition {
         if (this.ended)
             return;
         this.time = this.robotReady;
+        this.terrain();
+        if (this.ended)
+            return;
         if (this.waiting)
             this.settleWait();
         if (this.ended)
@@ -334,6 +348,18 @@ class Expedition {
             return;
         }
         this.carryOut(decision.action);
+    }
+    /** A Vent fires every so often, burning whatever stands on it (not in a calm dungeon). */
+    terrain() {
+        const from = this.hazardTime, to = this.time;
+        this.hazardTime = to;
+        if (this.calm || this.level.tiles[this.pos.x][this.pos.y] !== VENT)
+            return;
+        const pulses = Math.floor(to / this.rules.ventEvery) - Math.floor(from / this.rules.ventEvery);
+        for (let i = 0; i < pulses && !this.ended; i++) {
+            this.addLog('A Vent fires under it');
+            this.damageRobot([0, this.rules.ventDamage, 0], 'a Vent');
+        }
     }
     /** Runs until the expedition ends, or until `untilTick`. */
     async run(untilTick = Infinity) {
@@ -407,6 +433,14 @@ class Expedition {
         this.energyUse[kind] += energy;
         this.energy -= energy;
         const maxEnergy = this.stats().maxEnergy;
+        const padKey = `${this.pos.x},${this.pos.y}`, pad = this.level.padCharge.get(padKey);
+        if (!charging && pad) {
+            const gain = Math.min(pad, this.rules.padRate * ticks, Math.max(0, maxEnergy - this.energy));
+            this.energy += gain;
+            this.level.padCharge.set(padKey, pad - gain);
+            if (pad - gain <= 0)
+                this.addLog('The Charging Pad is drained');
+        }
         if (charging) {
             this.energy = Math.min(maxEnergy, this.energy + this.rules.stationCharge * ticks);
             for (const item of this.items) {
@@ -454,12 +488,13 @@ class Expedition {
             this.see(blocker);
             // Not a program error, so it doesn't count toward stopping the program.
             const streak = this.failStreak;
-            this.fail('move', `blocked by a ${blocker.kind.name}`);
+            this.fail('move', `blocked by ${blocker.aName}`);
             this.failStreak = streak;
             return;
         }
         const diagonal = next.x !== this.pos.x && next.y !== this.pos.y;
-        const duration = diagonal ? Math.round(this.actionTime() * 1.41) : this.actionTime();
+        const wade = TILES[this.level.tiles[next.x][next.y]].stepCost; // Water: twice as long
+        const duration = Math.round((diagonal ? this.actionTime() * 1.41 : this.actionTime()) * wade);
         const from = this.pos, start = this.time;
         if (!this.spend('move', duration, duration, 'move'))
             return;
@@ -490,8 +525,9 @@ class Expedition {
             this.robotReady += r.snareTicks;
         }
         else if (trap.kind === 'Shock Plate') {
-            this.addLog('Steps on a Shock Plate');
-            this.damageRobot([0, 0, r.shockDamage], 'a Shock Plate');
+            this.addLog(this.stats().insulated > 0 ? 'Steps on a Shock Plate: the Insulated Hull takes it' : 'Steps on a Shock Plate');
+            if (this.stats().insulated <= 0)
+                this.damageRobot([0, 0, r.shockDamage], 'a Shock Plate');
         }
         else if (trap.kind === 'Pit') {
             this.addLog('Steps onto a Pit and falls');
@@ -553,9 +589,19 @@ class Expedition {
                         this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
                 }
         }
-        for (const m of this.monsters)
-            if (m.alive && visible[m.pos.x][m.pos.y] > 0)
-                this.see(m);
+        for (const m of this.monsters) {
+            if (!m.alive || visible[m.pos.x][m.pos.y] <= 0)
+                continue;
+            // A cloaked monster shows only close up, or to a Sensor.
+            if (m.kind.cloaked && stats.trapSense <= 0 && this.pos.getDistanceTo(m.pos) > 2.5)
+                continue;
+            // A Mimic looks like treasure, unless an Analyzer sees through it.
+            if (m.disguised && stats.analyze <= 0) {
+                this.itemMap[m.pos.x][m.pos.y] = [structuredClone(m.fake)];
+                continue;
+            }
+            this.see(m);
+        }
         // Monsters it knew of in the scanned area that weren't there any more.
         for (const [id, info] of this.knownMonsters) {
             if (info.isAlive && visible[info.pos.x][info.pos.y] > 0 && !this.monsters[id].pos.isEqualTo(new Vector(info.pos.x, info.pos.y)))
@@ -565,7 +611,7 @@ class Expedition {
             if (!info.pos)
                 this.knownMonsters.delete(id);
         this.makeNoise(this.pos, this.rules.noiseScan, -1);
-        const seen = this.monsters.filter(m => m.alive && visible[m.pos.x][m.pos.y] > 0).length;
+        const seen = this.monsters.filter(m => m.alive && visible[m.pos.x][m.pos.y] > 0 && this.knownMonsters.has(m.id) && this.knownMonsters.get(m.id).lastSeen === this.gameTime).length;
         this.addLog(seen ? `Scans the area: ${seen} monster${seen > 1 ? 's' : ''} in sight` : 'Scans the area');
     }
     /** Picks the robot's copy of an item: by index, or the preferred kind of copy. */
@@ -1028,7 +1074,7 @@ class Expedition {
         return attack.map((a, e) => Math.max(0, a - Math.min(shield[e], Math.ceil(a * this.rules.maxShieldBlock))));
     }
     hitMonster(m, attack, from = this.pos, what = '') {
-        const damage = this.damageAfterShields(attack, m.stats.shield);
+        const damage = this.damageAfterShields(attack, m.stats.shield).map((d, e) => m.kind.immune.includes(e) ? 0 : d);
         const total = damage.reduce((s, d) => s + d, 0);
         m.lastHit = { time: this.gameTime, from: { x: from.x, y: from.y }, damage: total };
         if (damage[2] > 0 && !m.slowed && m.stats.shield[2] === 0) {
@@ -1044,7 +1090,7 @@ class Expedition {
         const info = this.knownMonsters.get(m.id);
         if (info)
             info.stats.armor = m.stats.armor;
-        this.addLog(`${what || 'Hits'} the ${m.kind.name} for ${total} (armor ${m.stats.armor} left)`);
+        this.addLog(`${what || 'Hits'} ${m.called} for ${total}${m.kind.immune.length && attack.some((a, e) => a > 0 && m.kind.immune.includes(e)) ? ` (immune to ${m.kind.immune.map(e => ELEMENTS[e]).join(' and ')})` : ''} (armor ${m.stats.armor} left)`);
     }
     killMonster(m) {
         m.alive = false;
@@ -1052,6 +1098,8 @@ class Expedition {
         for (const loot of m.kind.loot) {
             if (loot === 'item')
                 drops.push(randomItem(this.depth, m.random));
+            else if (loot === 'device')
+                drops.push(randomDevice(this.depth + 3, m.random));
             else if (ITEM_NAMES.includes(loot))
                 drops.push(makeItem(loot, this.depth));
         }
@@ -1064,8 +1112,10 @@ class Expedition {
         this.kills.push({ kind: m.kind.name, depth: this.depth });
         this.levels[this.levels.length - 1].kills++;
         const dropped = drops.length ? `: it drops ${drops.map(d => d.name).join(', ')}` : '';
-        this.addLog(`Destroys the ${m.kind.name}${dropped}`);
-        this.addFeed(`Destroyed a ${m.kind.name} on Depth ${this.depth}`, 'fight');
+        this.addLog(`Destroys ${m.called}${dropped}`);
+        if (m.kind.warden)
+            this.wardensBeaten.push(m.kind.name);
+        this.addFeed(`Destroyed ${m.aName} on Depth ${this.depth}`, 'fight');
     }
     /** A monster's attack on the robot. Armor absorbs damage; damage that gets through destroys the robot. */
     hitRobot(m) {
@@ -1080,10 +1130,18 @@ class Expedition {
             direction: compassDirection(this.pos, m.pos), damage: total,
         };
         if (this.waiting && !this.waiting.wokenBy) {
-            this.waiting.wokenBy = `a hit from a ${m.kind.name}`;
+            this.waiting.wokenBy = `a hit from ${m.aName}`;
             this.robotReady = Math.min(this.robotReady, this.time + 1);
         }
-        this.absorb(damage, `a ${m.kind.name}`, m.kind.name);
+        this.absorb(damage, m.aName, m.kind.name);
+        if (m.kind.drain > 0 && !this.ended && !this.onStation) {
+            const drained = Math.min(this.energy, m.kind.drain);
+            this.energy -= drained;
+            this.energyUse.fight += drained;
+            this.addLog(`${m.called[0].toUpperCase() + m.called.slice(1)} drains ${drained} energy`);
+            if (this.energy <= 0)
+                this.end('stranded');
+        }
     }
     /** Damage from a trap: shields count, as for a hit. */
     damageRobot(attack, what) {
@@ -1092,6 +1150,9 @@ class Expedition {
     /** Armor absorbs damage; damage that gets through destroys the robot. EM slows it. Reactive Armor halves the first hit every so often. */
     absorb(damage, what, killer) {
         const stats = this.stats();
+        // Standing in Water, EM damage is doubled (not with an Insulated Hull).
+        if (damage[2] > 0 && this.level.tiles[this.pos.x][this.pos.y] === WATER && stats.insulated <= 0)
+            damage = [damage[0], damage[1], damage[2] * this.rules.waterEMFactor];
         if (damage[2] > 0 && !this.slowedThisAction && stats.shield[2] === 0) {
             this.robotReady += damage[2] * this.rules.emSlowPerDamage;
             this.slowedThisAction = true;
@@ -1113,6 +1174,7 @@ class Expedition {
             this.addLog(`Hit by ${what} for ${total} (armor ${this.stats().armor} left)`);
         if (remaining > 0) {
             this.killer = killer;
+            this.killerA = what;
             this.end('destroyed');
         }
     }
@@ -1125,9 +1187,16 @@ class Expedition {
     }
     /** The robot learns where a monster is now, and what it is. */
     see(m) {
+        if (m.disguised) {
+            m.disguised = false;
+            this.itemMap[m.pos.x][m.pos.y] = structuredClone(this.level.items[m.pos.x][m.pos.y]);
+            this.addLog(`The ${m.fake ? m.fake.name : 'treasure'} at (${m.pos.x}, ${m.pos.y}) is a ${m.kind.name}!`);
+            this.addFeed(`Found out a ${m.kind.name} on Depth ${this.depth}`, 'fight');
+        }
         this.metKinds.add(m.kind.name);
         this.knownMonsters.set(m.id, {
-            id: m.id, kind: m.kind.name, name: m.kind.name, isAlive: m.alive, stationary: m.kind.stationary,
+            id: m.id, kind: m.kind.name, name: m.kind.name, isAlive: m.alive, stationary: m.kind.stationary, warden: m.kind.warden,
+            immune: m.kind.immune.slice(), drain: m.kind.drain, cloaked: m.kind.cloaked,
             pos: { x: m.pos.x, y: m.pos.y },
             stats: { bulk: m.stats.bulk, armor: m.stats.armor, maxArmor: m.maxArmor, attack: m.stats.attack.slice(), shield: m.stats.shield.slice(), range: m.stats.range, scanRange: m.stats.scanRange },
             lastSeen: this.gameTime,
@@ -1226,9 +1295,23 @@ class Expedition {
             tileMap: this.level.tiles, tiles: TILES, mapSize: { x: this.level.size, y: this.level.size },
             memory: m.memory,
             random: m.random,
+            // A Warden's post: the Drop Shaft, the tiles it guards and (the Archivist) its pedestals.
+            shaft: { x: this.level.shaft.x, y: this.level.shaft.y },
+            lair: m.kind.warden ? this.level.lair.map(p => ({ x: p.x, y: p.y })) : [],
+            pedestals: m.kind.warden ? this.level.pedestals.map(p => ({ x: p.x, y: p.y })) : [],
+            disguised: m.disguised,
         };
     }
     monsterTurn(m) {
+        // A Vent under it fires (unless it's immune to heat).
+        if (!this.calm && this.level.tiles[m.pos.x][m.pos.y] === VENT) {
+            const pulses = Math.floor(this.time / this.rules.ventEvery) - Math.floor(m.lastTurn / this.rules.ventEvery);
+            for (let i = 0; i < pulses && m.alive; i++)
+                this.hitMonster(m, [0, this.rules.ventDamage, 0], m.pos, 'A Vent burns');
+            if (!m.alive)
+                return;
+        }
+        m.lastTurn = this.time;
         let action = null;
         try {
             action = m.run ? m.run(this.monsterView(m)) : null;
@@ -1299,9 +1382,87 @@ class Expedition {
             default: return failed();
         }
     }
-    /** Special moves. 'snatch': from right next to the robot, take one of its unequipped items. */
+    /** A new monster of the named kind next to `near` (for Brood Mothers and the Foreman). */
+    addMonster(kindName, near, parent) {
+        const kind = MONSTER_KINDS.find(k => k.name === kindName && k.factory);
+        if (!kind)
+            return null;
+        const spots = [];
+        for (let dx = -1; dx <= 1; dx++)
+            for (let dy = -1; dy <= 1; dy++) {
+                const x = near.x + dx, y = near.y + dy;
+                if ((dx || dy) && this.level.isWalkable(x, y) && !this.monsterAt(x, y) && !(this.pos.x === x && this.pos.y === y))
+                    spots.push(new Vector(x, y));
+            }
+        if (!spots.length)
+            return null;
+        const p = spots[Math.floor(parent.random() * spots.length)];
+        const m = new Monster(this.monsters.length, kind, p, this.depth, levelSeed(this.seed, this.depth, 5000 + this.monsters.length));
+        m.parent = parent.id;
+        m.ready = this.time + kind.bulk + 1;
+        m.lastTurn = this.time;
+        this.monsters.push(m);
+        this.levels[this.levels.length - 1].monsters++;
+        return m;
+    }
+    /**
+     * Special moves:
+     * 'snatch' (Scavenger): from right next to the robot, take one of its unequipped items.
+     * 'spawn' (Brood Mother): a Rust Mite next to it, up to broodMax alive.
+     * 'call' (the Foreman): two Rust Mites from the walls, up to callMax alive.
+     * 'flare' (Crucible): heat on the 3 × 3 tiles around `target`, within its lair.
+     * 'teleport' (the Archivist): to one of its pedestals.
+     * 'trap' (Archive Spider): a hidden trap on its own tile.
+     */
     monsterAbility(m, name, target) {
-        void target;
+        const r = this.rules;
+        const children = () => this.monsters.filter(o => o.alive && o.parent === m.id).length;
+        if (name === 'spawn' || name === 'call') {
+            const max = name === 'spawn' ? r.broodMax : r.callMax;
+            let made = 0;
+            for (let i = 0; i < (name === 'call' ? 2 : 1) && children() < max; i++)
+                if (this.addMonster('Rust Mite', m.pos, m))
+                    made++;
+            if (made && this.pos.getDistanceTo(m.pos) <= 10)
+                this.addLog(`${m.called[0].toUpperCase() + m.called.slice(1)} ${name === 'call' ? 'calls' : 'spawns'} ${made} Rust Mite${made > 1 ? 's' : ''}`);
+            this.makeNoise(m.pos, 6, m.id);
+            return made > 0;
+        }
+        if (name === 'flare') {
+            if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y))
+                return false;
+            const c = new Vector(Math.round(target.x), Math.round(target.y));
+            if (c.getDistanceTo(m.pos) > 6)
+                return false;
+            const lair = this.level.lair.some(p => p.isEqualTo(c)) || c.isEqualTo(this.level.shaft);
+            if (!lair)
+                return false;
+            this.shots.push({ from: c, to: c, time: this.time, hit: true, byRobot: false, flare: true });
+            this.makeNoise(c, 6, m.id);
+            if (Math.abs(this.pos.x - c.x) <= 1 && Math.abs(this.pos.y - c.y) <= 1) {
+                this.addLog(`${m.called}'s heat flares around it`);
+                this.see(m);
+                this.damageRobot([0, r.flareDamage, 0], m.called);
+            }
+            return true;
+        }
+        if (name === 'teleport') {
+            if (!target)
+                return false;
+            const p = this.level.pedestals.find(q => q.x === Math.round(target.x) && q.y === Math.round(target.y));
+            if (!p || this.monsterAt(p.x, p.y) || this.pos.isEqualTo(p))
+                return false;
+            m.pos = new Vector(p.x, p.y);
+            this.knownMonsters.delete(m.id);
+            return true;
+        }
+        if (name === 'trap') {
+            if (this.level.tiles[m.pos.x][m.pos.y] !== FLOOR || this.level.trapAt(m.pos.x, m.pos.y) || m.memory.trapsLaid >= 4)
+                return false;
+            m.memory.trapsLaid = (m.memory.trapsLaid || 0) + 1;
+            this.level.traps.push({ x: m.pos.x, y: m.pos.y, kind: m.random() < 0.5 ? 'Snare' : 'Shock Plate', sprung: false });
+            return true;
+        }
         if (name === 'snatch') {
             if (m.pos.getDistanceTo(this.pos) > 1.5)
                 return false;
@@ -1338,7 +1499,7 @@ class Expedition {
             text = `The expedition clock ran out on Depth ${this.depth}${carrying}.`;
         }
         else {
-            text = `Destroyed on Depth ${this.depth}${this.killer ? ` by a ${this.killer}` : ''}${carrying}.`;
+            text = `Destroyed on Depth ${this.depth}${this.killer ? ` by ${this.killerA}` : ''}${carrying}.`;
         }
         this.ended = { reason, text, time: Math.max(this.time, this.robotReady) };
         this.addLog(text);
@@ -1372,8 +1533,12 @@ class Expedition {
         if (this.kills.length) {
             const counts = new Map();
             for (const k of this.kills)
-                counts.set(k.kind, (counts.get(k.kind) || 0) + 1);
-            lines.push(`It destroyed ${[...counts].map(([kind, n]) => `${n} ${kind}${n > 1 ? 's' : ''}`).join(', ')}.`);
+                if (!this.wardensBeaten.includes(k.kind))
+                    counts.set(k.kind, (counts.get(k.kind) || 0) + 1);
+            if (counts.size)
+                lines.push(`It destroyed ${[...counts].map(([kind, n]) => `${n} ${kind}${n > 1 ? 's' : ''}`).join(', ')}.`);
+            if (this.wardensBeaten.length)
+                lines.push(`Wardens it beat: ${this.wardensBeaten.join(', ')}.`);
         }
         const used = Object.entries(this.used);
         if (used.length)
@@ -1391,16 +1556,20 @@ class Expedition {
         const carriedBulk = this.items.filter(i => !i.isEquipped).reduce((s, i) => s + i.stats.bulk, 0);
         const scansHere = this.energyUse.scan;
         const trapKill = ['Pit', 'Shock Plate'].includes(this.killer);
-        if (this.ended?.reason === 'destroyed' && trapKill)
-            tip = `A ${this.killer} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
+        if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer))
+            tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
+        else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem')
+            tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
+        else if (this.ended?.reason === 'destroyed' && trapKill)
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0)
-            tip = `A ${this.killer} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;
         else if (this.ended?.reason === 'destroyed' && !this.items.some(i => i.isEquipped && i.name === 'Armor'))
-            tip = `A ${this.killer} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. gearUp(myData) equips it.`;
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. gearUp(myData) equips it.`;
         else if (this.ended?.reason === 'destroyed' && !this.used['Repair Kit'])
-            tip = `A ${this.killer} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed')
-            tip = `A ${this.killer} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
         else if (this.ended?.reason === 'halted')
             tip = `Its program kept failing: "${this.lastFailure}". Check lastAction (me(myData).lastAction.reason) and the log.`;
         else if (this.errors > this.turns / 10)
