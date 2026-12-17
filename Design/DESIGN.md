@@ -580,7 +580,7 @@ Any of these can be played in a **calm dungeon**: the same levels and loot, with
 
 There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
 
-*As built (Milestone 6):* **Play: Race or Shared** sits under the robots, with a **Rivals** box for shared dungeons (`?mode=shared&rivals=1` in a link). A `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots; a solo expedition or a robot in a race has a World of its own, so they play exactly as before. In a shared World the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`), and hear each other's noises. With rivals on, robot shots hit robots, the killer is named in the recap, and a destroyed or stranded robot's carried loot stays on its tile (that's the bounty). The **Raider** sample shoots a rival carrying loot when `duel` says it would win.
+*As built (Milestone 6):* **Play: Race or Shared** sits under the robots (`?mode=shared` in a link). A `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots; a solo expedition or a robot in a race has a World of its own, so they play exactly as before. In a shared World the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`), and hear each other's noises. For now robots can't shoot each other: their shots pass over other robots. A destroyed or stranded robot's carried loot stays on its tile, for anyone to take.
 
 ### 11.1 Race view
 
@@ -708,7 +708,7 @@ The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), 
    **Shops.** *(Done, between 4 and 5.)* A Shop on one level in each stretch of five; `Sell`, `Buy` and credits; `myData.shop`, `stock`, `nextShop`, `credits`; helpers (`visitShop`, `sellLoot`, `shopPick`, `offer`, `sellPrice`, `onShop`); Shops in the arena and the depth gauge; Lesson 7 (Trader).
 5. **Bands and Wardens.** *(Done.)* Bands 2–4 and The Deep: Water, Vents and Charging Pads; six band monsters (Leech Drone, Mimic, Brood Mother and nests, Slag Golem, Wisp, Archive Spider) and new monster fields; the Arc Welder, Pulse Cannon, Plasma Lance, Insulated Hull and band treasures; four Wardens and their Echoes, with Warden Cores; `myData.band`, `bandName`, `wardens`, `pads`; terrain-aware paths; the arena draws the new tiles, monsters and Crucible's flares, and tints the depth gauge by band. (Rubble and the Drill wait.)
    **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena pauses to show them; the workshop's Scrolls library.
-6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see and hear each other, optional rivals with loot left where a robot falls), `otherRobots`, the Raider sample; the class tournament with CSV exports. (*Cards with records: done early.*)
+6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see and hear each other, loot left where a robot falls; robots can't shoot each other), `otherRobots`; the class tournament with CSV exports. (*Cards with records: done early.*)
 7. **Teaching.** Lesson 8, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
@@ -757,7 +757,7 @@ Rules of thumb: a robot that explores every level fully should strand before its
 ## 17. Open questions
 
 1. **Depth pressure** (added in Milestone 1, see §3.4). It's a rules setting (`depthDrain`), easy to change. The survey plate it came with is gone (see §4.1).
-2. **Shared dungeon rules.** *(Settled in Milestone 6: both, as a setting. Rivals is off by default.)* A team variant (rivals on, but not within a team) could come later.
+2. **Shared dungeon rules.** *(For now: robots can't shoot each other; they only race and compete for loot.)* Rivals (Advolition-style robot fights, with a bounty) or a team variant could come later.
 3. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too?
 4. **Credits and the score** (added with Shops). Credits left over at the end count for nothing. Should they count, at a discount, or should a Shop's prices fall the deeper it is? For now a Shop is only for getting deeper.
 5. **Map size.** 30×30 keeps a level on screen, even with four side by side. Deeper bands could grow to 40×40.

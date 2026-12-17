@@ -19,7 +19,6 @@ const SAMPLES: SampleRobot[] = [
         { file: `Samples/delver.${ext}`, label: 'Delver (explores while it can afford to)', group: ext },
         { file: `Samples/diver.${ext}`, label: 'Diver (goes for depth)', group: ext },
         { file: `Samples/first-steps.${ext}`, label: 'First steps (the simplest robot)', group: ext },
-        { file: `Samples/raider.${ext}`, label: 'Raider (for shared dungeons with rivals)', group: ext },
     ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];
@@ -91,21 +90,18 @@ function setCalm(calm: boolean, note: string = '') {
 
 // ------------------------------------------------------- shared dungeons
 const MODE_STORE = 'descent.mode';
-const RIVALS_STORE = 'descent.rivals';
 function isShared(): boolean { return ($('mode') as HTMLSelectElement).value === 'shared'; }
-function isRivals(): boolean { return isShared() && ($('rivals') as HTMLInputElement).checked; }
 function showMode() {
-    ($('rivals-label') as HTMLElement).hidden = !isShared();
-    try { localStorage.setItem(MODE_STORE, isShared() ? 'shared' : 'race'); localStorage.setItem(RIVALS_STORE, ($('rivals') as HTMLInputElement).checked ? 'on' : 'off'); } catch (e) { /* storage may be off */ }
+    try { localStorage.setItem(MODE_STORE, isShared() ? 'shared' : 'race'); } catch (e) { /* storage may be off */ }
 }
 /** The arena's shared dungeon, if it's playing one. */
 function sharedWorld(): World | null {
     const w = runners.length ? runners[0].expedition.dungeon : null;
     return w && w.shared ? w : null;
 }
-function setModeParams(url: URL, shared: boolean, rivals: boolean) {
+function setModeParams(url: URL, shared: boolean) {
     if (shared) url.searchParams.set('mode', 'shared'); else url.searchParams.delete('mode');
-    if (shared && rivals) url.searchParams.set('rivals', '1'); else url.searchParams.delete('rivals');
+    url.searchParams.delete('rivals');
 }
 
 function robotName(code: string, index: number): string {
@@ -279,10 +275,10 @@ async function launch(only: number | null = null) {
     if (isCalm()) url.searchParams.set('dungeon', 'calm'); else url.searchParams.delete('dungeon');
     const ready0 = slots.filter((s, i) => s.code.trim() && (only === null || i === only)).length;
     const shared = isShared() && only === null && ready0 > 1;
-    setModeParams(url, shared, isRivals());
+    setModeParams(url, shared);
     history.replaceState(null, '', url.toString());
     const calm = isCalm();
-    const world = shared ? new World(seedText, { calm, rivals: isRivals() }) : null;
+    const world = shared ? new World(seedText, { calm }) : null;
 
     const ready = slots.filter(s => s.code.trim());
     if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; return; }
@@ -323,7 +319,7 @@ function startArena(list: Runner[]) {
     scrollQueue = []; scrollsShownThisRace = new Set(); closeScroll(true);
     $('pause').textContent = 'Pause';
     const w = runners[0]?.expedition.dungeon;
-    $('arena-seed').textContent = seedText + [runners[0]?.expedition.calm ? 'calm' : '', w && w.shared ? (w.rivals ? 'shared, rivals' : 'shared') : ''].filter(Boolean).map(t => ` (${t})`).join('');
+    $('arena-seed').textContent = seedText + [runners[0]?.expedition.calm ? 'calm' : '', w && w.shared ? 'shared' : ''].filter(Boolean).map(t => ` (${t})`).join('');
     $('results').hidden = true;
     const views = $('views');
     views.innerHTML = '';
@@ -915,14 +911,11 @@ async function start() {
     $('dungeon').addEventListener('change', () => setCalm(isCalm()));
     try {
         ($('mode') as HTMLSelectElement).value = localStorage.getItem(MODE_STORE) === 'shared' ? 'shared' : 'race';
-        ($('rivals') as HTMLInputElement).checked = localStorage.getItem(RIVALS_STORE) === 'on';
     } catch (e) { /* storage may be off */ }
     const params = new URL(location.href).searchParams;
     if (params.get('mode')) ($('mode') as HTMLSelectElement).value = params.get('mode') === 'shared' ? 'shared' : 'race';
-    if (params.get('mode')) ($('rivals') as HTMLInputElement).checked = params.get('rivals') === '1';
     showMode();
     $('mode').addEventListener('change', showMode);
-    $('rivals').addEventListener('change', showMode);
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         if (Array.isArray(stored)) slots = stored.filter((c: any) => typeof c === 'string').slice(0, MAX_ROBOTS).map((code: string) => ({ code, error: '' }));
@@ -969,7 +962,7 @@ async function start() {
         url.searchParams.set('seed', seedText);
         if (runners[0]?.expedition.calm) url.searchParams.set('dungeon', 'calm'); else url.searchParams.delete('dungeon');
         const w = runners[0]?.expedition.dungeon;
-        setModeParams(url, !!w && w.shared, !!w && w.rivals);
+        setModeParams(url, !!w && w.shared);
         try { await navigator.clipboard.writeText(url.toString()); $('copy-link').textContent = 'Copied'; }
         catch (e) { prompt('Copy this link:', url.toString()); }
         setTimeout(() => { $('copy-link').textContent = 'Copy link'; }, 1500);

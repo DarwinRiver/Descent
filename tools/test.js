@@ -688,14 +688,14 @@ async function check(name, fn) {
         for (const [depth, floor] of w.floors) assert.strictEqual(floor.level.depth, depth);
     });
 
-    await check('shared dungeon: robots never shoot each other unless rivals are on', async () => {
+    await check("shared dungeon: robots can't shoot each other", async () => {
         const World = game.get('World'), Vector = game.get('Vector');
         const shooter = 'function run(d){ const o = otherRobots(d)[0]; return o ? new Attack(o.pos) : new Wait(1); }';
         const sit = 'function run(d){ return new Wait(5); }';
-        for (const rivals of [false, true]) {
-            const w = new World('rivals', { calm: true, rivals });
-            const a = new Expedition('A', 'rivals', localBot(game, shooter, 1), { dungeon: w });
-            const b = new Expedition('B', 'rivals', localBot(game, sit, 2), { dungeon: w });
+        {
+            const w = new World('no-rivals', { calm: true });
+            const a = new Expedition('A', 'no-rivals', localBot(game, shooter, 1), { dungeon: w });
+            const b = new Expedition('B', 'no-rivals', localBot(game, sit, 2), { dungeon: w });
             for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
                 if (b.level.isWalkable(a.pos.x + dx, a.pos.y + dy)) { b.pos = new Vector(a.pos.x + dx, a.pos.y + dy); break; }
             }
@@ -703,13 +703,9 @@ async function check(name, fn) {
             const armor = () => b.stats().armor;
             const before = armor();
             for (let i = 0; i < 300 && !b.ended; i++) await w.step();
-            if (!rivals) { assert.strictEqual(armor(), before, 'hit with rivals off'); assert.ok(!b.ended); }
-            else {
-                assert.ok(b.ended && b.ended.reason === 'destroyed', 'B should be destroyed');
-                assert.match(b.ended.text, /by A/);
-                assert.strictEqual(JSON.stringify(a.robotsBeaten), '["B"]');
-                assert.ok(b.level.items[b.pos.x][b.pos.y].some(i => i.name === 'Ruby'), 'its loot stays where it fell');
-            }
+            assert.strictEqual(armor(), before, 'hit by another robot');
+            assert.ok(!b.ended);
+            assert.ok(a.lastAction && a.lastAction.command === 'attack', 'A did fire');
         }
     });
 

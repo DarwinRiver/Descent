@@ -18,7 +18,6 @@ const SAMPLES = [
         { file: `Samples/delver.${ext}`, label: 'Delver (explores while it can afford to)', group: ext },
         { file: `Samples/diver.${ext}`, label: 'Diver (goes for depth)', group: ext },
         { file: `Samples/first-steps.${ext}`, label: 'First steps (the simplest robot)', group: ext },
-        { file: `Samples/raider.${ext}`, label: 'Raider (for shared dungeons with rivals)', group: ext },
     ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];
@@ -91,14 +90,10 @@ function setCalm(calm, note = '') {
 }
 // ------------------------------------------------------- shared dungeons
 const MODE_STORE = 'descent.mode';
-const RIVALS_STORE = 'descent.rivals';
 function isShared() { return $('mode').value === 'shared'; }
-function isRivals() { return isShared() && $('rivals').checked; }
 function showMode() {
-    $('rivals-label').hidden = !isShared();
     try {
         localStorage.setItem(MODE_STORE, isShared() ? 'shared' : 'race');
-        localStorage.setItem(RIVALS_STORE, $('rivals').checked ? 'on' : 'off');
     }
     catch (e) { /* storage may be off */ }
 }
@@ -107,15 +102,12 @@ function sharedWorld() {
     const w = runners.length ? runners[0].expedition.dungeon : null;
     return w && w.shared ? w : null;
 }
-function setModeParams(url, shared, rivals) {
+function setModeParams(url, shared) {
     if (shared)
         url.searchParams.set('mode', 'shared');
     else
         url.searchParams.delete('mode');
-    if (shared && rivals)
-        url.searchParams.set('rivals', '1');
-    else
-        url.searchParams.delete('rivals');
+    url.searchParams.delete('rivals');
 }
 function robotName(code, index) {
     return programField(code, 'name').slice(0, 30) || `Robot ${index + 1}`;
@@ -329,10 +321,10 @@ async function launch(only = null) {
         url.searchParams.delete('dungeon');
     const ready0 = slots.filter((s, i) => s.code.trim() && (only === null || i === only)).length;
     const shared = isShared() && only === null && ready0 > 1;
-    setModeParams(url, shared, isRivals());
+    setModeParams(url, shared);
     history.replaceState(null, '', url.toString());
     const calm = isCalm();
-    const world = shared ? new World(seedText, { calm, rivals: isRivals() }) : null;
+    const world = shared ? new World(seedText, { calm }) : null;
     const ready = slots.filter(s => s.code.trim());
     if (ready.length === 0) {
         $('launch-error').textContent = 'Add a robot first.';
@@ -393,7 +385,7 @@ function startArena(list) {
     closeScroll(true);
     $('pause').textContent = 'Pause';
     const w = runners[0]?.expedition.dungeon;
-    $('arena-seed').textContent = seedText + [runners[0]?.expedition.calm ? 'calm' : '', w && w.shared ? (w.rivals ? 'shared, rivals' : 'shared') : ''].filter(Boolean).map(t => ` (${t})`).join('');
+    $('arena-seed').textContent = seedText + [runners[0]?.expedition.calm ? 'calm' : '', w && w.shared ? 'shared' : ''].filter(Boolean).map(t => ` (${t})`).join('');
     $('results').hidden = true;
     const views = $('views');
     views.innerHTML = '';
@@ -1087,17 +1079,13 @@ async function start() {
     $('dungeon').addEventListener('change', () => setCalm(isCalm()));
     try {
         $('mode').value = localStorage.getItem(MODE_STORE) === 'shared' ? 'shared' : 'race';
-        $('rivals').checked = localStorage.getItem(RIVALS_STORE) === 'on';
     }
     catch (e) { /* storage may be off */ }
     const params = new URL(location.href).searchParams;
     if (params.get('mode'))
         $('mode').value = params.get('mode') === 'shared' ? 'shared' : 'race';
-    if (params.get('mode'))
-        $('rivals').checked = params.get('rivals') === '1';
     showMode();
     $('mode').addEventListener('change', showMode);
-    $('rivals').addEventListener('change', showMode);
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         if (Array.isArray(stored))
@@ -1184,7 +1172,7 @@ async function start() {
         else
             url.searchParams.delete('dungeon');
         const w = runners[0]?.expedition.dungeon;
-        setModeParams(url, !!w && w.shared, !!w && w.rivals);
+        setModeParams(url, !!w && w.shared);
         try {
             await navigator.clipboard.writeText(url.toString());
             $('copy-link').textContent = 'Copied';

@@ -7,8 +7,8 @@
  * A Race runs several expeditions on the same seed, side by side: each robot
  * has its own copy of the dungeon (its own World), so they never meet. In a
  * shared dungeon, several expeditions share one World: the same levels,
- * loot, monsters and clock, and they can see (and, with rivals on, shoot)
- * each other.
+ * loot, monsters and clock, and they can see and hear each other (but
+ * never shoot each other).
  */
 
 interface BotDecision {
@@ -47,14 +47,12 @@ interface Floor {
 class World {
     seed: number;
     calm: boolean;
-    rivals: boolean;          // shared dungeons: robots' shots hit other robots
     floors = new Map<number, Floor>();
     robots: Expedition[] = [];
 
-    constructor(seedText: string, options: { calm?: boolean, rivals?: boolean } = {}) {
+    constructor(seedText: string, options: { calm?: boolean } = {}) {
         this.seed = hashSeed(seedText);
         this.calm = !!options.calm;
-        this.rivals = !!options.rivals;
     }
 
     get shared() { return this.robots.length > 1; }
@@ -169,7 +167,6 @@ class Expedition {
     lastReactive = -Infinity;            // when Reactive Armor last halved a hit
     hazardTime = 0;                      // the tick terrain (Vents) was last checked up to
     wardensBeaten: string[] = [];        // Wardens destroyed
-    robotsBeaten: string[] = [];         // rival robots destroyed (shared dungeons, rivals on)
     used: { [name: string]: number } = {};   // devices used, by name
     recentMoves: { from: Vector, to: Vector, start: number, end: number }[] = [];   // the last few steps, for drawing the robot between tiles
 
@@ -409,7 +406,6 @@ class Expedition {
             // Robot i is robots[i]: yourself, the other robots on this level you've seen, or null.
             robots: this.dungeon.robots.map((r, i) => i === this.index ? me : this.knownRobots.get(i) || null),
             shared: this.dungeon.shared,
-            rivals: this.dungeon.shared && this.dungeon.rivals,
             tiles: TILES,
             tileMap: this.tileMap,
             itemMap: this.itemMap,
@@ -1050,12 +1046,7 @@ class Expedition {
         for (const w of firing) for (let e = 0; e < 3; e++) attack[e] += w.stats.attack[e];
         const pierce = firing.find(w => w.name === 'Railgun');
         const shot = this.traceShot(this.pos, target, this.noiseSource, pierce ? 2 : 1);
-        this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: shot.end, time: this.time, hit: shot.hits.length > 0 || !!shot.robotHit, byRobot: true, robot: this.index });
-        if (shot.robotHit) {
-            this.addLog(`Fires at ${shot.robotHit.name}`);
-            shot.robotHit.hitByRobot(this, attack);
-            return;
-        }
+        this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: shot.end, time: this.time, hit: shot.hits.length > 0, byRobot: true, robot: this.index });
         if (shot.hits.length === 0) {
             this.lastAction = { command: 'attack', status: 'missed', reason: shot.blockedBy ? `blocked by ${shot.blockedBy}` : 'missed', time: this.gameTime };
             this.addLog(`Fires at (${target.x}, ${target.y}) and misses${shot.blockedBy ? ` (blocked by ${shot.blockedBy})` : ''}`);
@@ -1071,10 +1062,10 @@ class Expedition {
     /**
      * Follows a shot from `from` to `to` until it has hit `count` creatures, or a wall.
      * `shooter` is a monster's id, or a robot's noise source (-1 - i). Monsters'
-     * shots hit robots; robots' shots hit other robots only with rivals on.
+     * shots hit robots; robots' shots pass over other robots.
      */
     traceShot(from: Vector, to: Vector, shooter: number, count: number): { hits: Monster[], robotHit: Expedition | null, end: Vector, blockedBy: string } {
-        const robots = this.floorRobots().filter(r => r.noiseSource !== shooter && (shooter >= 0 || this.dungeon.rivals));
+        const robots = shooter >= 0 ? this.floorRobots() : [];
         const trace = (line: Vector[]) => {
             const hits: Monster[] = [];
             let robotHit: Expedition | null = null, end = from, blockedBy = '';
@@ -1157,25 +1148,6 @@ class Expedition {
             this.energyUse.fight += drained;
             this.addLog(`${m.called[0].toUpperCase() + m.called.slice(1)} drains ${drained} energy`);
             if (this.energy <= 0) this.end('stranded');
-        }
-    }
-
-    /** A rival robot's shot (shared dungeons with rivals on). */
-    hitByRobot(shooter: Expedition, attack: number[]) {
-        const damage = this.damageAfterShields(attack, this.stats().shield);
-        const total = damage.reduce((s, d) => s + d, 0);
-        shooter.seeRobot(this);
-        this.seeRobot(shooter);
-        this.lastHit = {
-            time: this.gameTime, attackerID: shooter.index, kind: 'Robot', robot: shooter.name,
-            from: { x: shooter.pos.x, y: shooter.pos.y },
-            direction: compassDirection(this.pos, shooter.pos), damage: total,
-        };
-        if (this.waiting && !this.waiting.wokenBy) { this.waiting.wokenBy = `a hit from ${shooter.name}`; this.robotReady = Math.min(this.robotReady, this.time + 1); }
-        this.absorb(damage, shooter.name, shooter.name);
-        if (this.ended) {
-            shooter.robotsBeaten.push(this.name);
-            shooter.addFeed(`Destroyed ${this.name} on Depth ${this.depth}`, 'fight');
         }
     }
 
@@ -1566,7 +1538,6 @@ class Expedition {
         if (used.length) lines.push(`Devices used: ${used.map(([name, n]) => `${n} ${name}${n > 1 ? 's' : ''}`).join(', ')}.`);
         const sprung = this.feed.filter(f => f.kind === 'trap' && f.text.startsWith('Set off')).length;
         if (sprung) lines.push(`Traps it set off: ${sprung}.`);
-        if (this.robotsBeaten.length) lines.push(`Rival robots it destroyed: ${this.robotsBeaten.join(', ')}.`);
         if (this.trade.sold || this.trade.bought) lines.push(`At Shops it sold ${this.trade.sold} item${this.trade.sold === 1 ? '' : 's'} for ${this.trade.earned} credits and bought ${this.trade.bought} for ${this.trade.spent}${this.credits ? ` (${this.credits} unspent)` : ''}.`);
         if (this.errors) lines.push(`Program errors: ${this.errors} (first: ${this.firstError}).`);
 
@@ -1576,9 +1547,7 @@ class Expedition {
         const carriedBulk = this.items.filter(i => !i.isEquipped).reduce((s, i) => s + i.stats.bulk, 0);
         const scansHere = this.energyUse.scan;
         const trapKill = ['Pit', 'Shock Plate'].includes(this.killer);
-        const byRival = this.ended?.reason === 'destroyed' && this.dungeon.robots.some(r => r !== this && r.name === this.killer);
-        if (byRival) tip = `${this.killer} shot it down. In a shared dungeon with rivals on, other robots are monsters too: otherRobots(myData) lists the ones you've seen, with their stats, and duel(myData, robot) says who would win. Keep away from a stronger rival, or fight back with Attack.`;
-        else if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer)) tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
+        if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer)) tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
         else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem') tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
         else if (this.ended?.reason === 'destroyed' && trapKill) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;

@@ -55,7 +55,7 @@ async function runExpedition(game, code, seedText, name = 'robot', options = {})
     return e;
 }
 
-// Several robots in one shared dungeon. options: { calm, rivals }.
+// Several robots in one shared dungeon. options: { calm }.
 async function runShared(game, codes, seedText, names = [], options = {}) {
     const Expedition = game.get('Expedition'), World = game.get('World'), hashSeed = game.get('hashSeed');
     const world = new World(seedText, options);
