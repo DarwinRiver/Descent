@@ -54,7 +54,7 @@ __all__ = [
     # items
     'find_items', 'best_item',
     # monsters and fighting
-    'known_monsters', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard',
+    'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard',
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
@@ -704,6 +704,13 @@ def best_item(my, min_worth=None, max_steps=None, affordable=False):
 # by it, or by bumping into it. my.monsters lists them as last seen (id, kind,
 # pos, stats, lastSeen, stationary); my.monsterMap[x][y] is the id of the
 # monster last seen on a tile, or -1.
+
+def other_robots(my, max_age=INFINITY):
+    """In a shared dungeon: the other robots on this level you've seen, seen within
+    max_age ticks, nearest first. Each has name, pos, stats, loot, age and distance.
+    Empty when you're alone."""
+    return _call('other_robots', js.otherRobots, my, max_age)
+
 
 def known_monsters(my, max_age=INFINITY):
     """Monsters you know are on this level, seen within max_age ticks, nearest first.

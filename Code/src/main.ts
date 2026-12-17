@@ -19,6 +19,7 @@ const SAMPLES: SampleRobot[] = [
         { file: `Samples/delver.${ext}`, label: 'Delver (explores while it can afford to)', group: ext },
         { file: `Samples/diver.${ext}`, label: 'Diver (goes for depth)', group: ext },
         { file: `Samples/first-steps.${ext}`, label: 'First steps (the simplest robot)', group: ext },
+        { file: `Samples/raider.${ext}`, label: 'Raider (for shared dungeons with rivals)', group: ext },
     ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];
@@ -86,6 +87,25 @@ function setCalm(calm: boolean, note: string = '') {
     ($('dungeon') as HTMLSelectElement).value = calm ? 'calm' : 'normal';
     try { localStorage.setItem(CALM_STORE, calm ? 'calm' : 'normal'); } catch (e) { /* storage may be off */ }
     $('dungeon-note').textContent = note;
+}
+
+// ------------------------------------------------------- shared dungeons
+const MODE_STORE = 'descent.mode';
+const RIVALS_STORE = 'descent.rivals';
+function isShared(): boolean { return ($('mode') as HTMLSelectElement).value === 'shared'; }
+function isRivals(): boolean { return isShared() && ($('rivals') as HTMLInputElement).checked; }
+function showMode() {
+    ($('rivals-label') as HTMLElement).hidden = !isShared();
+    try { localStorage.setItem(MODE_STORE, isShared() ? 'shared' : 'race'); localStorage.setItem(RIVALS_STORE, ($('rivals') as HTMLInputElement).checked ? 'on' : 'off'); } catch (e) { /* storage may be off */ }
+}
+/** The arena's shared dungeon, if it's playing one. */
+function sharedWorld(): World | null {
+    const w = runners.length ? runners[0].expedition.dungeon : null;
+    return w && w.shared ? w : null;
+}
+function setModeParams(url: URL, shared: boolean, rivals: boolean) {
+    if (shared) url.searchParams.set('mode', 'shared'); else url.searchParams.delete('mode');
+    if (shared && rivals) url.searchParams.set('rivals', '1'); else url.searchParams.delete('rivals');
 }
 
 function robotName(code: string, index: number): string {
@@ -257,8 +277,12 @@ async function launch(only: number | null = null) {
     const url = new URL(location.href);
     url.searchParams.set('seed', seedText);
     if (isCalm()) url.searchParams.set('dungeon', 'calm'); else url.searchParams.delete('dungeon');
+    const ready0 = slots.filter((s, i) => s.code.trim() && (only === null || i === only)).length;
+    const shared = isShared() && only === null && ready0 > 1;
+    setModeParams(url, shared, isRivals());
     history.replaceState(null, '', url.toString());
     const calm = isCalm();
+    const world = shared ? new World(seedText, { calm, rivals: isRivals() }) : null;
 
     const ready = slots.filter(s => s.code.trim());
     if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; return; }
@@ -277,7 +301,9 @@ async function launch(only: number | null = null) {
             const count = (names.get(name) || 0) + 1;
             names.set(name, count);
             if (count > 1) name += ` (${count})`;
-            loaded.push({ expedition: new Expedition(name, seedText, bot, { calm }), code: slot.code, colour: robotColour(slot.code, i), view: document.createElement('div') });
+            const expedition = new Expedition(name, seedText, bot, world ? { dungeon: world } : { calm });
+            expedition.colour = robotColour(slot.code, i);
+            loaded.push({ expedition, code: slot.code, colour: expedition.colour, view: document.createElement('div') });
             slot.error = '';
         } catch (e) {
             slot.error = `${robotName(slot.code, i)} can't play: ${(e as Error).message}`;
@@ -296,7 +322,8 @@ function startArena(list: Runner[]) {
     target = 0; paused = false; stopped = false; skipUntil = null; busy = false;
     scrollQueue = []; scrollsShownThisRace = new Set(); closeScroll(true);
     $('pause').textContent = 'Pause';
-    $('arena-seed').textContent = seedText + (runners[0]?.expedition.calm ? ' (calm)' : '');
+    const w = runners[0]?.expedition.dungeon;
+    $('arena-seed').textContent = seedText + [runners[0]?.expedition.calm ? 'calm' : '', w && w.shared ? (w.rivals ? 'shared, rivals' : 'shared') : ''].filter(Boolean).map(t => ` (${t})`).join('');
     $('results').hidden = true;
     const views = $('views');
     views.innerHTML = '';
@@ -351,7 +378,14 @@ async function advance(dt: number) {
         target += dt / 1000 * TICKS_PER_SECOND * (speed as number) * (idle ? 20 : 1);
     }
     const deadline = performance.now() + 30;
-    await Promise.all(alive.map(async e => {
+    const world = sharedWorld();
+    if (world) {
+        // One dungeon, one clock: the world plays every robot and monster turn in order.
+        while (!world.ended && world.time < target && performance.now() < deadline) {
+            await world.step();
+            if (skipUntil && runners.every((r, i) => r.expedition.ended || r.expedition.depth >= skipUntil![i])) break;
+        }
+    } else await Promise.all(alive.map(async e => {
         while (!e.ended && e.time < target && performance.now() < deadline) {
             await e.step();
             if (skipUntil && e.depth >= skipUntil[runners.findIndex(r => r.expedition === e)]) break;
@@ -616,6 +650,153 @@ function renderBestiary() {
         }).join('');
 }
 
+// ------------------------------------------------------------- tournament
+
+const TOURNAMENT_STORE = 'descent.tournament';
+const TOURNAMENT_PHRASE_STORE = 'descent.tournamentPhrase';
+let tournament: TournamentEntry[] = [];
+let tournamentRunning = false, tournamentStop = false;
+let tournamentRows: TournamentRow[] = [];
+
+function saveTournament() {
+    try { localStorage.setItem(TOURNAMENT_STORE, JSON.stringify(tournament.map(e => ({ name: e.name, designer: e.designer, file: e.file, code: e.code })))); }
+    catch (e) { $('tour-status').textContent = 'Too many robots to keep in this browser: they stay until the page is closed.'; }
+}
+
+function addTournamentEntry(code: string, file: string): string {
+    if (!/\brun\b/.test(code)) return `${file}: no run function found`;
+    const hash = codeHash(code);
+    if (tournament.some(e => codeHash(e.code) === hash)) return `${file}: already in the tournament`;
+    let name = programField(code, 'name').slice(0, 30) || file.replace(/\.[^.]*$/, '') || `Robot ${tournament.length + 1}`;
+    const taken = new Set(tournament.map(e => e.name));
+    for (let k = 2; taken.has(name); k++) name = `${programField(code, 'name').slice(0, 30) || file} (${k})`;
+    tournament.push({ name, designer: programField(code, 'designer').slice(0, 40), file, code, results: [] });
+    return '';
+}
+
+function renderTournamentEntries() {
+    const box = $('tour-entries');
+    if (!tournament.length) { box.innerHTML = '<p class="muted">No robots yet.</p>'; return; }
+    box.innerHTML = `<p class="muted">${tournament.length} robot${tournament.length > 1 ? 's' : ''}:</p><div class="tour-list">` + tournament.map((e, i) =>
+        `<span class="tour-entry">${escapeHTML(e.name)}${e.designer ? ` <span class="muted">by ${escapeHTML(e.designer)}</span>` : ''} <span class="muted">${isPython(e.code) ? 'Python' : 'JavaScript'}</span>
+        <button class="tour-remove" data-i="${i}" title="Remove" ${tournamentRunning ? 'disabled' : ''}>×</button></span>`).join('') + '</div>';
+    box.querySelectorAll<HTMLButtonElement>('.tour-remove').forEach(b => b.addEventListener('click', () => {
+        tournament.splice(Number(b.dataset.i), 1); saveTournament(); renderTournamentEntries();
+    }));
+}
+
+async function addTournamentFiles(files: FileList) {
+    const problems: string[] = [];
+    for (const file of Array.from(files)) {
+        let code = '';
+        if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+            const loaded = await loadCard(file);
+            if (!loaded.ok) { problems.push(`${file.name}: ${loaded.reason}`); continue; }
+            code = loaded.code;
+        } else code = await file.text();
+        const problem = addTournamentEntry(code, file.name);
+        if (problem) problems.push(problem);
+    }
+    saveTournament(); renderTournamentEntries();
+    $('tour-status').textContent = problems.join('; ');
+}
+
+async function runTournament() {
+    if (tournamentRunning || trialsRunning) return;
+    if (!tournament.length) { $('tour-status').textContent = 'Add some robots first.'; return; }
+    const phraseBox = $('tour-phrase') as HTMLInputElement;
+    if (!phraseBox.value.trim()) phraseBox.value = randomSeedText();
+    const phrase = phraseBox.value.trim();
+    try { localStorage.setItem(TOURNAMENT_PHRASE_STORE, phrase); } catch (e) { /* storage may be off */ }
+    const count = Number(($('tour-count') as HTMLSelectElement).value);
+    const seeds = trialSeeds(phrase, count), calm = isCalm();
+    const total = tournament.length * count;
+    tournamentRunning = trialsRunning = true; tournamentStop = false;
+    setTrialButtons(true);
+    ($('tour-run') as HTMLButtonElement).disabled = true;
+    $('tour-stop').hidden = false;
+    renderTournamentEntries();
+    await monstersReady;
+    const started = performance.now();
+    let finished = 0;
+    for (const e of tournament) { e.results = []; e.error = undefined; }
+    try {
+        for (const e of tournament) {
+            if (tournamentStop) break;
+            $('tour-status').textContent = `${e.name}… (${finished} of ${total} expeditions)`;
+            try {
+                e.results = await runTrials(e.code, e.name, seeds, (done, result) => {
+                    if (result.met) noteMet(result.met);
+                    $('tour-status').textContent = `${e.name}: ${done} of ${count} (${finished + done} of ${total} expeditions)`;
+                }, () => tournamentStop, calm);
+                if (!tournamentStop) finished += count;
+            } catch (err) { e.results = []; e.error = `can't play: ${(err as Error).message}`; finished += count; }
+            renderTournamentResults(phrase, count, calm, false);
+        }
+        $('tour-status').textContent = tournamentStop ? 'Stopped: the ranking shows the robots that finished.' : `Done: ${total} expeditions in ${((performance.now() - started) / 1000).toFixed(0)} s.`;
+        if (tournamentStop) for (const e of tournament) if (e.results.some(r => !r) || e.results.length < count) e.results = [];
+        renderTournamentResults(phrase, count, calm, !tournamentStop);
+    } finally {
+        tournamentRunning = trialsRunning = false;
+        setTrialButtons(false);
+        ($('tour-run') as HTMLButtonElement).disabled = false;
+        $('tour-stop').hidden = true;
+        renderTournamentEntries();
+    }
+}
+
+function renderTournamentResults(phrase: string, count: number, calm: boolean, complete: boolean) {
+    tournamentRows = rankTournament(tournament.filter(e => e.results.some(r => r) || e.error));
+    const n = (x: number) => Math.round(x).toLocaleString();
+    const box = $('tour-results');
+    if (!tournamentRows.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<h4>${complete ? 'Results' : 'So far'}: ${count} ${calm ? 'calm ' : ''}seeds from <code>${escapeHTML(phrase)}</code></h4>
+        <table class="tour-table"><tr><th>Rank</th><th>Robot</th><th>Average score</th><th>Depth</th><th>Banked</th><th>How expeditions ended</th><th>Program errors</th></tr>` +
+        tournamentRows.map(r => `<tr><td>${r.played ? r.rank : '–'}</td><td><strong>${escapeHTML(r.name)}</strong>${r.designer ? `<br><span class="muted">${escapeHTML(r.designer)}</span>` : ''}</td>
+            <td>${r.played ? `<strong>${n(r.mean)}</strong> ± ${n(r.error)}` : '–'}</td><td>${r.played ? r.depth.toFixed(1) : '–'}</td><td>${r.played ? n(r.wealth) : '–'}</td>
+            <td>${[...r.endings].map(([reason, k]) => `${END_WORDS[reason]} ${k}`).join(', ')}</td>
+            <td>${r.programErrors || (r.firstError && !r.played) ? `${r.programErrors}${r.firstError ? `<br><span class="muted">${escapeHTML(r.firstError.slice(0, 120))}</span>` : ''}` : '0'}</td></tr>`).join('') +
+        `</table>${complete ? `<div class="row"><button id="tour-csv">Download ranking (CSV)</button><button id="tour-csv-all">Download every expedition (CSV)</button>
+        <span class="muted">"±" is the uncertainty of each average: two robots whose averages differ by less than about twice it may swap places on other seeds. Run 50 seeds to settle close places.</span></div>` : ''}`;
+    if (!complete) return;
+    const download = (name: string, text: string) => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+        link.download = name;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    };
+    const stem = `descent-tournament-${phrase.replace(/[^\p{L}\p{N}_-]+/gu, '-')}`;
+    $('tour-csv').addEventListener('click', () => download(`${stem}.csv`, tournamentCSV(tournamentRows)));
+    $('tour-csv-all').addEventListener('click', () => download(`${stem}-expeditions.csv`, expeditionsCSV(tournament)));
+}
+
+function setUpTournament() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(TOURNAMENT_STORE) || '[]');
+        if (Array.isArray(stored)) tournament = stored.filter((e: any) => e && typeof e.code === 'string').map((e: any) => ({ name: String(e.name), designer: String(e.designer || ''), file: String(e.file || ''), code: e.code, results: [] }));
+        ($('tour-phrase') as HTMLInputElement).value = localStorage.getItem(TOURNAMENT_PHRASE_STORE) || '';
+    } catch (e) { tournament = []; }
+    renderTournamentEntries();
+    $('tour-files').addEventListener('change', async (event) => {
+        const input = event.target as HTMLInputElement;
+        if (input.files && input.files.length) await addTournamentFiles(input.files);
+        input.value = '';
+    });
+    $('tour-add-slots').addEventListener('click', () => {
+        const problems = slots.filter(s => s.code.trim()).map((s, i) => addTournamentEntry(s.code, `workshop robot ${i + 1}`)).filter(Boolean);
+        saveTournament(); renderTournamentEntries();
+        $('tour-status').textContent = problems.join('; ');
+    });
+    $('tour-clear').addEventListener('click', () => {
+        if (tournamentRunning || !tournament.length || !confirm(`Remove all ${tournament.length} robots from the tournament?`)) return;
+        tournament = []; saveTournament(); renderTournamentEntries(); $('tour-results').innerHTML = '';
+    });
+    $('tour-new-phrase').addEventListener('click', () => { ($('tour-phrase') as HTMLInputElement).value = randomSeedText(); });
+    $('tour-run').addEventListener('click', () => runTournament());
+    $('tour-stop').addEventListener('click', () => { tournamentStop = true; $('tour-status').textContent = 'Stopping…'; });
+}
+
 // ------------------------------------------------------------------ scrolls
 
 const SCROLL_STORE = 'descent.scrolls';
@@ -733,6 +914,16 @@ async function start() {
     setCalm(dungeonParam ? dungeonParam === 'calm' : storedCalm);
     $('dungeon').addEventListener('change', () => setCalm(isCalm()));
     try {
+        ($('mode') as HTMLSelectElement).value = localStorage.getItem(MODE_STORE) === 'shared' ? 'shared' : 'race';
+        ($('rivals') as HTMLInputElement).checked = localStorage.getItem(RIVALS_STORE) === 'on';
+    } catch (e) { /* storage may be off */ }
+    const params = new URL(location.href).searchParams;
+    if (params.get('mode')) ($('mode') as HTMLSelectElement).value = params.get('mode') === 'shared' ? 'shared' : 'race';
+    if (params.get('mode')) ($('rivals') as HTMLInputElement).checked = params.get('rivals') === '1';
+    showMode();
+    $('mode').addEventListener('change', showMode);
+    $('rivals').addEventListener('change', showMode);
+    try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         if (Array.isArray(stored)) slots = stored.filter((c: any) => typeof c === 'string').slice(0, MAX_ROBOTS).map((code: string) => ({ code, error: '' }));
     } catch (e) { slots = []; }
@@ -772,10 +963,13 @@ async function start() {
     scrollPause.addEventListener('change', () => { try { localStorage.setItem(SCROLL_PAUSE_STORE, scrollPause.checked ? 'on' : 'off'); } catch (e) { /* storage may be off */ } });
     $('scroll-continue').addEventListener('click', () => closeScroll());
     renderScrollLibrary();
+    setUpTournament();
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
         url.searchParams.set('seed', seedText);
         if (runners[0]?.expedition.calm) url.searchParams.set('dungeon', 'calm'); else url.searchParams.delete('dungeon');
+        const w = runners[0]?.expedition.dungeon;
+        setModeParams(url, !!w && w.shared, !!w && w.rivals);
         try { await navigator.clipboard.writeText(url.toString()); $('copy-link').textContent = 'Copied'; }
         catch (e) { prompt('Copy this link:', url.toString()); }
         setTimeout(() => { $('copy-link').textContent = 'Copy link'; }, 1500);

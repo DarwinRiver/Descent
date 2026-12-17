@@ -653,5 +653,81 @@ async function check(name, fn) {
         assert.deepStrictEqual(JSON.parse(out), []);
     });
 
+    await check('a solo expedition plays exactly as before: its own World, one robot', async () => {
+        const e = new Expedition('t', 'solo', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        assert.ok(!e.dungeon.shared);
+        assert.strictEqual(e.dungeon.robots.length, 1);
+        const d = e.myData();
+        assert.strictEqual(d.myID, 0); assert.strictEqual(d.robotCount, 1); assert.strictEqual(d.shared, false);
+        assert.strictEqual(d.robots.length, 1);
+    });
+
+    await check('shared dungeon: one World, the same floors and monsters, one clock', async () => {
+        const World = game.get('World');
+        const w = new World('shared-1', {});
+        const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons/lesson7-trader.js'), 'utf8');
+        const a = new Expedition('A', 'shared-1', localBot(game, code, 1), { dungeon: w });
+        const b = new Expedition('B', 'shared-1', localBot(game, code, 2), { dungeon: w });
+        assert.ok(w.shared);
+        assert.strictEqual(a.level, b.level, 'the same level object');
+        assert.strictEqual(a.monsters, b.monsters, 'the same monsters');
+        assert.deepStrictEqual([a.myData().myID, b.myData().myID], [0, 1]);
+        assert.strictEqual(a.myData().robots.length, 2);
+        // Both start on the Landing, so each feels the other at once.
+        a.feelNearby();
+        assert.strictEqual(a.myData().robots[1].name, 'B');
+        assert.strictEqual(game.get('otherRobots')(a.myData())[0].name, 'B');
+        // One clock: it never goes backwards.
+        let last = 0;
+        for (let i = 0; i < 4000 && !w.ended; i++) {
+            await w.step();
+            assert.ok(w.time >= last, `clock went back from ${last} to ${w.time}`);
+            last = w.time;
+        }
+        assert.ok(a.depth >= 3 || a.ended, `A reached Depth ${a.depth}`);
+        for (const [depth, floor] of w.floors) assert.strictEqual(floor.level.depth, depth);
+    });
+
+    await check('shared dungeon: robots never shoot each other unless rivals are on', async () => {
+        const World = game.get('World'), Vector = game.get('Vector');
+        const shooter = 'function run(d){ const o = otherRobots(d)[0]; return o ? new Attack(o.pos) : new Wait(1); }';
+        const sit = 'function run(d){ return new Wait(5); }';
+        for (const rivals of [false, true]) {
+            const w = new World('rivals', { calm: true, rivals });
+            const a = new Expedition('A', 'rivals', localBot(game, shooter, 1), { dungeon: w });
+            const b = new Expedition('B', 'rivals', localBot(game, sit, 2), { dungeon: w });
+            for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+                if (b.level.isWalkable(a.pos.x + dx, a.pos.y + dy)) { b.pos = new Vector(a.pos.x + dx, a.pos.y + dy); break; }
+            }
+            b.items.push(game.get('makeItem')('Ruby', 1));
+            const armor = () => b.stats().armor;
+            const before = armor();
+            for (let i = 0; i < 300 && !b.ended; i++) await w.step();
+            if (!rivals) { assert.strictEqual(armor(), before, 'hit with rivals off'); assert.ok(!b.ended); }
+            else {
+                assert.ok(b.ended && b.ended.reason === 'destroyed', 'B should be destroyed');
+                assert.match(b.ended.text, /by A/);
+                assert.strictEqual(JSON.stringify(a.robotsBeaten), '["B"]');
+                assert.ok(b.level.items[b.pos.x][b.pos.y].some(i => i.name === 'Ruby'), 'its loot stays where it fell');
+            }
+        }
+    });
+
+    await check('tournament: ranked by average score, ties share a rank, CSV is quoted', () => {
+        const rank = game.get('rankTournament'), csv = game.get('tournamentCSV');
+        const r = (score) => ({ seed: 's', depth: 5, wealth: 0, score, ended: 'destroyed', text: 'x', errors: 0, firstError: '' });
+        const rows = rank([
+            { name: 'Low', designer: '', file: 'a', code: '', results: [r(100), r(200)] },
+            { name: 'High, "the best"', designer: 'Sam', file: 'b', code: '', results: [r(500), r(700)] },
+            { name: 'Tie', designer: '', file: 'c', code: '', results: [r(150), r(150)] },
+            { name: 'Broken', designer: '', file: 'd', code: '', results: [], error: "can't play" },
+        ]);
+        assert.strictEqual(JSON.stringify(rows.map(x => x.name)), JSON.stringify(['High, "the best"', 'Low', 'Tie', 'Broken']));
+        assert.strictEqual(JSON.stringify(rows.map(x => x.rank)), '[1,2,2,4]');
+        const text = csv(rows);
+        assert.ok(text.includes('"High, ""the best"""'), text);
+        assert.strictEqual(text.trim().split('\n').length, 5);
+    });
+
     console.log(`${passed} passed`);
 })();

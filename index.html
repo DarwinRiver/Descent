@@ -41,7 +41,13 @@
       <div id="slots"></div>
       <div class="row">
         <button id="add-robot">Add robot</button>
-        <span class="muted">Up to 4 robots race side by side, each in its own copy of the same dungeon.</span>
+        <label for="mode">Play</label>
+        <select id="mode">
+          <option value="race">Race: each robot in its own copy of the dungeon</option>
+          <option value="shared">Shared: every robot in one dungeon</option>
+        </select>
+        <label id="rivals-label" title="In a shared dungeon, robots' shots hit other robots, and what a destroyed robot carried stays where it fell."><input id="rivals" type="checkbox"> Rivals: robots can shoot each other</label>
+        <span class="muted">Up to 4 robots. In a race they can't meet; in a shared dungeon they play the same levels at once, competing for the same loot, Shops and shafts.</span>
       </div>
       <div class="row">
         <button id="launch" class="primary big">Launch</button>
@@ -59,6 +65,33 @@
         <span class="muted"><strong>Run trials</strong> on a robot plays it on these seeds and compares it, seed by seed, with its previous version. Keep the phrase while you improve your robot.</span>
       </div>
       <section id="trials" hidden></section>
+
+      <details id="tournament" class="reference">
+        <summary>Class tournament: rank every robot in a class</summary>
+        <div class="reference-body">
+          <p>Add every student's robot (their <code>.py</code> or <code>.js</code> files, or their robot cards: pick many at once), type the seeds, and run. Every robot plays the same dungeons, one at a time, and they're ranked by average score. The same seeds always make the same dungeons, so the tournament can be run again; the <strong>Dungeon</strong> setting above picks normal or calm dungeons.</p>
+          <div class="row">
+            <label class="button" title="Robot files (.py, .js) or robot card images; pick several at once">Add robot files or cards<input id="tour-files" type="file" multiple accept=".js,.py,.txt,.png,.jpg,.jpeg,.webp,image/*" hidden></label>
+            <button id="tour-add-slots">Add the workshop's robots</button>
+            <button id="tour-clear" class="danger">Remove all</button>
+          </div>
+          <div id="tour-entries"></div>
+          <div class="row seed-row">
+            <label for="tour-phrase">Seeds</label>
+            <input id="tour-phrase" type="text" spellcheck="false" autocomplete="off">
+            <button id="tour-new-phrase" title="New seeds">New</button>
+            <select id="tour-count" aria-label="How many seeds">
+              <option value="10" selected>10 seeds</option>
+              <option value="25">25 seeds</option>
+              <option value="50">50 seeds</option>
+            </select>
+            <button id="tour-run" class="primary">Run the tournament</button>
+            <button id="tour-stop" class="danger" hidden>Stop</button>
+            <span id="tour-status" class="muted"></span>
+          </div>
+          <div id="tour-results"></div>
+        </div>
+      </details>
 
       <details id="scrolls" class="reference">
         <summary>Scrolls: what each new depth teaches</summary>
@@ -119,6 +152,8 @@
           </table>
           <h4>Depth bands and Wardens</h4>
           <p><strong>Upper Workings</strong> (1–5), <strong>Flooded Vaults</strong> (6–10, from the Water challenge at 9: <strong>Water</strong> <code>~</code> takes twice as long to cross, and doubles EM damage to a robot standing in it, unless it has an <strong>Insulated Hull</strong>, which also stops Shock Plates), <strong>The Foundry</strong> (11–15, from the Heat challenge at 15: a <strong>Vent</strong> <code>^</code> burns whatever stands on it every 50 ticks for 6 thermal; a <strong>Charging Pad</strong> <code>=</code> charges 2 energy a tick, 1,500 in all), <strong>Data Crypts</strong> (16–20: more vaults and traps), and <strong>The Deep</strong> (21+: all of it, and every monster). Each band has its own treasure; monsters arrive with their challenges (Leech Drones drain energy, Mimics pose as treasure, Brood Mothers spawn Rust Mites, Slag Golems are immune to Thermal, Wisps are cloaked unless you carry a Sensor, Archive Spiders lay traps), as do new weapons (Arc Welder, Pulse Cannon, Plasma Lance). On each Station level a <strong>Warden</strong> guards the Drop Shaft (The Foreman, The Teller, Crucible, The Archivist; two Echoes from Depth 25): beat it for a Warden Core and a rare device, or slip past it and Descend. Read each one's program in the Bestiary. In a calm dungeon there are no monsters or Wardens, and Vents don't fire.</p>
+          <h4>Shared dungeons</h4>
+          <p>With <strong>Play: Shared</strong>, every robot plays the same dungeon at once, on one clock: the same levels, loot, Shops, Stations and monsters. Loot one robot takes is gone for the others, monsters attack whichever robot they see, and robots can stand on the same tile. <code>myData.shared</code> is true; <code>myData.myID</code> is your number and <code>myData.robots[i]</code> is robot <code>i</code> as you last saw it on this level (<code>name</code>, <code>pos</code>, <code>stats</code>, <code>loot</code>, <code>lastSeen</code>), or null: you see other robots by scanning, or right next to you. <code>otherRobots(myData)</code> lists them, nearest first. Robots hear each other's noises. With <strong>Rivals</strong> on (<code>myData.rivals</code>), <code>Attack</code> hits robots as it hits monsters, and <code>duel(myData, robot)</code> says who would win; a robot that is destroyed or stranded leaves what it carried where it stopped. See the Raider sample. A level nobody is on stands still until a robot arrives.</p>
           <h4>myData</h4>
           <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>band</code> (1–5) and <code>bandName</code>, <code>challenge</code> (the title of the challenge that starts on this depth, or null), <code>scrolls</code> (ids of the scrolls found so far), <code>wardens</code> (who guards this level's shaft), <code>pads</code> (Charging Pads you've seen: <code>pos</code>, <code>charge</code>), <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>warden</code>, <code>immune</code> (elements: 0 Kinetic, 1 Thermal, 2 EM), <code>drain</code>, <code>cloaked</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, <code>traps</code> (those you've found: <code>pos</code>, <code>kind</code>, <code>sprung</code>), <code>mines</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
           <p><strong>Noise.</strong> Moving (heavier robots are louder), scanning, shooting and descending make noise; monsters hear it and come looking. You hear monsters move nearby. A noise within 4 tiles or a hit wakes a waiting robot.</p>
@@ -136,6 +171,7 @@
             <tr><td><code>energyTo(myData, pos)</code>, <code>energyToStation(myData)</code></td><td>Energy estimates.</td></tr>
             <tr><td><code>canAfford(myData, pos, extraBulk, margin, spare)</code></td><td>Can you go there and still reach the next Station?</td></tr>
             <tr><td><code>shouldMoveOn(myData, margin, spare)</code></td><td>Time to stop exploring and head on?</td></tr>
+            <tr><td><code>otherRobots(myData, maxAge)</code></td><td>In a shared dungeon: the other robots on this level you've seen, nearest first, with <code>loot</code> (unequipped items carried), <code>age</code> and <code>distance</code>.</td></tr>
             <tr><td><code>knownMonsters(myData, maxAge)</code></td><td>Monsters you've seen in the last <code>maxAge</code> ticks, nearest first, with <code>age</code> and <code>distance</code>.</td></tr>
             <tr><td><code>threat(myData, monster)</code></td><td><code>{ reach, harmless, ... }</code>: how dangerous it is to you.</td></tr>
             <tr><td><code>defend(myData, maxAge)</code></td><td>Shoots the nearest monster you can hit, if any. An action or null.</td></tr>

@@ -381,6 +381,18 @@ function knownMonsters(myData, maxAge = Infinity) {
         .map((m) => ({ ...m, age: m.lastSeen - myData.gameTime, distance: Math.hypot(m.pos.x - at.x, m.pos.y - at.y) }))
         .sort((a, b) => a.distance - b.distance);
 }
+/**
+ * In a shared dungeon: the other robots on this level you've seen, seen
+ * within maxAge ticks, nearest first. Each has name, pos, stats, loot (how
+ * many unequipped items it carries), age and distance. Empty when you're alone.
+ */
+function otherRobots(myData, maxAge = Infinity) {
+    const at = here(myData);
+    return (myData.robots || [])
+        .filter((r, i) => r && i !== myData.myID && r.isAlive && r.pos && r.lastSeen - myData.gameTime <= maxAge)
+        .map((r) => ({ ...r, age: r.lastSeen - myData.gameTime, distance: Math.hypot(r.pos.x - at.x, r.pos.y - at.y) }))
+        .sort((a, b) => a.distance - b.distance);
+}
 /** The longest range of your equipped weapons (0 with none). */
 function weaponRange(myData) { return me(myData).stats.range || 0; }
 /** True if a shot at target would reach it (an equipped weapon's range, nothing in the way as far as you know). */
@@ -767,6 +779,6 @@ function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], up
 const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
-    knownMonsters, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
+    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
     goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
     trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, sellLoot, shopPick, visitShop];

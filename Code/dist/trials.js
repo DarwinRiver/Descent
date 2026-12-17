@@ -125,3 +125,41 @@ async function runTrials(code, name, seeds, onProgress, shouldStop = () => false
     await Promise.all(Array.from({ length: Math.min(TRIAL_LANES, seeds.length) }, lane));
     return results;
 }
+/** The ranking: highest average score first. Robots that couldn't play come last. */
+function rankTournament(entries) {
+    const rows = entries.map(e => {
+        const played = e.results.filter(r => r);
+        const sum = played.length ? summarize(played) : { mean: 0, error: 0, depth: 0, wealth: 0, endings: new Map() };
+        return {
+            rank: 0, name: e.name, designer: e.designer, file: e.file,
+            mean: sum.mean, error: sum.error, depth: sum.depth, wealth: sum.wealth, endings: sum.endings,
+            programErrors: played.reduce((s, r) => s + r.errors, 0),
+            firstError: e.error || (played.find(r => r.firstError)?.firstError ?? ''),
+            played: played.length,
+        };
+    });
+    rows.sort((a, b) => (b.played > 0 ? 1 : 0) - (a.played > 0 ? 1 : 0) || b.mean - a.mean || b.depth - a.depth);
+    rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].mean === r.mean && rows[i - 1].played === r.played ? rows[i - 1].rank : i + 1; });
+    return rows;
+}
+function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+/** The ranking as CSV, one row per robot. */
+function tournamentCSV(rows) {
+    const head = ['rank', 'robot', 'designer', 'file', 'average score', 'uncertainty', 'average depth', 'average banked', 'expeditions', 'stranded', 'destroyed', 'program stopped', 'out of time', 'program errors', 'first error'];
+    const lines = rows.map(r => [r.rank, r.name, r.designer, r.file, Math.round(r.mean), Math.round(r.error), r.depth.toFixed(1), Math.round(r.wealth), r.played,
+        r.endings.get('stranded') || 0, r.endings.get('destroyed') || 0, r.endings.get('halted') || 0, r.endings.get('time') || 0, r.programErrors, r.firstError]);
+    return [head, ...lines].map(l => l.map(csvCell).join(',')).join('\n') + '\n';
+}
+/** Every expedition as CSV, one row per robot and seed. */
+function expeditionsCSV(entries) {
+    const head = ['robot', 'designer', 'seed', 'depth', 'banked', 'score', 'ended', 'how it ended', 'program errors'];
+    const lines = [];
+    for (const e of entries)
+        for (const r of e.results)
+            if (r)
+                lines.push([e.name, e.designer, r.seed, r.depth, r.wealth, r.score, r.ended, r.text, r.errors]);
+    return [head, ...lines].map(l => l.map(csvCell).join(',')).join('\n') + '\n';
+}

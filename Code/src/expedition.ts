@@ -5,7 +5,10 @@
  * next turn comes when the action's time is up.
  *
  * A Race runs several expeditions on the same seed, side by side: each robot
- * has its own copy of the dungeon, so they never meet.
+ * has its own copy of the dungeon (its own World), so they never meet. In a
+ * shared dungeon, several expeditions share one World: the same levels,
+ * loot, monsters and clock, and they can see (and, with rivals on, shoot)
+ * each other.
  */
 
 interface BotDecision {
@@ -24,8 +27,91 @@ type EndReason = 'stranded' | 'destroyed' | 'halted' | 'time';
 
 interface LogEntry { time: number, text: string }
 interface FeedEntry { time: number, text: string, kind: 'depth' | 'bank' | 'find' | 'station' | 'end' | 'fight' | 'trap' | 'device' | 'shop' | 'scroll' }
-interface Noise { x: number, y: number, time: number, loudness: number, source: number }   // source: -1 for the robot, else a monster's id
-interface Shot { from: Vector, to: Vector, time: number, hit: boolean, byRobot: boolean }
+interface Noise { x: number, y: number, time: number, loudness: number, source: number }   // source: a monster's id, or -1 - i for robot i
+interface Shot { from: Vector, to: Vector, time: number, hit: boolean, byRobot: boolean, robot?: number }   // robot: which robot fired it
+
+/** One depth of a dungeon: its level, the monsters on it, and what's going on there. */
+interface Floor {
+    depth: number;
+    level: Level;
+    monsters: Monster[];
+    noises: Noise[];
+    shots: Shot[];
+}
+
+/**
+ * The dungeon one or more robots play in. A solo expedition (or a robot in a
+ * Race) has a dungeon of its own; a shared dungeon has several robots, one
+ * clock, and runs every monster turn itself (step()).
+ */
+class World {
+    seed: number;
+    calm: boolean;
+    rivals: boolean;          // shared dungeons: robots' shots hit other robots
+    floors = new Map<number, Floor>();
+    robots: Expedition[] = [];
+
+    constructor(seedText: string, options: { calm?: boolean, rivals?: boolean } = {}) {
+        this.seed = hashSeed(seedText);
+        this.calm = !!options.calm;
+        this.rivals = !!options.rivals;
+    }
+
+    get shared() { return this.robots.length > 1; }
+
+    /** The floor at this depth, made the first time a robot arrives. */
+    floor(depth: number): Floor {
+        let f = this.floors.get(depth);
+        if (!f) {
+            const level = new Level(this.seed, depth);
+            if (this.calm) { level.traps = []; level.guards = []; }
+            f = { depth, level, monsters: this.calm ? [] : spawnMonsters(level, this.seed, depth), noises: [], shots: [] };
+            this.floors.set(depth, f);
+        }
+        return f;
+    }
+
+    /** The robots still playing on this depth. */
+    robotsOn(depth: number): Expedition[] { return this.robots.filter(r => !r.ended && r.depth === depth); }
+
+    /** The tick of the next robot turn (a shared dungeon's clock). */
+    get time(): number {
+        const alive = this.robots.filter(r => !r.ended);
+        return alive.length ? Math.min(...alive.map(r => r.robotReady)) : Math.max(0, ...this.robots.map(r => r.time));
+    }
+
+    get ended(): boolean { return this.robots.every(r => !!r.ended); }
+
+    /**
+     * A shared dungeon's turn: every monster turn (on floors with robots on
+     * them) that comes before the next robot turn, then that robot's turn.
+     */
+    async step() {
+        const alive = this.robots.filter(r => !r.ended);
+        if (!alive.length) return;
+        let next = alive[0];
+        for (const r of alive) if (r.robotReady < next.robotReady) next = r;
+        for (;;) {
+            let m: Monster | null = null, host: Expedition | null = null;
+            for (const f of this.floors.values()) {
+                const here = this.robotsOn(f.depth);
+                if (!here.length) continue;
+                for (const o of f.monsters) if (o.alive && o.ready < next.robotReady && (!m || o.ready < m.ready)) { m = o; host = here[0]; }
+            }
+            if (!m || !host) break;
+            for (const r of this.robots) if (!r.ended) r.time = m.ready;
+            host.monsterTurn(m);
+            if (next.ended) return;
+        }
+        for (const r of this.robots) if (!r.ended && r !== next) r.time = next.robotReady;
+        await next.step();
+    }
+
+    /** Runs a shared dungeon until every robot's expedition has ended, or until `untilTick`. */
+    async run(untilTick: number = Infinity) {
+        while (!this.ended && this.time < untilTick) await this.step();
+    }
+}
 
 interface LevelRecord {
     depth: number;
@@ -47,7 +133,9 @@ class Expedition {
     bot: Bot;
     rules: Rules = DescentRules;
 
-    level!: Level;
+    dungeon: World;
+    index = 0;                // its number in the dungeon (myData.myID)
+    colour = '';              // how the arena draws it (set by the arena)
     depth = 0;
     time = 0;                 // ticks since the start: the time of the turn being played (the robot's or a monster's)
     robotReady = 0;           // the tick of the robot's next turn
@@ -67,11 +155,9 @@ class Expedition {
     lastScanPos: Vector | null = null;
     lastScanTime: number | null = null;   // game time of the last scan on this level
 
-    // Monsters on the current level, and what the robot knows of them.
-    monsters: Monster[] = [];
+    // What the robot knows of the monsters (and other robots) on the current level.
     knownMonsters = new Map<number, any>();
-    noises: Noise[] = [];
-    shots: Shot[] = [];
+    knownRobots = new Map<number, any>();
     lastHit: any = null;
     slowedThisAction = false;
     killer = '';
@@ -83,6 +169,7 @@ class Expedition {
     lastReactive = -Infinity;            // when Reactive Armor last halved a hit
     hazardTime = 0;                      // the tick terrain (Vents) was last checked up to
     wardensBeaten: string[] = [];        // Wardens destroyed
+    robotsBeaten: string[] = [];         // rival robots destroyed (shared dungeons, rivals on)
     used: { [name: string]: number } = {};   // devices used, by name
     recentMoves: { from: Vector, to: Vector, start: number, end: number }[] = [];   // the last few steps, for drawing the robot between tiles
 
@@ -102,17 +189,34 @@ class Expedition {
 
     calm: boolean;            // a calm dungeon: no monsters and no traps (the layout and loot are the same)
 
-    constructor(name: string, seedText: string, bot: Bot, options: { calm?: boolean } = {}) {
+    constructor(name: string, seedText: string, bot: Bot, options: { calm?: boolean, dungeon?: World } = {}) {
         this.name = name;
-        this.calm = !!options.calm;
+        this.dungeon = options.dungeon || new World(seedText, { calm: options.calm });
+        this.calm = this.dungeon.calm;
+        this.index = this.dungeon.robots.length;
+        this.dungeon.robots.push(this);
         this.seedText = seedText;
-        this.seed = hashSeed(seedText);
+        this.seed = this.dungeon.seed;
         this.bot = bot;
         this.energy = this.rules.maxEnergy;
         // The starting kit, equipped (monsters bite from Depth 3).
         this.items = ['Blaster', 'Scanner', 'Armor'].map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
         this.enterLevel(1);
     }
+
+    // The current floor: its level, monsters, noises and shots (shared with other robots in a shared dungeon).
+    get floor(): Floor { return this.dungeon.floor(this.depth); }
+    get level(): Level { return this.floor.level; }
+    get monsters(): Monster[] { return this.floor.monsters; }
+    set monsters(list: Monster[]) { this.floor.monsters = list; }
+    get noises(): Noise[] { return this.floor.noises; }
+    get shots(): Shot[] { return this.floor.shots; }
+    /** Its noises are marked with this source. */
+    get noiseSource() { return -1 - this.index; }
+    /** The other robots still playing on this level (none outside a shared dungeon). */
+    others(): Expedition[] { return this.dungeon.robotsOn(this.depth).filter(r => r !== this); }
+    /** Every robot still playing on this level, this one included (unless it has ended). */
+    floorRobots(): Expedition[] { return this.dungeon.robotsOn(this.depth); }
 
     get gameTime() { return this.rules.duration - this.time; }
     get deepest() { return this.depth; }
@@ -176,9 +280,10 @@ class Expedition {
 
     enterLevel(depth: number, fell: boolean = false) {
         this.recentMoves = [];
-        if (this.level) this.leaveLevel();
+        if (this.depth > 0) this.leaveLevel();
+        const fresh = !this.dungeon.floors.has(depth);
+        const empty = this.dungeon.robotsOn(depth).length === 0;
         this.depth = depth;
-        this.level = new Level(this.seed, depth);
         this.stationVisited = false;
         const n = this.level.size;
         this.tileMap = Array.from({ length: n }, () => new Array(n).fill(-1));
@@ -191,12 +296,12 @@ class Expedition {
         if (this.rules.surveyShowsMap) this.tileMap = this.level.tiles.map(col => col.slice());
         this.pos = fell ? this.level.pitLanding() : new Vector(this.level.landing.x, this.level.landing.y);
         this.knownTraps = new Set();
-        if (this.calm) { this.level.traps = []; this.level.guards = []; }
-        this.monsters = this.calm ? [] : spawnMonsters(this.level, this.seed, depth);
-        for (const m of this.monsters) m.ready = this.robotReady + 1 + Math.floor(m.random() * (m.stats.bulk + 1));
+        // Monsters wake when the first robot arrives (in a shared dungeon,
+        // a level nobody is on stands still until someone comes).
+        if (fresh) for (const m of this.monsters) m.ready = this.robotReady + 1 + Math.floor(m.random() * (m.stats.bulk + 1));
+        else if (empty) for (const m of this.monsters) if (m.alive) m.ready = Math.max(m.ready, this.robotReady + 1 + Math.floor(m.random() * (m.stats.bulk + 1)));
         this.knownMonsters = new Map();
-        this.noises = [];
-        this.shots = [];
+        this.knownRobots = new Map();
         this.seeOwnTile();
         this.levels.push({ depth, arrived: this.time, left: -1, explored: 0, taken: 0, leftBehind: 0, seenLeftBehind: 0, energyIn: this.energy, monsters: this.monsters.length, kills: 0 });
         if (depth > 1) this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ` (Station level${this.level.wardens.length ? `, guarded by ${this.level.wardens.join(' and ')}` : ''})` : ''}`, 'depth');
@@ -277,7 +382,7 @@ class Expedition {
         base.bulk = this.rules.baseBulk; base.maxCarry = this.rules.maxCarry; base.maxEquip = this.rules.maxEquip;
         base.maxEnergy = this.rules.maxEnergy; base.permissiveTerrain = WALKABLE.slice();
         const me = {
-            robotID: 0,
+            robotID: this.index,
             name: this.name,
             isAlive: !this.ended,
             pos: { x: this.pos.x, y: this.pos.y },
@@ -299,9 +404,12 @@ class Expedition {
             maxEnergy: stats.maxEnergy,
             drain: this.drain,
             mapSize: { x: this.level.size, y: this.level.size },
-            myID: 0,
-            robotCount: 1,
-            robots: [me],
+            myID: this.index,
+            robotCount: this.dungeon.robots.length,
+            // Robot i is robots[i]: yourself, the other robots on this level you've seen, or null.
+            robots: this.dungeon.robots.map((r, i) => i === this.index ? me : this.knownRobots.get(i) || null),
+            shared: this.dungeon.shared,
+            rivals: this.dungeon.shared && this.dungeon.rivals,
             tiles: TILES,
             tileMap: this.tileMap,
             itemMap: this.itemMap,
@@ -341,8 +449,8 @@ class Expedition {
     /** Asks the program for an action and carries it out. */
     async step() {
         if (this.ended) return;
-        // Monster turns that come before the robot's next one.
-        this.runMonsters();
+        // Monster turns that come before the robot's next one (a shared dungeon runs them itself).
+        if (!this.dungeon.shared) this.runMonsters();
         if (this.ended) return;
         this.time = this.robotReady;
         this.terrain();
@@ -509,7 +617,7 @@ class Expedition {
         this.pos = next;
         this.recentMoves.push({ from, to: next, start, end: this.robotReady });
         if (this.recentMoves.length > 4) this.recentMoves.shift();
-        this.makeNoise(this.pos, (this.rules.noiseMove + this.actionTime() / 4) * this.noiseFactor(), -1);
+        this.makeNoise(this.pos, (this.rules.noiseMove + this.actionTime() / 4) * this.noiseFactor(), this.noiseSource);
         this.seeOwnTile();
         this.addLog(`Moves to (${next.x}, ${next.y})`);
         this.stepOnto();
@@ -525,7 +633,7 @@ class Expedition {
         this.addFeed(`Set off a ${trap.kind} on Depth ${this.depth}`, 'trap');
         if (trap.kind === 'Alarm') {
             this.addLog(`Steps on an Alarm: it wails (heard ${r.alarmNoise} tiles away)`);
-            this.makeNoise(this.pos, r.alarmNoise, -1);
+            this.makeNoise(this.pos, r.alarmNoise, this.noiseSource);
         } else if (trap.kind === 'Snare') {
             this.addLog(`Caught in a Snare for ${r.snareTicks} ticks`);
             this.robotReady += r.snareTicks;
@@ -589,7 +697,9 @@ class Expedition {
             if (info.isAlive && visible[info.pos.x][info.pos.y] > 0 && !this.monsters[id].pos.isEqualTo(new Vector(info.pos.x, info.pos.y))) info.pos = null;
         }
         for (const [id, info] of this.knownMonsters) if (!info.pos) this.knownMonsters.delete(id);
-        this.makeNoise(this.pos, this.rules.noiseScan, -1);
+        for (const r of this.others()) if (visible[r.pos.x][r.pos.y] > 0) this.seeRobot(r);
+        for (const [i, info] of this.knownRobots) if (visible[info.pos.x][info.pos.y] > 0 && !this.others().some(r => r.index === i && r.pos.x === info.pos.x && r.pos.y === info.pos.y)) this.knownRobots.delete(i);
+        this.makeNoise(this.pos, this.rules.noiseScan, this.noiseSource);
         const seen = this.monsters.filter(m => m.alive && visible[m.pos.x][m.pos.y] > 0 && this.knownMonsters.has(m.id) && this.knownMonsters.get(m.id).lastSeen === this.gameTime).length;
         this.addLog(seen ? `Scans the area: ${seen} monster${seen > 1 ? 's' : ''} in sight` : 'Scans the area');
     }
@@ -716,7 +826,7 @@ class Expedition {
         if (!this.pos.isEqualTo(this.level.shaft)) return this.fail('descend', 'not on a Drop Shaft');
         const duration = this.rules.descendFactor * this.actionTime();
         if (!this.spend('descend', duration, duration, 'descend')) return;
-        this.makeNoise(this.pos, this.rules.noiseDescend, -1);
+        this.makeNoise(this.pos, this.rules.noiseDescend, this.noiseSource);
         this.addLog(`Descends to Depth ${this.depth + 1}`);
         this.enterLevel(this.depth + 1);
     }
@@ -866,7 +976,7 @@ class Expedition {
             case 'Decoy': {
                 const at = target && this.pos.getDistanceTo(target) <= r.decoyRange + 0.5 ? target : this.pos;
                 this.consume(item);
-                this.makeNoise(at, r.decoyNoise, -1);
+                this.makeNoise(at, r.decoyNoise, this.noiseSource);
                 this.addLog(`Throws a Decoy to (${at.x}, ${at.y}): it makes a racket`);
                 return;
             }
@@ -880,8 +990,8 @@ class Expedition {
             case 'EMP Charge': {
                 const hit = this.monsters.filter(m => m.alive && this.pos.getDistanceTo(m.pos) <= r.empRange + 0.5);
                 this.consume(item);
-                this.makeNoise(this.pos, r.noiseAttack, -1);
-                this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: new Vector(this.pos.x, this.pos.y), time: this.time, hit: hit.length > 0, byRobot: true });
+                this.makeNoise(this.pos, r.noiseAttack, this.noiseSource);
+                this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: new Vector(this.pos.x, this.pos.y), time: this.time, hit: hit.length > 0, byRobot: true, robot: this.index });
                 this.addLog(`Sets off an EMP Charge: ${hit.length} monster${hit.length === 1 ? '' : 's'} caught`);
                 for (const m of hit) {
                     this.see(m);
@@ -909,7 +1019,7 @@ class Expedition {
                 this.recentMoves.push({ from, to: target, start: this.time, end: this.robotReady });
                 if (this.recentMoves.length > 4) this.recentMoves.shift();
                 this.used[item.name] = (this.used[item.name] || 0) + 1;
-                this.makeNoise(this.pos, this.rules.noiseMove * this.noiseFactor(), -1);
+                this.makeNoise(this.pos, this.rules.noiseMove * this.noiseFactor(), this.noiseSource);
                 this.seeOwnTile();
                 this.addLog(`Grapples to (${target.x}, ${target.y})`);
                 this.stepOnto();
@@ -935,12 +1045,17 @@ class Expedition {
         if (firing.length === 0) return this.fail('attack', `out of range (${weapons.map(w => `${w.name} reaches ${w.stats.range}`).join(', ')})`);
         const duration = this.actionTime();
         if (!this.spend('attack', duration, duration + firing.reduce((s, w) => s + w.stats.shotEnergy, 0), 'fight')) return;
-        this.makeNoise(this.pos, this.rules.noiseAttack * this.noiseFactor(), -1);
+        this.makeNoise(this.pos, this.rules.noiseAttack * this.noiseFactor(), this.noiseSource);
         const attack = [0, 0, 0];
         for (const w of firing) for (let e = 0; e < 3; e++) attack[e] += w.stats.attack[e];
         const pierce = firing.find(w => w.name === 'Railgun');
-        const shot = this.traceShot(this.pos, target, -1, pierce ? 2 : 1);
-        this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: shot.end, time: this.time, hit: shot.hits.length > 0, byRobot: true });
+        const shot = this.traceShot(this.pos, target, this.noiseSource, pierce ? 2 : 1);
+        this.shots.push({ from: new Vector(this.pos.x, this.pos.y), to: shot.end, time: this.time, hit: shot.hits.length > 0 || !!shot.robotHit, byRobot: true, robot: this.index });
+        if (shot.robotHit) {
+            this.addLog(`Fires at ${shot.robotHit.name}`);
+            shot.robotHit.hitByRobot(this, attack);
+            return;
+        }
         if (shot.hits.length === 0) {
             this.lastAction = { command: 'attack', status: 'missed', reason: shot.blockedBy ? `blocked by ${shot.blockedBy}` : 'missed', time: this.gameTime };
             this.addLog(`Fires at (${target.x}, ${target.y}) and misses${shot.blockedBy ? ` (blocked by ${shot.blockedBy})` : ''}`);
@@ -953,17 +1068,23 @@ class Expedition {
         });
     }
 
-    /** Follows a shot from `from` to `to` until it has hit `count` creatures, or a wall. */
-    traceShot(from: Vector, to: Vector, shooter: number, count: number): { hits: Monster[], robotHit: boolean, end: Vector, blockedBy: string } {
+    /**
+     * Follows a shot from `from` to `to` until it has hit `count` creatures, or a wall.
+     * `shooter` is a monster's id, or a robot's noise source (-1 - i). Monsters'
+     * shots hit robots; robots' shots hit other robots only with rivals on.
+     */
+    traceShot(from: Vector, to: Vector, shooter: number, count: number): { hits: Monster[], robotHit: Expedition | null, end: Vector, blockedBy: string } {
+        const robots = this.floorRobots().filter(r => r.noiseSource !== shooter && (shooter >= 0 || this.dungeon.rivals));
         const trace = (line: Vector[]) => {
             const hits: Monster[] = [];
-            let robotHit = false, end = from, blockedBy = '';
+            let robotHit: Expedition | null = null, end = from, blockedBy = '';
             for (const p of line) {
                 if (p.x < 0 || p.y < 0 || p.x >= this.level.size || p.y >= this.level.size) break;
                 end = p;
                 const m = this.monsterAt(p.x, p.y);
+                const robot = robots.find(r => p.isEqualTo(r.pos));
                 if (m && m.id !== shooter) { hits.push(m); if (hits.length >= count) break; }
-                else if (shooter >= 0 && p.isEqualTo(this.pos)) { robotHit = true; break; }
+                else if (robot && hits.length === 0) { robotHit = robot; break; }
                 if (!TILES[this.level.tiles[p.x][p.y]].transparent) { blockedBy = TILES[this.level.tiles[p.x][p.y]].name; break; }
             }
             return { hits, robotHit, end, blockedBy };
@@ -1039,6 +1160,37 @@ class Expedition {
         }
     }
 
+    /** A rival robot's shot (shared dungeons with rivals on). */
+    hitByRobot(shooter: Expedition, attack: number[]) {
+        const damage = this.damageAfterShields(attack, this.stats().shield);
+        const total = damage.reduce((s, d) => s + d, 0);
+        shooter.seeRobot(this);
+        this.seeRobot(shooter);
+        this.lastHit = {
+            time: this.gameTime, attackerID: shooter.index, kind: 'Robot', robot: shooter.name,
+            from: { x: shooter.pos.x, y: shooter.pos.y },
+            direction: compassDirection(this.pos, shooter.pos), damage: total,
+        };
+        if (this.waiting && !this.waiting.wokenBy) { this.waiting.wokenBy = `a hit from ${shooter.name}`; this.robotReady = Math.min(this.robotReady, this.time + 1); }
+        this.absorb(damage, shooter.name, shooter.name);
+        if (this.ended) {
+            shooter.robotsBeaten.push(this.name);
+            shooter.addFeed(`Destroyed ${this.name} on Depth ${this.depth}`, 'fight');
+        }
+    }
+
+    /** The robot learns where another robot is now. */
+    seeRobot(r: Expedition) {
+        const stats = r.stats();
+        this.knownRobots.set(r.index, {
+            robotID: r.index, name: r.name, isAlive: !r.ended,
+            pos: { x: r.pos.x, y: r.pos.y },
+            stats: { bulk: stats.bulk, armor: stats.armor, maxArmor: stats.maxArmor, attack: stats.attack.slice(), shield: stats.shield.slice(), range: stats.range, scanRange: stats.scanRange },
+            loot: r.items.filter(i => !i.isEquipped).length,
+            lastSeen: this.gameTime,
+        });
+    }
+
     /** Damage from a trap: shields count, as for a hit. */
     damageRobot(attack: number[], what: string) {
         this.absorb(this.damageAfterShields(attack, this.stats().shield), what, what.replace(/^an? /, ''));
@@ -1068,6 +1220,9 @@ class Expedition {
 
     // ------------------------------------------------------------- monsters
 
+    /** A robot still playing on this tile of this level, if any. */
+    robotAt(p: Vector): Expedition | null { return this.floorRobots().find(r => r.pos.isEqualTo(p)) || null; }
+
     monsterAt(x: number, y: number): Monster | null {
         for (const m of this.monsters) if (m.alive && m.pos.x === x && m.pos.y === y) return m;
         return null;
@@ -1094,6 +1249,7 @@ class Expedition {
     /** Monsters right next to the robot are noticed without a scan. */
     feelNearby() {
         for (const m of this.monsters) if (m.alive && this.pos.getDistanceTo(m.pos) <= this.rules.feelDistance) this.see(m);
+        for (const r of this.others()) if (this.pos.getDistanceTo(r.pos) <= this.rules.feelDistance) this.seeRobot(r);
     }
 
     monsterMap(): number[][] {
@@ -1105,9 +1261,11 @@ class Expedition {
     makeNoise(at: Vector, loudness: number, source: number) {
         this.noises.push({ x: at.x, y: at.y, time: this.time, loudness, source });
         if (this.noises.length > 400) this.noises.splice(0, 100);
-        if (source >= 0 && this.waiting && !this.waiting.wokenBy && this.pos.getDistanceTo(at) <= Math.min(loudness, this.rules.wakeNoiseDistance)) {
-            this.waiting.wokenBy = 'a noise close by';
-            this.robotReady = Math.min(this.robotReady, this.time + 1);
+        for (const r of this.floorRobots()) {
+            if (source !== r.noiseSource && r.waiting && !r.waiting.wokenBy && r.pos.getDistanceTo(at) <= Math.min(loudness, r.rules.wakeNoiseDistance)) {
+                r.waiting.wokenBy = 'a noise close by';
+                r.robotReady = Math.min(r.robotReady, r.time + 1);
+            }
         }
     }
 
@@ -1123,7 +1281,7 @@ class Expedition {
         for (let i = this.noises.length - 1; i >= 0; i--) {
             const n = this.noises[i];
             if (this.time - n.time > this.rules.noiseMemory) break;
-            if (n.source >= 0 && this.pos.getDistanceTo(new Vector(n.x, n.y)) <= n.loudness) out.push(this.noiseReport(n));
+            if (n.source !== this.noiseSource && this.pos.getDistanceTo(new Vector(n.x, n.y)) <= n.loudness) out.push(this.noiseReport(n));
         }
         return out;
     }
@@ -1142,12 +1300,21 @@ class Expedition {
     /** What a monster knows: its own senses only. */
     monsterView(m: Monster) {
         const sees = (p: Vector) => m.pos.getDistanceTo(p) <= m.stats.scanRange + 0.5 && clearLine(this.level.tiles, TILES, m.pos, p);
-        const robotSeen = sees(this.pos);
+        // The robots it can see, nearest first; `robot` is the nearest.
+        const seenRobots = this.floorRobots().filter(r => sees(r.pos)).sort((a, b) => m.pos.getDistanceTo(a.pos) - m.pos.getDistanceTo(b.pos));
+        const describe = (r: Expedition) => {
+            const st = r.stats();
+            return {
+                id: r.index, pos: { x: r.pos.x, y: r.pos.y },
+                stats: { bulk: st.bulk, armor: st.armor, attack: st.attack, shield: st.shield, range: st.range },
+                loot: r.items.filter(i => !i.isEquipped).length,
+            };
+        };
         const noises = [];
         for (let i = this.noises.length - 1; i >= 0; i--) {
             const n = this.noises[i];
             if (this.time - n.time > this.rules.noiseMemory) break;
-            if (n.source === -1 && m.pos.getDistanceTo(new Vector(n.x, n.y)) <= n.loudness * m.hearing / 5) noises.push(this.noiseReport(n));
+            if (n.source < 0 && m.pos.getDistanceTo(new Vector(n.x, n.y)) <= n.loudness * m.hearing / 5) noises.push(this.noiseReport(n));
         }
         const itemsInSight = [];
         const r = m.stats.scanRange;
@@ -1157,21 +1324,17 @@ class Expedition {
                 if (here.length && sees(new Vector(x, y))) for (const item of here) itemsInSight.push({ pos: { x, y }, name: item.name, worth: item.stats.worth, bulk: item.stats.bulk });
             }
         }
-        const robotStats = robotSeen ? this.stats() : null;
         return {
             time: this.gameTime, depth: this.depth, id: m.id, kind: m.kind.name,
             pos: { x: m.pos.x, y: m.pos.y }, home: { x: m.home.x, y: m.home.y },
             stats: { bulk: m.stats.bulk, armor: m.stats.armor, maxArmor: m.maxArmor, attack: m.stats.attack.slice(), shield: m.stats.shield.slice(), range: m.stats.range, sight: m.stats.scanRange, hearing: m.hearing },
             items: m.items.map(i => ({ name: i.name, worth: i.stats.worth })),
-            robot: robotSeen ? {
-                pos: { x: this.pos.x, y: this.pos.y },
-                stats: { bulk: robotStats!.bulk, armor: robotStats!.armor, attack: robotStats!.attack, shield: robotStats!.shield, range: robotStats!.range },
-                loot: this.items.filter(i => !i.isEquipped).length,
-            } : null,
+            robot: seenRobots.length ? describe(seenRobots[0]) : null,
+            robots: seenRobots.map(describe),
             lastHit: m.lastHit,
             noises,
             friends: this.monsters.filter(o => o.alive && o !== m && o.kind === m.kind && sees(o.pos)).map(o => ({ id: o.id, pos: { x: o.pos.x, y: o.pos.y } })),
-            others: this.monsters.filter(o => o.alive && o !== m).map(o => ({ x: o.pos.x, y: o.pos.y })).concat(robotSeen ? [{ x: this.pos.x, y: this.pos.y }] : []),
+            others: this.monsters.filter(o => o.alive && o !== m).map(o => ({ x: o.pos.x, y: o.pos.y })).concat(seenRobots.map(r => ({ x: r.pos.x, y: r.pos.y }))),
             itemsInSight,
             tileMap: this.level.tiles, tiles: TILES, mapSize: { x: this.level.size, y: this.level.size },
             memory: m.memory,
@@ -1205,7 +1368,7 @@ class Expedition {
                 const t = action.target;
                 if (!t) return failed();
                 const next = m.pos.getPathTo(new Vector(Math.round(t.x), Math.round(t.y)))[0];
-                if (!next || next.isEqualTo(m.pos) || !this.level.isWalkable(next.x, next.y) || this.monsterAt(next.x, next.y) || next.isEqualTo(this.pos)) return failed();
+                if (!next || next.isEqualTo(m.pos) || !this.level.isWalkable(next.x, next.y) || this.monsterAt(next.x, next.y) || this.robotAt(next)) return failed();
                 const diagonal = next.x !== m.pos.x && next.y !== m.pos.y;
                 m.pos = next;
                 this.makeNoise(m.pos, this.rules.noiseMove + bulk / 4, m.id);
@@ -1214,7 +1377,7 @@ class Expedition {
                 if (mine >= 0) {
                     this.level.mines.splice(mine, 1);
                     this.makeNoise(next, this.rules.noiseAttack, m.id);
-                    this.shots.push({ from: next, to: next, time: this.time, hit: true, byRobot: true });
+                    this.shots.push({ from: next, to: next, time: this.time, hit: true, byRobot: true, robot: this.index });
                     this.hitMonster(m, [this.rules.mineDamage, 0, 0], next, 'A Mine hits');
                 }
                 return;
@@ -1226,8 +1389,8 @@ class Expedition {
                 if (m.pos.getDistanceTo(target) > m.stats.range + 0.5) return failed();
                 this.makeNoise(m.pos, this.rules.noiseAttack, m.id);
                 const shot = this.traceShot(m.pos, target, m.id, 1);
-                this.shots.push({ from: new Vector(m.pos.x, m.pos.y), to: shot.end, time: this.time, hit: shot.robotHit || shot.hits.length > 0, byRobot: false });
-                if (shot.robotHit) this.hitRobot(m);
+                this.shots.push({ from: new Vector(m.pos.x, m.pos.y), to: shot.end, time: this.time, hit: !!shot.robotHit || shot.hits.length > 0, byRobot: false });
+                if (shot.robotHit) shot.robotHit.hitRobot(m);
                 return done(bulk);
             }
             case 'take': {
@@ -1257,7 +1420,7 @@ class Expedition {
         const spots: Vector[] = [];
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
             const x = near.x + dx, y = near.y + dy;
-            if ((dx || dy) && this.level.isWalkable(x, y) && !this.monsterAt(x, y) && !(this.pos.x === x && this.pos.y === y)) spots.push(new Vector(x, y));
+            if ((dx || dy) && this.level.isWalkable(x, y) && !this.monsterAt(x, y) && !this.robotAt(new Vector(x, y))) spots.push(new Vector(x, y));
         }
         if (!spots.length) return null;
         const p = spots[Math.floor(parent.random() * spots.length)];
@@ -1266,7 +1429,7 @@ class Expedition {
         m.ready = this.time + kind.bulk + 1;
         m.lastTurn = this.time;
         this.monsters.push(m);
-        this.levels[this.levels.length - 1].monsters++;
+        for (const r of this.floorRobots()) r.levels[r.levels.length - 1].monsters++;
         return m;
     }
 
@@ -1286,7 +1449,7 @@ class Expedition {
             const max = name === 'spawn' ? r.broodMax : r.callMax;
             let made = 0;
             for (let i = 0; i < (name === 'call' ? 2 : 1) && children() < max; i++) if (this.addMonster('Rust Mite', m.pos, m)) made++;
-            if (made && this.pos.getDistanceTo(m.pos) <= 10) this.addLog(`${m.called[0].toUpperCase() + m.called.slice(1)} ${name === 'call' ? 'calls' : 'spawns'} ${made} Rust Mite${made > 1 ? 's' : ''}`);
+            for (const r of this.floorRobots()) if (made && r.pos.getDistanceTo(m.pos) <= 10) r.addLog(`${m.called[0].toUpperCase() + m.called.slice(1)} ${name === 'call' ? 'calls' : 'spawns'} ${made} Rust Mite${made > 1 ? 's' : ''}`);
             this.makeNoise(m.pos, 6, m.id);
             return made > 0;
         }
@@ -1298,19 +1461,20 @@ class Expedition {
             if (!lair) return false;
             this.shots.push({ from: c, to: c, time: this.time, hit: true, byRobot: false, flare: true } as any);
             this.makeNoise(c, 6, m.id);
-            if (Math.abs(this.pos.x - c.x) <= 1 && Math.abs(this.pos.y - c.y) <= 1) {
-                this.addLog(`${m.called}'s heat flares around it`);
-                this.see(m);
-                this.damageRobot([0, r.flareDamage, 0], m.called);
+            for (const robot of this.floorRobots()) {
+                if (Math.abs(robot.pos.x - c.x) > 1 || Math.abs(robot.pos.y - c.y) > 1) continue;
+                robot.addLog(`${m.called}'s heat flares around it`);
+                robot.see(m);
+                robot.damageRobot([0, r.flareDamage, 0], m.called);
             }
             return true;
         }
         if (name === 'teleport') {
             if (!target) return false;
             const p = this.level.pedestals.find(q => q.x === Math.round(target.x) && q.y === Math.round(target.y));
-            if (!p || this.monsterAt(p.x, p.y) || this.pos.isEqualTo(p)) return false;
+            if (!p || this.monsterAt(p.x, p.y) || this.robotAt(p)) return false;
             m.pos = new Vector(p.x, p.y);
-            this.knownMonsters.delete(m.id);
+            for (const robot of this.floorRobots()) robot.knownMonsters.delete(m.id);
             return true;
         }
         if (name === 'trap') {
@@ -1320,15 +1484,15 @@ class Expedition {
             return true;
         }
         if (name === 'snatch') {
-            if (m.pos.getDistanceTo(this.pos) > 1.5) return false;
-            const loot = this.items.filter(i => !i.isEquipped);
-            if (loot.length === 0) return false;
+            const victim = this.floorRobots().find(robot => m.pos.getDistanceTo(robot.pos) <= 1.5 && robot.items.some(i => !i.isEquipped));
+            if (!victim) return false;
+            const loot = victim.items.filter(i => !i.isEquipped);
             const item = loot[Math.floor(m.random() * loot.length)];
-            this.items.splice(this.items.indexOf(item), 1);
+            victim.items.splice(victim.items.indexOf(item), 1);
             m.items.push(item);
-            this.see(m);
-            this.addLog(`A ${m.kind.name} snatches its ${item.name} (${item.stats.worth})`);
-            this.addFeed(`A ${m.kind.name} snatched ${item.name} (${item.stats.worth})`, 'fight');
+            victim.see(m);
+            victim.addLog(`A ${m.kind.name} snatches its ${item.name} (${item.stats.worth})`);
+            victim.addFeed(`A ${m.kind.name} snatched ${item.name} (${item.stats.worth})`, 'fight');
             return true;
         }
         return false;
@@ -1354,6 +1518,14 @@ class Expedition {
             text = `Destroyed on Depth ${this.depth}${this.killer ? ` by ${this.killerA}` : ''}${carrying}.`;
         }
         this.ended = { reason, text, time: Math.max(this.time, this.robotReady) };
+        // In a shared dungeon, what it carried stays where it stopped, for anyone to take.
+        if (this.dungeon.shared && (reason === 'destroyed' || reason === 'stranded')) {
+            const loot = this.items.filter(i => !i.isEquipped);
+            if (loot.length) {
+                this.level.items[this.pos.x][this.pos.y].push(...loot);
+                this.items = this.items.filter(i => i.isEquipped);
+            }
+        }
         this.addLog(text);
         this.addFeed(text, 'end');
         this.bot.stop();
@@ -1394,6 +1566,7 @@ class Expedition {
         if (used.length) lines.push(`Devices used: ${used.map(([name, n]) => `${n} ${name}${n > 1 ? 's' : ''}`).join(', ')}.`);
         const sprung = this.feed.filter(f => f.kind === 'trap' && f.text.startsWith('Set off')).length;
         if (sprung) lines.push(`Traps it set off: ${sprung}.`);
+        if (this.robotsBeaten.length) lines.push(`Rival robots it destroyed: ${this.robotsBeaten.join(', ')}.`);
         if (this.trade.sold || this.trade.bought) lines.push(`At Shops it sold ${this.trade.sold} item${this.trade.sold === 1 ? '' : 's'} for ${this.trade.earned} credits and bought ${this.trade.bought} for ${this.trade.spent}${this.credits ? ` (${this.credits} unspent)` : ''}.`);
         if (this.errors) lines.push(`Program errors: ${this.errors} (first: ${this.firstError}).`);
 
@@ -1403,7 +1576,9 @@ class Expedition {
         const carriedBulk = this.items.filter(i => !i.isEquipped).reduce((s, i) => s + i.stats.bulk, 0);
         const scansHere = this.energyUse.scan;
         const trapKill = ['Pit', 'Shock Plate'].includes(this.killer);
-        if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer)) tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
+        const byRival = this.ended?.reason === 'destroyed' && this.dungeon.robots.some(r => r !== this && r.name === this.killer);
+        if (byRival) tip = `${this.killer} shot it down. In a shared dungeon with rivals on, other robots are monsters too: otherRobots(myData) lists the ones you've seen, with their stats, and duel(myData, robot) says who would win. Keep away from a stronger rival, or fight back with Attack.`;
+        else if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer)) tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
         else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem') tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
         else if (this.ended?.reason === 'destroyed' && trapKill) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;

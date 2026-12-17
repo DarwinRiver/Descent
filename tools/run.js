@@ -55,7 +55,16 @@ async function runExpedition(game, code, seedText, name = 'robot', options = {})
     return e;
 }
 
-module.exports = { loadGame, localBot, runExpedition };
+// Several robots in one shared dungeon. options: { calm, rivals }.
+async function runShared(game, codes, seedText, names = [], options = {}) {
+    const Expedition = game.get('Expedition'), World = game.get('World'), hashSeed = game.get('hashSeed');
+    const world = new World(seedText, options);
+    const list = codes.map((code, i) => new Expedition(names[i] || `robot ${i + 1}`, seedText, localBot(game, code, hashSeed(seedText) + i), { dungeon: world }));
+    await world.run();
+    return list;
+}
+
+module.exports = { loadGame, localBot, runExpedition, runShared };
 
 if (require.main === module) {
     (async () => {

@@ -171,9 +171,9 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
     for (const noise of e.noises) {
         const age = e.time - noise.time;
         if (age < 0 || age > NOISE_TICKS) continue;
-        if (noise.source >= 0 && Math.hypot(noise.x - e.pos.x, noise.y - e.pos.y) > noise.loudness) continue;
+        if (noise.source !== e.noiseSource && Math.hypot(noise.x - e.pos.x, noise.y - e.pos.y) > noise.loudness) continue;
         g.globalAlpha = 0.5 * (1 - age / NOISE_TICKS);
-        g.strokeStyle = noise.source < 0 ? colour : '#c8c8c8'; g.lineWidth = 1;
+        g.strokeStyle = noise.source === e.noiseSource ? colour : noise.source < 0 ? colourOfRobot(e, -1 - noise.source, colour) : '#c8c8c8'; g.lineWidth = 1;
         g.beginPath(); g.arc(noise.x * px + px / 2, noise.y * px + px / 2, Math.max(2, noise.loudness * px * Math.min(1, age / 8 + 0.2)), 0, Math.PI * 2); g.stroke();
     }
     g.globalAlpha = 1;
@@ -208,7 +208,7 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
             g.fillRect((shot.to.x - 1) * px, (shot.to.y - 1) * px, 3 * px, 3 * px);
             continue;
         }
-        g.strokeStyle = shot.byRobot ? colour : '#ff5a5a'; g.lineWidth = shot.hit ? 2.5 : 1.5;
+        g.strokeStyle = shot.byRobot ? colourOfRobot(e, shot.robot ?? e.index, colour) : '#ff5a5a'; g.lineWidth = shot.hit ? 2.5 : 1.5;
         g.beginPath();
         g.moveTo(shot.from.x * px + px / 2, shot.from.y * px + px / 2);
         g.lineTo(shot.to.x * px + px / 2, shot.to.y * px + px / 2);
@@ -229,6 +229,19 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         g.beginPath(); g.arc(e.shown.target.x * px + px / 2, e.shown.target.y * px + px / 2, 5, 0, Math.PI * 2); g.stroke();
     }
 
+    // Other robots it has seen on this level (shared dungeons): smaller, in their colours, faded once seen a while ago.
+    for (const [i, info] of e.knownRobots) {
+        const other = e.dungeon.robots[i];
+        if (!other || !info.pos) continue;
+        const age = info.lastSeen - e.gameTime;
+        const ox = info.pos.x * px + px / 2, oy = info.pos.y * px + px / 2;
+        g.globalAlpha = other.ended && other.depth === e.depth ? 0.8 : Math.max(0.35, 1 - age / 300);
+        g.fillStyle = other.ended ? '#555' : colourOfRobot(e, i, '#ccc');
+        g.beginPath(); g.arc(ox, oy, px / 2 - 2.5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
+        g.globalAlpha = 1;
+    }
+
     // The robot.
     const rx = drawn.x * px + px / 2, ry = drawn.y * px + px / 2;
     g.fillStyle = e.ended ? '#555' : colour;
@@ -243,6 +256,12 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(bx, by, w, 15);
         g.fillStyle = '#fff'; g.fillText(e.shown.note, bx + 4, by + 11);
     }
+}
+
+/** The arena colour of robot i in e's dungeon. */
+function colourOfRobot(e: Expedition, i: number, fallback: string): string {
+    const r = e.dungeon.robots[i];
+    return r && r.colour ? r.colour : fallback;
 }
 
 /** True if the robot knows (x, y) is a tile it could walk on. */

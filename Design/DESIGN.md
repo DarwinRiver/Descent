@@ -572,13 +572,15 @@ Each level is generated from the seed and its depth alone, so it doesn't change 
 |---|---|---|---|
 | **Expedition** | 1 | One seed | The main game |
 | **Race** | 2–4 | Each robot gets **its own copy** of the same seed's dungeon, side by side. They can't meet or interfere; the race is purely whose code goes deeper and banks more | Comparing robots, playing with friends, comparing two versions of your own robot |
-| **Shared dungeon** (later) | 2–4 | All robots in **one** dungeon at once: they compete for the same loot and shafts, and can fight each other with Advolition's rules (bounty, no friendly-fire setting for a team variant) | Advolition-style head-to-head play, deeper |
+| **Shared dungeon** | 2–4 | All robots in **one** dungeon at once: they compete for the same loot and shafts, and can fight each other with Advolition's rules (bounty, no friendly-fire setting for a team variant) | Advolition-style head-to-head play, deeper |
 | **Trials** | 1 | 10 (or 50) seeds made from one seed phrase (random unless you type one), kept fixed while you compare versions | Testing a change fairly; the classroom |
 | **Class tournament** | Many | Every robot on the same seed set | Ranking a class |
 
 Any of these can be played in a **calm dungeon**: the same levels and loot, with no monsters and no traps. It's for the first lessons, whose ideas (Stations, loot, banking, budgeting energy) only show when nothing attacks the robot. It's a setting beside the seed (`?dungeon=calm` in a link, `myData.calm` for the robot), a lesson's `@dungeon calm` line picks it when the lesson is loaded, and trial results are kept apart for calm and normal dungeons.
 
 There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
+
+*As built (Milestone 6):* **Play: Race or Shared** sits under the robots, with a **Rivals** box for shared dungeons (`?mode=shared&rivals=1` in a link). A `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots; a solo expedition or a robot in a race has a World of its own, so they play exactly as before. In a shared World the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`), and hear each other's noises. With rivals on, robot shots hit robots, the killer is named in the recap, and a destroyed or stranded robot's carried loot stays on its tile (that's the bounty). The **Raider** sample shoots a rival carrying loot when `duel` says it would win.
 
 ### 11.1 Race view
 
@@ -593,6 +595,8 @@ Advolition's **Test against** becomes **Run trials**: 10 expeditions on the tria
 ### 11.3 Class tournament
 
 The tournament page runs every loaded robot on the same seed set (a teacher types the seed phrase, so it can be re-run) and ranks them by average Descent score, with depth and wealth columns, how expeditions ended, and program errors, with the same CSV exports.
+
+*As built (Milestone 6):* the **Class tournament** section of the workshop. Robots come from files (`.py`, `.js`) or robot cards, many at once, or from the workshop's slots; duplicates (the same code) are skipped, and the list is kept in the browser. 10, 25 or 50 seeds from the phrase, in normal or calm dungeons (the Dungeon setting); each robot plays them as a trial does (three at a time), one robot after another. The ranking shows the average score ± its uncertainty (robots with the same average share a rank), depth, banked wealth, endings and program errors with the first one, and exports as CSV (the ranking, or every expedition).
 
 ## 12. Watching an expedition
 
@@ -704,7 +708,7 @@ The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), 
    **Shops.** *(Done, between 4 and 5.)* A Shop on one level in each stretch of five; `Sell`, `Buy` and credits; `myData.shop`, `stock`, `nextShop`, `credits`; helpers (`visitShop`, `sellLoot`, `shopPick`, `offer`, `sellPrice`, `onShop`); Shops in the arena and the depth gauge; Lesson 7 (Trader).
 5. **Bands and Wardens.** *(Done.)* Bands 2–4 and The Deep: Water, Vents and Charging Pads; six band monsters (Leech Drone, Mimic, Brood Mother and nests, Slag Golem, Wisp, Archive Spider) and new monster fields; the Arc Welder, Pulse Cannon, Plasma Lance, Insulated Hull and band treasures; four Wardens and their Echoes, with Warden Cores; `myData.band`, `bandName`, `wardens`, `pads`; terrain-aware paths; the arena draws the new tiles, monsters and Crucible's flares, and tints the depth gauge by band. (Rubble and the Drill wait.)
    **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena pauses to show them; the workshop's Scrolls library.
-6. **Together.** Shared dungeon mode, the class tournament. (*Cards with records: done early.*)
+6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see and hear each other, optional rivals with loot left where a robot falls), `otherRobots`, the Raider sample; the class tournament with CSV exports. (*Cards with records: done early.*)
 7. **Teaching.** Lesson 8, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
@@ -753,7 +757,7 @@ Rules of thumb: a robot that explores every level fully should strand before its
 ## 17. Open questions
 
 1. **Depth pressure** (added in Milestone 1, see §3.4). It's a rules setting (`depthDrain`), easy to change. The survey plate it came with is gone (see §4.1).
-2. **Shared dungeon rules.** In the shared mode, should robots be able to shoot each other (Advolition-style rivals), or only race (no robot damage), or both as a setting?
+2. **Shared dungeon rules.** *(Settled in Milestone 6: both, as a setting. Rivals is off by default.)* A team variant (rivals on, but not within a team) could come later.
 3. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too?
 4. **Credits and the score** (added with Shops). Credits left over at the end count for nothing. Should they count, at a discount, or should a Shop's prices fall the deeper it is? For now a Shop is only for getting deeper.
 5. **Map size.** 30×30 keeps a level on screen, even with four side by side. Deeper bands could grow to 40×40.
