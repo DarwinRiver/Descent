@@ -18,6 +18,8 @@ const SAMPLES = [
     ...['js', 'py'].flatMap(ext => [
         { file: `Samples/delver.${ext}`, label: 'Delver (explores while it can afford to)', group: ext },
         { file: `Samples/diver.${ext}`, label: 'Diver (goes for depth)', group: ext },
+        { file: `Samples/sneak.${ext}`, label: 'Sneak (avoids fights)', group: ext },
+        { file: `Samples/brawler.${ext}`, label: 'Brawler (hunts monsters)', group: ext },
         { file: `Samples/first-steps.${ext}`, label: 'First steps (the simplest robot)', group: ext },
     ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
