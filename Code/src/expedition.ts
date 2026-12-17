@@ -123,7 +123,7 @@ class Expedition {
     /** Depth pressure: how many times as much energy each action costs on this level. */
     get drain() { return 1 + this.rules.depthDrain * (this.depth - 1); }
     get onShop() { return this.level.shop !== null && this.pos.isEqualTo(this.level.shop); }
-    get nextShop() { return nextShopDepth(this.seed, this.depth); }
+    shopsFound: number[] = [];   // depths where it has found a Shop
     /** What a Shop pays for an item. */
     sellPrice(item: Item) { return Math.round(item.stats.worth * this.rules.sellRate); }
     get onStation() { return this.level.station !== null && this.pos.isEqualTo(this.level.station); }
@@ -181,8 +181,8 @@ class Expedition {
         this.scanTime = Array.from({ length: n }, () => new Array(n).fill(-1));
         this.lastScanPos = null;
         this.lastScanTime = null;
-        // The survey plate: the layout is known, but nothing is seen (scanTime
-        // stays -1) until it's scanned.
+        // With surveyShowsMap (off), the layout would be known on arrival;
+        // otherwise the robot explores and scans to chart it.
         if (this.rules.surveyShowsMap) this.tileMap = this.level.tiles.map(col => col.slice());
         this.pos = fell ? this.level.pitLanding() : new Vector(this.level.landing.x, this.level.landing.y);
         this.knownTraps = new Set();
@@ -194,7 +194,7 @@ class Expedition {
         this.shots = [];
         this.seeOwnTile();
         this.levels.push({ depth, arrived: this.time, left: -1, explored: 0, taken: 0, leftBehind: 0, seenLeftBehind: 0, energyIn: this.energy, monsters: this.monsters.length, kills: 0 });
-        if (depth > 1) this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ' (Station level)' : this.level.hasShop ? ' (Shop level)' : ''}`, 'depth');
+        if (depth > 1) this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ' (Station level)' : ''}`, 'depth');
     }
 
     leaveLevel() {
@@ -224,13 +224,27 @@ class Expedition {
 
     seeOwnTile() {
         const { x, y } = this.pos;
+        // It feels the tiles around it (what they are, not what's on them).
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < this.level.size && ny < this.level.size && this.tileMap[nx][ny] < 0) this.tileMap[nx][ny] = this.level.tiles[nx][ny];
+        }
         this.tileMap[x][y] = this.level.tiles[x][y];
         this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
         this.scanTime[x][y] = this.gameTime;
+        this.noticeFinds();
         if (this.level.station && this.pos.isEqualTo(this.level.station)) {
             this.stationVisited = true;
             // A Station identifies every Unknown Device the robot carries.
             for (const item of this.items) if (item.hidden) { identify(item); this.addLog(`The Station identifies an Unknown Device: ${this.describe(item)}`); }
+        }
+    }
+
+    /** Notes a Shop the first time the robot sees it. */
+    noticeFinds() {
+        if (this.known(this.level.shop) && !this.shopsFound.includes(this.depth)) {
+            this.shopsFound.push(this.depth);
+            this.addFeed(`Found a Shop on Depth ${this.depth}`, 'shop');
         }
     }
 
@@ -283,17 +297,14 @@ class Expedition {
             lastScanPos: this.lastScanPos ? { x: this.lastScanPos.x, y: this.lastScanPos.y } : null,
             lastScanTime: this.lastScanTime,
             landing: { x: this.level.landing.x, y: this.level.landing.y },
-            // The Landing's survey plate shows where the shaft and Station are
-            // (but not the way there).
-            shaft: { x: this.level.shaft.x, y: this.level.shaft.y },
-            station: this.level.station ? { x: this.level.station.x, y: this.level.station.y } : null,
-            hasStation: this.level.hasStation,
+            // Where the shaft, Station and Shop are: null until the robot has
+            // seen them (by scanning, or standing on them).
+            shaft: this.known(this.level.shaft),
+            station: this.known(this.level.station),
+            hasStation: this.level.hasStation,      // every 5th level: that's the rule, not a secret
             nextStation: this.nextStation,
-            // The survey plate also shows the Shop and its price list.
-            hasShop: this.level.hasShop,
-            shop: this.level.shop ? { x: this.level.shop.x, y: this.level.shop.y } : null,
-            stock: this.level.stock.filter(o => o.count > 0),
-            nextShop: this.nextShop,
+            shop: this.known(this.level.shop),
+            stock: this.known(this.level.shop) ? this.level.stock.filter(o => o.count > 0) : [],
             credits: this.credits,
             vault: this.vault,
             vaultWorth: this.wealth,
@@ -505,6 +516,7 @@ class Expedition {
         }
         this.lastScanPos = new Vector(this.pos.x, this.pos.y);
         this.lastScanTime = this.gameTime;
+        this.noticeFinds();
         const stats = this.stats();
         if (stats.trapSense > 0) {
             let found = 0;

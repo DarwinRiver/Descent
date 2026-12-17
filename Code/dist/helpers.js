@@ -211,18 +211,22 @@ function nearestTile(myData, test, allowUnknown = false) {
     return best;
 }
 // --------------------------------------------------------------- exploring
-// The survey plate shows each level's layout, but its loot is only seen by
-// scanning. A tile is "unseen" until a scan (or the robot itself) has seen it.
+// A robot arrives on each level knowing nothing about it. A Scan charts what
+// it can see within range (tiles and loot); it also feels the 8 tiles around
+// it (what they are, not what's on them). tileMap[x][y] is -1 where it
+// knows nothing; a tile is "unseen" until a scan (or the robot itself) has
+// seen what's on it. myData.shaft, station and shop are null until seen.
 /** True for a tile you can walk on that you've never seen (scanned). */
 function isUnseen(myData, x, y) {
     return canWalk(myData, x, y) && myData.scanTime[x][y] < 0;
 }
-/** True for a walkable tile next to one you know nothing about (only without the survey map), or that's unseen. */
+/**
+ * True for a tile you can walk on next to one you know nothing about yet:
+ * the edge of your map. Standing on it, the robot feels what's next to it.
+ */
 function isFrontier(myData, x, y) {
     if (!canWalk(myData, x, y))
         return false;
-    if (myData.scanTime[x][y] < 0)
-        return true;
     for (let dx = -1; dx <= 1; dx++)
         for (let dy = -1; dy <= 1; dy++) {
             const nx = x + dx, ny = y + dy;
@@ -231,10 +235,31 @@ function isFrontier(myData, x, y) {
         }
     return false;
 }
-/** The nearest place you haven't seen yet (not your own tile), or null once you've seen the whole level. */
+/** The nearest edge of your map (see isFrontier; not your own tile), or null once you know all of the level you can reach. */
 function exploreTarget(myData) {
     const at = here(myData);
     return nearestTile(myData, (x, y) => !(x == at.x && y == at.y) && isFrontier(myData, x, y));
+}
+/** How many tiles within scan range of here are still unknown and next to the edge of your map: what a scan here would chart. */
+function unknownInRange(myData) {
+    const at = here(myData), range = me(myData).stats.scanRange;
+    let count = 0;
+    for (let x = Math.max(0, at.x - range); x <= Math.min(myData.mapSize.x - 1, at.x + range); x++) {
+        for (let y = Math.max(0, at.y - range); y <= Math.min(myData.mapSize.y - 1, at.y + range); y++) {
+            if ((x - at.x) * (x - at.x) + (y - at.y) * (y - at.y) > range * range || myData.tileMap[x][y] >= 0)
+                continue;
+            let edge = false;
+            for (let dx = -1; dx <= 1 && !edge; dx++)
+                for (let dy = -1; dy <= 1; dy++)
+                    if (canWalk(myData, x + dx, y + dy)) {
+                        edge = true;
+                        break;
+                    }
+            if (edge)
+                count++;
+        }
+    }
+    return count;
 }
 /** How many tiles within scan range of here you could walk on and have never seen. */
 function unseenInRange(myData) {
@@ -284,13 +309,13 @@ function energyTo(myData, target, extraBulk = 0, start = null) {
 function energyToStation(myData, extraBulk = 0, start = null) {
     const r = myData.rules, from = start || here(myData);
     if (myData.nextStation == myData.depth) {
-        return myData.station ? energyTo(myData, myData.station, extraBulk, from) : r.typicalCrossing / 2 * stepEnergy(myData, extraBulk);
+        return myData.station ? energyTo(myData, myData.station, extraBulk, from) : r.typicalSearch / 2 * stepEnergy(myData, extraBulk);
     }
-    const toShaft = myData.shaft ? energyTo(myData, myData.shaft, extraBulk, from) : r.typicalCrossing * stepEnergy(myData, extraBulk);
+    const toShaft = myData.shaft ? energyTo(myData, myData.shaft, extraBulk, from) : r.typicalSearch / 2 * stepEnergy(myData, extraBulk);
     let total = toShaft + r.descendFactor * stepEnergy(myData, extraBulk);
     for (let d = myData.depth + 1; d < myData.nextStation; d++)
-        total += (r.typicalCrossing + r.descendFactor) * stepEnergy(myData, extraBulk, d);
-    return total + r.typicalCrossing / 2 * stepEnergy(myData, extraBulk, myData.nextStation);
+        total += (r.typicalSearch + r.descendFactor) * stepEnergy(myData, extraBulk, d);
+    return total + r.typicalSearch / 2 * stepEnergy(myData, extraBulk, myData.nextStation);
 }
 /**
  * True if there's energy to go to `target` (picking up extraBulk there) and
@@ -580,7 +605,19 @@ function headDown(myData) {
             return new Descend();
         return goTo(myData, myData.shaft, 'down');
     }
-    // (Both are on the Landing's survey plate, so this doesn't happen.)
+    // Not found yet: explore.
+    return explore(myData);
+}
+/**
+ * Explores: scans when there's ground in range it hasn't seen, else walks
+ * to the nearest edge of what it knows. Always returns an action.
+ */
+function explore(myData) {
+    const at = here(myData);
+    const scannedHere = myData.lastScanPos && samePlace(myData.lastScanPos, at);
+    const moved = !myData.lastScanPos || walkingDistance(myData, myData.lastScanPos) >= 3;
+    if (!scannedHere && moved && me(myData).stats.scanRange > 0 && unknownInRange(myData) >= 3)
+        return new Scan();
     const edge = exploreTarget(myData);
     if (edge)
         return goTo(myData, edge, 'explore');
@@ -588,8 +625,8 @@ function headDown(myData) {
 }
 // ------------------------------------------------------- devices and traps
 // myData.traps lists the traps you've found (with a Sensor's scans, or by
-// setting one off): pos, kind and sprung. Locked Doors are on the survey
-// plate: a Keycard opens one, and there's a vault behind it.
+// setting one off): pos, kind and sprung. A Keycard opens a Locked Door
+// you've found, and there's a vault behind it.
 /** trapMap[x][y]: true where you know of a trap that hasn't gone off. */
 function trapMap(myData) {
     const map = [];
@@ -655,9 +692,9 @@ function openVault(myData) {
     return null;
 }
 // ------------------------------------------------------------------- shops
-// One level in each stretch of five (Depth 2-4, 7-9, ...) has a Shop: it's
-// on the survey plate (myData.shop), with its price list (myData.stock) and
-// the depth of the next one (myData.nextShop). On the Shop, Sell an item
+// One level in each stretch of five (Depth 2-4, 7-9, ...) has a Shop. Once
+// you've seen it, myData.shop is where it is and myData.stock its price
+// list. On the Shop, Sell an item
 // for credits (myData.credits) and Buy what it sells. Shops pay half of an
 // item's worth and charge more than it's worth, and credits don't count in
 // the score: trade loot that would never reach a Station for what keeps the
@@ -721,8 +758,8 @@ function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], up
 }
 /** The helpers given to robot programs, in order. */
 const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
-    canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange,
+    canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
     knownMonsters, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
-    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown,
+    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
     trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, sellLoot, shopPick, visitShop];

@@ -38,7 +38,7 @@ class Item {
     }
 }
 const GEAR = [
-    { name: 'Scanner', worth: 10, bulk: 3, set: s => s.scanRange = 4 },
+    { name: 'Scanner', worth: 10, bulk: 3, set: s => s.scanRange = 6 },
     { name: 'Blaster', worth: 20, bulk: 2, set: s => { s.attack[1] = 4; s.range = 8; s.shotEnergy = 2; } },
     { name: 'Railgun', worth: 25, bulk: 4, set: s => { s.attack[0] = 6; s.range = 12; s.shotEnergy = 4; } },
     { name: 'Ion Gun', worth: 15, bulk: 1, set: s => { s.attack[2] = 3; s.range = 6; s.shotEnergy = 1; } },
@@ -53,7 +53,7 @@ const GEAR = [
 // active ones are used with Use(name, target). Effects are in expedition.ts.
 const DEVICE_LIST = [
     { name: 'Sensor', worth: 18, bulk: 1, from: 3, set: s => s.trapSense = 1 },
-    { name: 'Capacitor', worth: 25, bulk: 2, from: 2, set: s => s.maxEnergy = 3000 },
+    { name: 'Capacitor', worth: 25, bulk: 2, from: 2, set: s => s.maxEnergy = 7500 },
     { name: 'Cargo Rack', worth: 15, bulk: 2, from: 2, set: s => s.maxCarry = 4 },
     { name: 'Servo Pack', worth: 35, bulk: 1, from: 8, weight: 0.6, set: s => s.speed = -2 },
     { name: 'Muffler', worth: 20, bulk: 1, from: 6, set: s => s.quiet = 1 },

@@ -8,8 +8,9 @@
 // @colour gold
 //
 // The game calls run(myData) every turn. myData is everything the robot
-// knows; run returns one action. The Landing's survey plate tells it where
-// the shaft (myData.shaft) and the Station (myData.station) are.
+// knows; run returns one action. It explores each level until it has seen
+// the shaft (myData.shaft) and, on every 5th level, the Station
+// (myData.station).
 //
 // TRY THIS
 //   - Make it pick up anything it walks over: return new Take(name) when
@@ -17,16 +18,17 @@
 //   - Bank what it carries at each Station: new Send(name) while on one.
 
 function run(myData) {
-    // 1. On a Station: wait there until the battery is full.
+    // 1. On a Station with the battery not full: wait there to charge.
     if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
 
-    // 2. Where to: this level's Station, if it has one we haven't been to,
-    //    else the shaft.
-    let target = myData.shaft;
-    if (myData.nextStation == myData.depth) target = myData.station;
+    // 2. This level has a Station we haven't visited: find it and go there.
+    if (myData.nextStation == myData.depth) {
+        if (myData.station == null) return explore(myData);
+        return goTo(myData, myData.station, 'Station');
+    }
 
-    // 3. On the shaft: go down. Otherwise take the next step there.
-    if (samePlace(here(myData), myData.shaft) && target == myData.shaft) return new Descend();
-    const route = findPath(myData, target);
-    return new Move(route[0]);
+    // 3. Otherwise: find the shaft, go there, and down.
+    if (myData.shaft == null) return explore(myData);
+    if (samePlace(here(myData), myData.shaft)) return new Descend();
+    return goTo(myData, myData.shaft, 'down');
 }

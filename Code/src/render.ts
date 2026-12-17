@@ -1,6 +1,8 @@
 /**
- * Draws an expedition: the level as it really is (dimmed where the robot
- * hasn't scanned), its loot, the robot and its plan, and the depth gauge.
+ * Draws an expedition as its robot knows it: only the tiles it has charted
+ * (dimmer where it has only felt them, not scanned), the loot and monsters
+ * it has seen, the traps it has found, the noises it heard, the robot and
+ * its plan, and the depth gauge.
  */
 
 const COLOURS: { [name: string]: string } = {
@@ -50,13 +52,14 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
     g.fillRect(0, 0, canvas.width, canvas.height);
 
     for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
-        const tile = e.level.tiles[x][y];
+        const tile = e.tileMap[x][y];
+        if (tile < 0) continue;                      // not charted: dark
         const seen = e.scanTime[x][y] >= 0;
         const X = x * px, Y = y * px;
         if (tile === WALL) {
-            // Only walls that touch open ground are drawn, so rooms stand out.
+            // Only walls that touch open ground it knows are drawn, so rooms stand out.
             let edge = false;
-            for (let dx = -1; dx <= 1 && !edge; dx++) for (let dy = -1; dy <= 1; dy++) if (e.level.isWalkable(x + dx, y + dy)) { edge = true; break; }
+            for (let dx = -1; dx <= 1 && !edge; dx++) for (let dy = -1; dy <= 1; dy++) if (knownWalkable(e, x + dx, y + dy)) { edge = true; break; }
             if (edge) { g.fillStyle = seen ? '#4a5260' : '#2b3038'; g.fillRect(X, Y, px, px); }
             continue;
         }
@@ -65,14 +68,14 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         if (tile === LOCKED) {
             // A Locked Door: a red bar with a keyhole.
             g.fillStyle = '#c0392b';
-            const across = e.level.isWalkable(x - 1, y) || e.level.isWalkable(x + 1, y);
+            const across = knownWalkable(e, x - 1, y) || knownWalkable(e, x + 1, y);
             if (across) g.fillRect(X + px / 2 - 3, Y + 1, 6, px - 2);
             else g.fillRect(X + 1, Y + px / 2 - 3, px - 2, 6);
             g.fillStyle = '#ffd34d'; g.fillRect(X + px / 2 - 1, Y + px / 2 - 1, 2, 2);
         } else if (tile === DOOR) {
             // A door: a bar across the gap, along the wall it's set in.
             g.fillStyle = seen ? '#9a6b3c' : '#5a4330';
-            const across = e.level.isWalkable(x - 1, y) || e.level.isWalkable(x + 1, y);
+            const across = knownWalkable(e, x - 1, y) || knownWalkable(e, x + 1, y);
             if (across) g.fillRect(X + px / 2 - 2, Y + 1, 4, px - 2);
             else g.fillRect(X + 1, Y + px / 2 - 2, px - 2, 4);
         } else if (tile === LANDING) {
@@ -93,18 +96,11 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         }
     }
 
-    // Special rooms: a faint outline (vaults gold, shrines violet, turret rooms red).
-    for (const room of e.level.rooms) {
-        g.strokeStyle = room.kind === 'vault' ? 'rgba(255, 211, 77, 0.35)' : room.kind === 'shrine' ? 'rgba(180, 140, 255, 0.35)' : 'rgba(229, 72, 77, 0.35)';
-        g.lineWidth = 1;
-        g.strokeRect(room.x1 * px + 0.5, room.y1 * px + 0.5, (room.x2 - room.x1 + 1) * px - 1, (room.y2 - room.y1 + 1) * px - 1);
-    }
-
-    // Traps: dim where the robot doesn't know of them, bright once found; a sprung one is crossed out.
+    // Traps the robot has found (a sprung one is crossed out).
     for (const t of e.level.traps) {
-        const known = e.knownTraps.has(e.trapKey(t.x, t.y));
+        if (!e.knownTraps.has(e.trapKey(t.x, t.y))) continue;
         const X = t.x * px, Y = t.y * px;
-        g.globalAlpha = t.sprung ? 0.5 : known ? 1 : 0.3;
+        g.globalAlpha = t.sprung ? 0.5 : 1;
         g.strokeStyle = '#ff7a59'; g.lineWidth = 1.5;
         g.beginPath(); g.moveTo(X + px / 2, Y + 3); g.lineTo(X + px - 3, Y + px - 3); g.lineTo(X + 3, Y + px - 3); g.closePath(); g.stroke();
         g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -121,13 +117,11 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
     }
 
-    // Loot: what's really there. Faded where the robot hasn't seen it.
+    // Loot, as the robot last saw it.
     for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
-        const items = e.level.items[x][y];
+        const items = e.itemMap[x][y];
         if (items.length === 0) continue;
-        const seen = e.itemMap[x][y].length > 0;
         const treasure = items.some(i => i.isTreasure);
-        g.globalAlpha = seen ? 1 : 0.35;
         const cx = x * px + px / 2, cy = y * px + px / 2;
         if (treasure) {
             g.fillStyle = '#ffd34d';
@@ -143,34 +137,34 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
             g.fillRect(cx - 3, cy - 3, 6, 6);
         }
         if (items.length > 1) { g.fillStyle = '#fff'; g.font = '9px system-ui'; g.fillText(String(items.length), x * px + px - 6, y * px + 9); }
-        g.globalAlpha = 1;
     }
 
     // Noises: rings that fade (the robot's in its colour, monsters' in grey).
+    // (Only the noises it made or heard.)
     for (const noise of e.noises) {
         const age = e.time - noise.time;
         if (age < 0 || age > NOISE_TICKS) continue;
+        if (noise.source >= 0 && Math.hypot(noise.x - e.pos.x, noise.y - e.pos.y) > noise.loudness) continue;
         g.globalAlpha = 0.5 * (1 - age / NOISE_TICKS);
         g.strokeStyle = noise.source < 0 ? colour : '#c8c8c8'; g.lineWidth = 1;
         g.beginPath(); g.arc(noise.x * px + px / 2, noise.y * px + px / 2, Math.max(2, noise.loudness * px * Math.min(1, age / 8 + 0.2)), 0, Math.PI * 2); g.stroke();
     }
     g.globalAlpha = 1;
 
-    // Monsters, as they really are: dim ones the robot doesn't know about
-    // (or hasn't seen for a while).
-    for (const m of e.monsters) {
-        if (!m.alive) continue;
-        const look = monsterLook(m.kind.name);
-        const info = e.knownMonsters.get(m.id);
-        const known = !!info && e.gameTime - info.lastSeen <= 60;
-        const X = m.pos.x * px, Y = m.pos.y * px;
-        g.globalAlpha = known ? 1 : 0.4;
+    // Monsters the robot knows of, where it last saw them (faded once that's
+    // a while ago).
+    for (const info of e.knownMonsters.values()) {
+        if (!info.isAlive || !info.pos) continue;
+        const look = monsterLook(info.kind);
+        const fresh = info.lastSeen - e.gameTime <= 60;
+        const X = info.pos.x * px, Y = info.pos.y * px;
+        g.globalAlpha = fresh ? 1 : 0.45;
         g.fillStyle = look.colour;
         g.fillRect(X + 1, Y + 1, px - 2, px - 2);
         glyph(g, look.letter, X, Y, '#111');
-        if (m.stats.armor < m.maxArmor) {
+        if (info.stats.armor < info.stats.maxArmor) {
             g.fillStyle = '#000'; g.fillRect(X + 1, Y + px - 3, px - 2, 2);
-            g.fillStyle = '#ff6b6b'; g.fillRect(X + 1, Y + px - 3, (px - 2) * Math.max(0, m.stats.armor) / m.maxArmor, 2);
+            g.fillStyle = '#ff6b6b'; g.fillRect(X + 1, Y + px - 3, (px - 2) * Math.max(0, info.stats.armor) / info.stats.maxArmor, 2);
         }
         g.globalAlpha = 1;
     }
@@ -217,6 +211,13 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
     }
 }
 
+/** True if the robot knows (x, y) is a tile it could walk on. */
+function knownWalkable(e: Expedition, x: number, y: number): boolean {
+    if (x < 0 || y < 0 || x >= e.level.size || y >= e.level.size) return false;
+    const t = e.tileMap[x][y];
+    return t >= 0 && WALKABLE.includes(TILES[t].name);
+}
+
 function glyph(g: CanvasRenderingContext2D, text: string, X: number, Y: number, colour: string) {
     g.fillStyle = colour;
     g.font = `bold ${TILE_PX - 2}px monospace`;
@@ -249,7 +250,7 @@ function drawGauge(canvas: HTMLCanvasElement, e: Expedition, colour: string) {
             const cy = y + row / 2;
             g.beginPath(); g.moveTo(6, cy - 4); g.lineTo(10, cy); g.lineTo(6, cy + 4); g.lineTo(2, cy); g.closePath(); g.fill();
         }
-        if (d % every !== 0 && shopDepthIn(e.seed, d) === d && (record || d === e.nextShop)) {
+        if (e.shopsFound.includes(d)) {
             g.fillStyle = '#7fe0c0'; g.font = 'bold 9px system-ui';
             g.fillText('$', 3, y + row / 2 + 3);
         }

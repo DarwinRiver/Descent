@@ -10,8 +10,8 @@
 #
 # It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 #
-# The survey plate shows each level's layout, but not its loot. To see loot,
-# the robot scans with its Scanner (Scan(), 5 extra energy). What it has
+# Exploring charts each level's layout and shows its loot: the robot scans
+# with its Scanner (Scan(), 5 extra energy) to see what's in range. What it has
 # seen is in my.itemMap[x][y].
 #
 # New helpers:

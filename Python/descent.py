@@ -48,7 +48,7 @@ __all__ = [
     # getting around
     'find_path', 'walking_distance', 'distance_map', 'nearest_tile', 'can_walk',
     # exploring
-    'is_unseen', 'is_frontier', 'explore_target', 'unseen_in_range',
+    'is_unseen', 'is_frontier', 'explore_target', 'unseen_in_range', 'unknown_in_range', 'explore',
     # energy
     'drain_at', 'step_energy', 'energy_to', 'energy_to_station', 'can_afford', 'should_move_on',
     # items
@@ -615,18 +615,30 @@ def is_unseen(my, x, y):
 
 
 def is_frontier(my, x, y):
-    """True for a walkable tile you haven't seen, or next to one you know nothing about."""
+    """True for a tile you can walk on next to one you know nothing about yet: the edge of your map."""
     return _call('is_frontier', js.isFrontier, my, x, y)
 
 
 def explore_target(my):
-    """The nearest place you haven't seen yet (not your own tile), or None once you've seen the whole level."""
+    """The nearest edge of your map (known floor next to a tile you know nothing about), or None once you
+    know all of the level you can reach."""
     return _pos_or_none(_call('explore_target', js.exploreTarget, my))
 
 
 def unseen_in_range(my):
     """How many tiles within scan range of here you could walk on and have never seen."""
     return _call('unseen_in_range', js.unseenInRange, my)
+
+
+def unknown_in_range(my):
+    """How many tiles within scan range are still unknown and next to the edge of your map."""
+    return _call('unknown_in_range', js.unknownInRange, my)
+
+
+def explore(my):
+    """Explore: scan when there's unknown ground in range, else walk to the edge of your map.
+    Always returns an action."""
+    return _call('explore', js.explore, my)
 
 
 # ---------------------------------------------------------------- energy
@@ -757,8 +769,8 @@ def defend(my, max_age=30):
 
 # ---------------------------------------------------------------- devices and traps
 # my.traps lists the traps you've found (with a Sensor's scans, or by setting
-# one off): pos, kind and sprung. Locked Doors are on the survey plate: a
-# Keycard opens one, and there's a vault behind it.
+# one off): pos, kind and sprung. A Keycard opens a Locked Door you've
+# found, and there's a vault behind it.
 
 def trap_map(my):
     """trap[x][y] is True where you know of a trap that hasn't gone off."""

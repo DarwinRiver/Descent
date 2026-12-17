@@ -9,10 +9,9 @@
 // @colour teal
 //
 // One level in each stretch of five (Depth 2-4, 7-9, 12-14, ...) has a Shop.
-// Like the Station, it's on the Landing's survey plate:
-//   myData.shop                  where it is (null on levels without one)
+// Like the Station, the robot has to find it. Once it has seen it:
+//   myData.shop                  where it is (null until then, and on other levels)
 //   myData.stock                 its price list: [{ name, price, count }]
-//   myData.nextShop              the depth of the next Shop
 //   myData.credits               what it has to spend
 // On the Shop:
 //   new Sell('Gold Bar')         sells a carried item for half its worth

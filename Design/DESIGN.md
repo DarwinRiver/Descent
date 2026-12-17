@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 6 (updated with what Milestones 1–4 and Shops measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 7 (updated with what Milestones 1–4, Shops, calm dungeons and exploring measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
@@ -47,7 +47,7 @@ A run is called an **expedition**.
         Depth 21 ─▶ …  (every 5th ◆)     The Deep (endless)
 ```
 
-- The robot starts on the **Landing** of Depth 1, with its starting kit and a full battery (8,000 energy).
+- The robot starts on the **Landing** of Depth 1, with its starting kit and a full battery (20,000 energy).
 - Each level has one **Drop Shaft** (`>`). Standing on it, `Descend()` takes the robot to the Landing (`<`) of the next level down. **There is no way back up**: the level above is sealed.
 - Every 5th level (5, 10, 15, …) has a **Station** (`◆`).
 - The expedition ends when:
@@ -68,7 +68,7 @@ Stations are what make depth possible. The battery holds enough for one stretch 
 
 ### 3.3 Shops
 
-One level in each stretch of five has a **Shop** `$`: Depth 2, 3 or 4, then 7, 8 or 9, and so on, picked by the seed and never on a Station level. It stands in the middle of a room of its own, at least 6 steps from the Landing, and it's on the survey plate with its price list. Standing on it:
+One level in each stretch of five has a **Shop** `$`: Depth 2, 3 or 4, then 7, 8 or 9, and so on, picked by the seed and never on a Station level. It stands in the middle of a room of its own, at least 6 steps from the Landing, and, like the Station, the robot has to find it; once seen, its price list is in `my.stock`. Standing on it:
 - `Sell(item)` turns a carried item into **credits**, at half its worth;
 - `Buy(item)` buys from its price list with credits. A Shop always stocks 3 Repair Kits and 2 Battery Cells, and 4 other kinds of gear and devices (one or two of each, up to two depths deeper than it is). It charges 1.6 times an item's worth at that depth, and what it sells is never faulty or unknown.
 
@@ -80,10 +80,10 @@ Credits **don't count in the score**: only the vault does. So a Shop is not a wa
 
 The battery is Descent's clock: it's what a robot must watch.
 
-- The starting robot has **8,000 energy** (`maxEnergy`).
+- The starting robot has **20,000 energy** (`maxEnergy`). *(8,000 until robots had to explore, which costs about 3.5 times as much per level as walking a known route.)*
 - Every action uses energy equal to the ticks it takes (the robot's action time, which is its bulk, as in Advolition). So **heavy robots drain faster as well as moving slower**: a Golden Statue (bulk 5) costs energy on every step to the next Station.
 - `Scan` costs an extra 5. `Attack` costs an extra amount per equipped weapon (its `energy` stat).
-- `Wait(ticks)` costs 1 energy per 10 ticks (standby), and gains 10 per tick on a Station.
+- `Wait(ticks)` costs 1 energy per 10 ticks (standby), and gains 25 per tick on a Station.
 - At 0 energy, the robot is **stranded** and the expedition ends.
 
 - **Depth pressure.** On Depth *d*, every action costs **1 + 0.1 × (d − 1)** times as much energy: twice as much on Depth 11, three times on Depth 21. Stations stay every 5 levels and the battery stays the same size, so every robot has a depth it can't get past, and better code pushes that depth further down. Without it, a robot that does nothing but walk to each shaft would go down forever (Milestone 1 measured one reaching Depth 354 before the clock ran out).
@@ -100,7 +100,9 @@ A level holds the items it was generated with, plus whatever its monsters carry.
 
 Each level is **30×30** tiles, generated from the expedition seed and the depth with the Advolition generator (`generator.ts`, its rooms-and-corridors dungeon), extended with the tiles below.
 
-**The survey plate.** Each Landing has a survey plate that shows the level's **layout** (walls, doors, the Drop Shaft and the Station) but **not what's on it**: loot, and later monsters and traps, are only seen by scanning, as in Advolition. Milestone 1 tried levels with no map first: finding the shaft then cost as much as exploring the whole level, and varied up to 5× between levels, so a robot couldn't budget its energy whatever its code did. With the layout known, the cost of reaching the shaft is exact, and the decision that matters is how much to spend looking for loot. (`rules.surveyShowsMap` switches this off.)
+**Exploring.** A robot arrives on each level **knowing nothing about it**. A `Scan` charts everything it can see within its Scanner's range (6 tiles): tiles, loot and monsters. It also always feels the 8 tiles around it (what they are, not what's on them), so walking to the edge of its map always teaches it something. `my.shaft`, `my.station` and `my.shop` are `None` until it has seen them. And **the player sees only what the robot knows**: the arena draws the tiles it has charted, the loot and monsters it has seen (monsters where it last saw them), the traps it has found and the noises it heard.
+
+*History:* Milestones 1–5 gave each Landing a survey plate with the level's layout, because finding the shaft without one cost as much as exploring the whole level and varied up to 5× between levels, which made energy hard to budget. After the first playtest the survey plate went: exploring is the heart of a dungeon crawl, and the player should know only what the robot knows. To make up for it, the battery grew from 8,000 to 20,000 (Stations charge 25 a tick, Battery Cells hold 6,000, a Capacitor adds 7,500), the Scanner's range grew from 4 to 6, and `explore(my)` explores efficiently: it scans when there's unknown ground in range at least 3 steps from its last scan, else it walks to the nearest edge of its map. Measured with `tools/measure.js`, finding the shaft costs about 140 steps a level (scans included; 10% of levels take under 70, 10% over 215), which sets `rules.typicalSearch` for the energy estimates. (`rules.surveyShowsMap` brings the survey plate back.)
 
 Rules that matter to code:
 - The Landing and the Drop Shaft are at least 20 walking steps apart.
@@ -295,7 +297,7 @@ Devices are the new category. **Passive** devices work while equipped (they take
 | Keycard | Consumable | 5 | 0 | Opens one Locked Door | 3 |
 | Mine | Consumable | 8 | 1 | `Use('Mine')` drops it here; the next monster to step on it takes 20 kinetic damage | 4 |
 | Decoy | Consumable | 10 | 1 | `Use('Decoy', pos)`: makes a noise of radius 15 at `pos` (within 8 tiles) | 5 |
-| Sonar | Consumable | 15 | 1 | Shows every monster on the level, where it is now (*as built*: the survey plate already shows the layout, so Sonar finds monsters instead) | 4 |
+| Sonar | Consumable | 15 | 1 | Shows every monster on the level, where it is now (*as built*: Sonar finds monsters, not the layout) | 4 |
 | EMP Charge | Consumable | 20 | 1 | 12 EM damage to every monster within 3 tiles, and stops each one's current action | 9 |
 | Cargo Beacon | Consumable | 60 | 1 | Sends every unequipped item to the vault from anywhere, after 60 ticks of charging during which the robot can't act. Banking without a Station | 3 (rare) |
 | Grapple | Active | 25 | 2 | `Use('Grapple', pos)`: jumps to a tile up to 5 away in line of sight, over Water and traps. 30 energy | 10 |
@@ -370,8 +372,8 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `energy`, `maxEnergy` | number | Battery level and capacity |
 | `drain` | number | Depth pressure on this level: how many times as much energy each action costs |
 | `gameTime` | number | Ticks left on the expedition clock (counts down, as in Advolition) |
-| `tileMap`, `itemMap`, `scanTime` | as Advolition | For the current level. `tileMap` starts with the survey plate's layout; `itemMap` is empty and `scanTime` is -1 until a tile is scanned |
-| `landing`, `shaft`, `station` | Vector or None | On the current level, from the survey plate (`station` is `None` on levels without one) |
+| `tileMap`, `itemMap`, `scanTime` | as Advolition | For the current level. `tileMap` is -1 where the robot knows nothing; `itemMap` is empty and `scanTime` is -1 until a tile is scanned |
+| `landing`, `shaft`, `station`, `shop` | Vector or None | On the current level: `None` until the robot has seen it (and on levels without one) |
 | `lastScanPos` | Vector or None | Where the robot last scanned on this level |
 | `nextStation` | number | The depth of the next Station at or below this level |
 | `vault` | Item[] | Items banked so far |
@@ -555,7 +557,7 @@ As Advolition's, each lesson is a complete robot that adds one idea.
 
 | Lesson | The idea | Key helpers |
 |---|---|---|
-| 0. First steps | Plain code: walk to the shaft on the survey plate, go down | `Move`, `find_path`, `Descend` |
+| 0. First steps | Plain code: explore until you've seen the shaft, then go there and down | `explore`, `go_to`, `Descend` |
 | 1. Recharger | Stations: charge up on every 5th level | `on_station`, `Wait`, `my.nextStation` |
 | 2. Collector | Loot: scan and take the best items on the way, and see what carrying costs | `gear_up`, `scan_when_useful`, `best_item`, `pick_up_here`, `go_to`, `head_down` |
 | 3. Banker | Banking: collect on Station levels and send it up | `bank`, `recharge` |
@@ -578,6 +580,8 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 4. Budgeter | 30.1 (24–35) | 3,611 | 12,801 |
 
 *As built (calm dungeons, after the first playtest):* with monsters, Lessons 0–4 were all destroyed within a few levels, so none of their ideas showed in the results (Lesson 1 matched Lesson 0 seed for seed, and Lesson 4 almost never banked anything). They now play in a calm dungeon (§11), which brings back the progression of the table above. On the same 20 seeds, calm: Lesson 0 Depth 12.3 (score 1,518), Lesson 1 30.1 (9,191), Lesson 2 8.0 (679), Lesson 3 20.1 with 1,538 banked (5,756), Lesson 4 27.9 with 3,168 banked (11,160). Lesson 4's TRY THIS ends by switching to a normal dungeon, which leads into Lesson 5.
+
+*As built (exploring):* with no survey plate, Lessons 0 and 1 explore (`explore(my)`) until they've seen the shaft or the Station, and every other lesson does through `head_down`. On 20 seeds, Lessons 0–4 in a calm dungeon: Lesson 0 Depth 9.9 (999), Lesson 1 19.9 (4,036), Lesson 2 6.3 (437), Lesson 3 16.4 with 1,079 banked (3,861), Lesson 4 18.6 with 1,837 banked (5,407). In a normal dungeon: Lesson 5 6.3 (550), Lesson 6 7.1 (626), Lesson 7 8.2 (844).
 
 *As built (Milestone 3):* Lesson 5 (Survivor) came early, with the monsters, because every earlier lesson is now destroyed within the first few levels. It fights what `threat` says it can beat, flees from the rest unless they're faster, scans when it hears something or is hit, and otherwise plays as Lesson 4. With monsters, on 20 seeds:
 
@@ -678,7 +682,7 @@ Rules of thumb: a robot that explores every level fully should strand before its
 
 ## 17. Open questions
 
-1. **Survey plate and depth pressure** (added in Milestone 1, see §3.4 and §4.1). Both are rules settings (`surveyShowsMap`, `depthDrain`), so they're easy to change if the game feels better without them.
+1. **Depth pressure** (added in Milestone 1, see §3.4). It's a rules setting (`depthDrain`), easy to change. The survey plate it came with is gone (see §4.1).
 2. **Shared dungeon rules.** In the shared mode, should robots be able to shoot each other (Advolition-style rivals), or only race (no robot damage), or both as a setting?
 3. **Python monsters.** Monsters are JavaScript for speed. Should players be able to write monster cards in Python too?
 4. **Credits and the score** (added with Shops). Credits left over at the end count for nothing. Should they count, at a discount, or should a Shop's prices fall the deeper it is? For now a Shop is only for getting deeper.

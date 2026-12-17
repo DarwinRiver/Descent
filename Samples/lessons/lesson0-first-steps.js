@@ -1,7 +1,8 @@
 // Lesson 0: First steps
 //
 // @name Lesson 0: First steps
-// @description Walks to the Drop Shaft and goes down. Again and again.
+// @description Explores each level until it finds the Drop Shaft, and goes
+//   down. Again and again.
 // @designer Descent lessons
 // @version 1.0
 // @colour gold
@@ -13,22 +14,30 @@
 // The game calls run(myData) once a turn. myData is everything your robot
 // knows, and run returns ONE action: what the robot does next.
 //
-// Each level's Landing has a survey plate: myData.shaft is where this
-// level's Drop Shaft is. findPath(myData, target) is the list of steps from
-// here to there, and route[0] is the next one.
+// The robot arrives on each level knowing nothing about it. It has to
+// explore: Scan shows what's around it (within 6 tiles, as far as it can
+// see), and walking to the edge of what it knows shows more. myData.shaft is
+// where this level's Drop Shaft is, once the robot has seen it (null until
+// then).
 //
-// Watch the energy bar: every step costs energy, and this robot never
+//   explore(myData)           scans, or walks to the edge of the map
+//   goTo(myData, pos, note)   one step towards pos
+//
+// Watch the map: you only see what the robot has seen. And watch the energy
+// bar: every step and every scan costs energy, and this robot never
 // recharges. How deep does it get before the battery runs flat?
 //
 // TRY THIS
-//   - Show the plan: add show(myData.shaft, 'down') before the Move.
 //   - Lesson 1 teaches it to recharge at the Stations (the ◆ on every 5th level).
+//   - What does it do on a level where the shaft is close to the Landing?
 
 function run(myData) {
+    // Haven't found the shaft yet? Explore.
+    if (myData.shaft == null) return explore(myData);
+
     // Standing on the shaft? Go down.
     if (samePlace(here(myData), myData.shaft)) return new Descend();
 
     // Otherwise, one step towards it.
-    const route = findPath(myData, myData.shaft);
-    return new Move(route[0]);
+    return goTo(myData, myData.shaft, 'down');
 }

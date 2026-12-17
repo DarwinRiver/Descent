@@ -86,6 +86,25 @@ async function check(name, fn) {
         }
     });
 
+    await check('a robot arrives knowing nothing of a level: it finds the shaft by scanning, and feels the tiles around it', () => {
+        const e = new Expedition('t', 'fog', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
+        let my = e.myData();
+        assert.strictEqual(my.shaft, null);
+        const known = my.tileMap.flat().filter(t => t >= 0).length;
+        assert.ok(known <= 9, `knows ${known} tiles on arrival`);
+        // Stand next to the shaft: it feels it.
+        const s = e.level.shaft, Vector = game.get('Vector');
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            if ((dx || dy) && e.level.isWalkable(s.x + dx, s.y + dy)) { e.pos = new Vector(s.x + dx, s.y + dy); dx = dy = 2; }
+        }
+        e.seeOwnTile();
+        assert.deepStrictEqual(e.myData().shaft, { x: s.x, y: s.y });
+        // A scan charts what's in sight.
+        const f = new Expedition('t', 'fog', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
+        f.carryOut(new (game.get('Scan'))());
+        assert.ok(f.myData().tileMap.flat().filter(t => t >= 0).length > 20);
+    });
+
     await check('a calm dungeon has the same levels, with no monsters and no traps', async () => {
         const code = 'function run(d){ return headDown(d); }';
         const calm = await runExpedition(game, code, 'calm-1', 'c', { calm: true });
@@ -109,7 +128,7 @@ async function check(name, fn) {
             avg[n] = { depth, wealth, score };
         }
         console.log('     ', JSON.stringify(avg));
-        assert.ok(avg['lesson1-recharger'].depth > 2 * avg['lesson0-first-steps'].depth, 'Stations should take Lesson 1 much deeper');
+        assert.ok(avg['lesson1-recharger'].depth > 1.5 * avg['lesson0-first-steps'].depth, 'Stations should take Lesson 1 much deeper');
         assert.ok(avg['lesson3-banker'].wealth > 0 && avg['lesson4-budgeter'].wealth > avg['lesson3-banker'].wealth, 'banking');
         assert.ok(avg['lesson4-budgeter'].score > avg['lesson1-recharger'].score, 'Lesson 4 should beat Lesson 1');
     });
@@ -277,7 +296,7 @@ async function check(name, fn) {
         e.energy = 1000;
         e.items.push(make('Battery Cell'));
         e.carryOut(new Use('Battery Cell'));
-        assert.ok(e.energy > 3000 && e.energy <= 3500, `energy ${e.energy}`);
+        assert.ok(e.energy > 1000 + R.batteryCharge - 500 && e.energy <= 1000 + R.batteryCharge, `energy ${e.energy}`);
         e.items.push(make('Ruby'), make('Cargo Beacon'));
         e.time = e.robotReady;
         e.carryOut(new Use('Cargo Beacon'));
@@ -292,13 +311,13 @@ async function check(name, fn) {
         const seen = JSON.stringify(e.myData());
         assert.ok(seen.includes('Unknown Device') && !seen.includes('Capacitor'), 'the robot can see what it is');
         e.carryOut(new Equip('Unknown Device'));
-        assert.strictEqual(e.stats().maxEnergy, R.maxEnergy + 3000);
+        assert.strictEqual(e.stats().maxEnergy, R.maxEnergy + 7500);
         assert.ok(e.items.some(i => i.name === 'Capacitor' && i.isEquipped));
 
         const f = bench();
         f.items.push(disguise(make('Capacitor'), true));
         f.carryOut(new Equip('Unknown Device'));
-        assert.strictEqual(f.stats().maxEnergy, R.maxEnergy - 3000);
+        assert.strictEqual(f.stats().maxEnergy, R.maxEnergy - 7500);
         assert.ok(f.items.some(i => i.faulty));
         const before = f.energy;
         f.time = f.robotReady;

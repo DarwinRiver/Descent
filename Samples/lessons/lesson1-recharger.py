@@ -11,7 +11,8 @@
 # It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 #
 # Every 5th level (5, 10, 15...) has a Station ◆. Standing on it, the robot
-# charges its battery. my.station is where it is (None on other levels), and
+# charges its battery. my.station is where it is, once it has found it
+# (None until then, and on other levels), and
 # my.nextStation is the depth of the next Station the robot hasn't visited
 # yet: when it equals my.depth, this level's Station is still to visit.
 #
@@ -30,16 +31,15 @@ def run(my):
     if on_station(my) and my.energy < my.maxEnergy:
         return Wait(100)
 
-    # 2. Where to go: this level's Station if we still have to visit it,
-    #    else the shaft.
-    target = my.shaft
+    # 2. This level has a Station we haven't visited: find it and go there.
     if my.nextStation == my.depth:
-        target = my.station
+        if my.station is None:
+            return explore(my)
+        return go_to(my, my.station, 'Station')
 
-    # 3. On the shaft (and done with the Station): down we go.
-    if here(my) == my.shaft and target == my.shaft:
+    # 3. Otherwise: find the shaft, go there, and down.
+    if my.shaft is None:
+        return explore(my)
+    if here(my) == my.shaft:
         return Descend()
-
-    # 4. One step towards the target.
-    show(target, 'down' if target == my.shaft else 'Station')
-    return Move(find_path(my, target)[0])
+    return go_to(my, my.shaft, 'down')

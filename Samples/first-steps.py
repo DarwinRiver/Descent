@@ -8,8 +8,8 @@
 # @colour gold
 #
 # The game calls run(my) every turn. my is everything the robot knows; run
-# returns one action. The Landing's survey plate tells it where the shaft
-# (my.shaft) and the Station (my.station) are.
+# returns one action. It explores each level until it has seen the shaft
+# (my.shaft) and, on every 5th level, the Station (my.station).
 #
 # TRY THIS
 #   - Make it pick up anything it walks over: return Take(name) when
@@ -20,18 +20,19 @@ from descent import *
 
 
 def run(my):
-    # 1. On a Station: wait there until the battery is full.
+    # 1. On a Station with the battery not full: wait there to charge.
     if on_station(my) and my.energy < my.maxEnergy:
         return Wait(100)
 
-    # 2. Where to: this level's Station, if it has one we haven't been to,
-    #    else the shaft.
-    target = my.shaft
+    # 2. This level has a Station we haven't visited: find it and go there.
     if my.nextStation == my.depth:
-        target = my.station
+        if my.station is None:
+            return explore(my)
+        return go_to(my, my.station, 'Station')
 
-    # 3. On the shaft: go down. Otherwise take the next step there.
-    if here(my) == my.shaft and target == my.shaft:
+    # 3. Otherwise: find the shaft, go there, and down.
+    if my.shaft is None:
+        return explore(my)
+    if here(my) == my.shaft:
         return Descend()
-    route = find_path(my, target)
-    return Move(route[0])
+    return go_to(my, my.shaft, 'down')

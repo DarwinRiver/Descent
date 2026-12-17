@@ -5,14 +5,14 @@
  */
 const DescentRules = {
     mapSize: 30,
-    surveyShowsMap: true, // each Landing's survey plate shows the level's layout (not its loot); false: only where the shaft and Station are                // each level is mapSize × mapSize tiles
+    surveyShowsMap: false, // true: each Landing shows the level's layout (not its loot); false: robots explore and scan to find out
     duration: 200000, // the expedition clock, in ticks
-    maxEnergy: 8000, // a full battery
+    maxEnergy: 20000, // a full battery
     scanEnergy: 5, // extra energy for each Scan
     waitTicksPerEnergy: 10, // Wait costs 1 energy per this many ticks
     maxWait: 500, // the longest Wait
     stationEvery: 5, // a Station on every 5th level
-    stationCharge: 10, // energy per tick while on a Station
+    stationCharge: 25, // energy per tick while on a Station
     stationRepairInterval: 5, // ticks per armor point repaired on a Station, per Armor
     descendFactor: 3, // Descend takes this × the robot's action time
     depthDrain: 0.1, // depth pressure: on Depth d, actions cost 1 + depthDrain × (d - 1) times as much energy
@@ -28,7 +28,8 @@ const DescentRules = {
     treasureChanceMax: 0.8,
     depthScore: 10, // score = wealth + depthScore × depth²
     minShaftDistance: 20, // walking steps from Landing to Drop Shaft, at least
-    typicalCrossing: 38, // steps from Landing to Drop Shaft on a typical level (measured by tools/measure.js)
+    typicalCrossing: 38, // steps from Landing to Drop Shaft on a typical level, if you knew the way
+    typicalSearch: 140, // steps (counting scans) to find the Drop Shaft on a level you haven't seen (measured by tools/measure.js)
     unknownStepCost: 5,
     // Monsters and fighting (Milestone 3)
     monsterGroups: 1, // groups of monsters on Depth 1 (a pack counts as one group)
@@ -51,7 +52,7 @@ const DescentRules = {
     unknownChance: 0.4, // ... this share of them
     faultyChance: 0.17, // ... and about 1 in 6 of those is faulty
     faultyDrainTicks: 10, // a faulty device drains 1 energy per this many ticks while equipped
-    batteryCharge: 2500,
+    batteryCharge: 6000,
     repairKitArmor: 60,
     mineDamage: 20,
     decoyRange: 8, decoyNoise: 15,
@@ -72,5 +73,5 @@ const DescentRules = {
     sellRate: 0.5, // a Shop pays this share of an item's worth, in credits
     buyMarkup: 1.6, // and charges this many times an item's worth
     shopRandomStock: 4, // kinds of item on sale besides Repair Kits and Battery Cells
-    dangerMemory: 300, // ... for monsters seen within this many ticks          // a robot always notices monsters this close (on the next turn)         // without the survey map: a step through unseen ground costs about this many known steps (detours and scans)
+    dangerMemory: 300, // ... for monsters seen within this many ticks
 };
