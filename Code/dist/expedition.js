@@ -54,6 +54,7 @@ class Expedition {
     shown = null;
     log = [];
     feed = [];
+    scrolls = []; // ids of the scrolls found, in order (scrolls.ts)
     failStreak = 0;
     lastFailure = '';
     errors = 0;
@@ -70,7 +71,7 @@ class Expedition {
         this.seed = hashSeed(seedText);
         this.bot = bot;
         this.energy = this.rules.maxEnergy;
-        // The starting kit, equipped (monsters bite from Depth 1).
+        // The starting kit, equipped (monsters bite from Depth 3).
         this.items = ['Blaster', 'Scanner', 'Armor'].map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
         this.enterLevel(1);
     }
@@ -169,6 +170,13 @@ class Expedition {
             this.addFeed(`Reached Depth ${depth}${this.level.hasStation ? ` (Station level${this.level.wardens.length ? `, guarded by ${this.level.wardens.join(' and ')}` : ''})` : ''}`, 'depth');
         if (depth > 1 && bandOf(depth) !== bandOf(depth - 1))
             this.addFeed(`Entered ${BANDS[bandOf(depth)]}`, 'depth');
+        // A new challenge starts here: the robot finds its scroll.
+        for (const scroll of scrollsAt(depth, this.calm)) {
+            if (this.scrolls.includes(scroll.id))
+                continue;
+            this.scrolls.push(scroll.id);
+            this.addFeed(`Found a scroll: ${scroll.title}`, 'scroll');
+        }
     }
     leaveLevel() {
         const record = this.levels[this.levels.length - 1];
@@ -285,6 +293,8 @@ class Expedition {
             band: this.level.band, // 1 Upper Workings, 2 Flooded Vaults, 3 The Foundry, 4 Data Crypts, 5 The Deep
             bandName: BANDS[this.level.band],
             wardens: this.level.wardens.slice(), // who guards the Drop Shaft here (Station levels)
+            scrolls: this.scrolls.slice(),
+            challenge: challengeAt(this.depth) ? challengeAt(this.depth).title : null,
             pads: [...this.level.padCharge.entries()].filter(([k]) => { const [x, y] = k.split(',').map(Number); return this.tileMap[x][y] >= 0; })
                 .map(([k, charge]) => { const [x, y] = k.split(',').map(Number); return { pos: { x, y }, charge }; }),
             nextStation: this.nextStation,

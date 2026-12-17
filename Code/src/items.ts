@@ -72,27 +72,27 @@ const GEAR: ItemKind[] = [
     { name: 'Armor', worth: 6, bulk: 2, set: s => { s.armor = 60; s.maxArmor = 60; } },
     { name: 'Heavy Plating', worth: 15, bulk: 4, from: 6, set: s => { s.armor = 140; s.maxArmor = 140; } },
     { name: 'Reactive Armor', worth: 30, bulk: 2, from: 11, set: s => { s.armor = 80; s.maxArmor = 80; } },
-    { name: 'Insulated Hull', worth: 20, bulk: 1, from: 6, set: s => s.insulated = 1 },
+    { name: 'Insulated Hull', worth: 20, bulk: 1, from: 9, set: s => s.insulated = 1 },
 ];
 
 // Devices (Milestone 4). Passive ones work while equipped; consumable and
 // active ones are used with Use(name, target). Effects are in expedition.ts.
 const DEVICE_LIST: ItemKind[] = [
-    { name: 'Sensor', worth: 18, bulk: 1, from: 3, set: s => s.trapSense = 1 },
+    { name: 'Sensor', worth: 18, bulk: 1, from: 13, set: s => s.trapSense = 1 },
     { name: 'Capacitor', worth: 25, bulk: 2, from: 2, set: s => s.maxEnergy = 7500 },
     { name: 'Cargo Rack', worth: 15, bulk: 2, from: 2, set: s => s.maxCarry = 4 },
-    { name: 'Servo Pack', worth: 35, bulk: 1, from: 8, weight: 0.6, set: s => s.speed = -2 },
-    { name: 'Muffler', worth: 20, bulk: 1, from: 6, set: s => s.quiet = 1 },
-    { name: 'Analyzer', worth: 25, bulk: 1, from: 7, set: s => s.analyze = 1 },
+    { name: 'Servo Pack', worth: 35, bulk: 1, from: 11, weight: 0.6, set: s => s.speed = -2 },
+    { name: 'Muffler', worth: 20, bulk: 1, from: 11, set: s => s.quiet = 1 },
+    { name: 'Analyzer', worth: 25, bulk: 1, from: 17, set: s => s.analyze = 1 },
     { name: 'Battery Cell', worth: 10, bulk: 1, from: 1, weight: 1.5, use: 'consumable' },
     { name: 'Repair Kit', worth: 12, bulk: 1, from: 1, weight: 1.5, use: 'consumable' },
-    { name: 'Keycard', worth: 5, bulk: 0, from: 3, weight: 0.5, use: 'consumable' },
-    { name: 'Mine', worth: 8, bulk: 1, from: 4, use: 'consumable' },
-    { name: 'Decoy', worth: 10, bulk: 1, from: 5, use: 'consumable' },
-    { name: 'Sonar', worth: 15, bulk: 1, from: 4, use: 'consumable' },
+    { name: 'Keycard', worth: 5, bulk: 0, from: 17, weight: 0.5, use: 'consumable' },
+    { name: 'Mine', worth: 8, bulk: 1, from: 11, use: 'consumable' },
+    { name: 'Decoy', worth: 10, bulk: 1, from: 11, use: 'consumable' },
+    { name: 'Sonar', worth: 15, bulk: 1, from: 11, use: 'consumable' },
     { name: 'EMP Charge', worth: 20, bulk: 1, from: 9, use: 'consumable' },
     { name: 'Cargo Beacon', worth: 60, bulk: 1, from: 3, weight: 0.25, use: 'consumable' },
-    { name: 'Grapple', worth: 25, bulk: 2, from: 10, weight: 0.6, use: 'active' },
+    { name: 'Grapple', worth: 25, bulk: 2, from: 13, weight: 0.6, use: 'active' },
 ];
 const DEVICES: ItemKind[] = DEVICE_LIST.map(d => ({ ...d, device: true, use: d.use || "" }));
 

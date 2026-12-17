@@ -1,5 +1,5 @@
 // @name Scavenger
-// @depth 2+
+// @depth 7+
 // @bulk 3
 // @armor 15
 // @senses sight 6, hearing 5

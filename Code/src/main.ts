@@ -237,6 +237,7 @@ interface Runner {
     code: string;
     colour: string;
     view: HTMLElement;
+    scrollsSeen?: number;   // how many of its scrolls the arena has handled
 }
 
 let runners: Runner[] = [];
@@ -293,6 +294,7 @@ async function launch(only: number | null = null) {
 function startArena(list: Runner[]) {
     runners = list;
     target = 0; paused = false; stopped = false; skipUntil = null; busy = false;
+    scrollQueue = []; scrollsShownThisRace = new Set(); closeScroll(true);
     $('pause').textContent = 'Pause';
     $('arena-seed').textContent = seedText + (runners[0]?.expedition.calm ? ' (calm)' : '');
     $('results').hidden = true;
@@ -366,6 +368,7 @@ function render() {
     const shownTick = runners.length ? Math.min(...runners.map(r => r.expedition.ended ? Infinity : r.expedition.time)) : 0;
     $('tick').textContent = Number.isFinite(shownTick) ? `Tick ${Math.round(shownTick).toLocaleString()}` : 'Finished';
     for (const r of runners) renderView(r, showPlans);
+    checkScrolls();
     renderLeaderboard();
     if (runners.length && runners.every(r => r.expedition.ended) && $('results').hidden) showResults();
 }
@@ -445,6 +448,7 @@ function showResults() {
 
 function backToWorkshop() {
     stopAll();
+    closeScroll(true);
     $('arena').hidden = true;
     $('setup').hidden = false;
 }
@@ -612,6 +616,108 @@ function renderBestiary() {
         }).join('');
 }
 
+// ------------------------------------------------------------------ scrolls
+
+const SCROLL_STORE = 'descent.scrolls';
+const SCROLL_PAUSE_STORE = 'descent.scrollPause';
+const SCROLL_LANGUAGE_STORE = 'descent.scrollLanguage';
+let scrollQueue: { scroll: Scroll, robot: string, python: boolean }[] = [];
+let scrollsShownThisRace = new Set<string>();
+let pausedForScroll = false;
+
+function foundScrolls(): Set<string> {
+    try { return new Set(JSON.parse(localStorage.getItem(SCROLL_STORE) || '[]')); } catch (e) { return new Set(); }
+}
+
+/** Remembers scrolls a robot found, and redraws the library. */
+function noteScrolls(ids: Iterable<string>) {
+    const found = foundScrolls();
+    const before = found.size;
+    for (const id of ids) found.add(id);
+    if (found.size === before) return;
+    try { localStorage.setItem(SCROLL_STORE, JSON.stringify([...found])); } catch (e) { /* storage may be off */ }
+    renderScrollLibrary();
+}
+
+/** A scroll, ready to read, with its code in one language. */
+function scrollHTML(s: Scroll, python: boolean): string {
+    const label = s.kind === 'warden' ? 'Warden briefing' : 'New challenge';
+    return `<div class="scroll-head"><span class="scroll-depth">Depth ${s.depth}</span> <span class="muted">${label}</span></div>
+        <h3>${escapeHTML(s.title)}</h3>
+        <div class="scroll-arrives">${s.arrives.map(a => `<span>${escapeHTML(a)}</span>`).join('')}</div>
+        <p>${escapeHTML(s.intro)}</p>
+        ${s.techniques.map(t => `<div class="scroll-technique"><strong>${escapeHTML(t.name)}</strong> <span>${escapeHTML(t.text)}</span>
+            <pre>${escapeHTML(python ? t.py : t.js)}</pre></div>`).join('')}
+        <p class="scroll-try"><strong>Try this:</strong> ${escapeHTML(s.tryThis)}</p>
+        ${s.lesson ? `<p class="muted">See it in full: ${escapeHTML(s.lesson)} in the samples.</p>` : ''}`;
+}
+
+/** Notes new scrolls and, unless the player turned it off, pauses the race to show them. */
+function checkScrolls() {
+    const fast = speedSetting() === 'max' || skipUntil !== null;
+    const wantPause = ($('scroll-pause') as HTMLInputElement).checked && !fast;
+    for (const r of runners) {
+        const e = r.expedition;
+        const seen = r.scrollsSeen || 0;
+        if (e.scrolls.length === seen) continue;
+        const fresh = e.scrolls.slice(seen);
+        r.scrollsSeen = e.scrolls.length;
+        noteScrolls(fresh);
+        for (const id of fresh) {
+            if (scrollsShownThisRace.has(id)) continue;
+            scrollsShownThisRace.add(id);
+            const scroll = SCROLLS.find(s => s.id === id);
+            if (scroll && wantPause) scrollQueue.push({ scroll, robot: e.name, python: isPython(r.code) });
+        }
+    }
+    if (scrollQueue.length && $('scroll-overlay').hidden) showNextScroll();
+}
+
+function showNextScroll() {
+    const next = scrollQueue.shift();
+    if (!next) return;
+    if (!paused) { paused = true; pausedForScroll = true; $('pause').textContent = 'Resume'; }
+    $('scroll-body').innerHTML = `<p class="muted">${escapeHTML(next.robot)} found a scroll.</p>` + scrollHTML(next.scroll, next.python);
+    $('scroll-continue').textContent = scrollQueue.length ? 'Next scroll' : 'Continue';
+    $('scroll-overlay').hidden = false;
+    ($('scroll-continue') as HTMLButtonElement).focus();
+}
+
+/** Closes the scroll (or shows the next one) and resumes the race if a scroll paused it. */
+function closeScroll(all = false) {
+    if (all) scrollQueue = [];
+    if (scrollQueue.length) { showNextScroll(); return; }
+    $('scroll-overlay').hidden = true;
+    if (pausedForScroll) {
+        pausedForScroll = false;
+        paused = false;
+        if (!stopped) $('pause').textContent = 'Pause';
+        lastFrame = performance.now();
+    }
+}
+
+function scrollLanguage(): boolean {
+    try { return localStorage.getItem(SCROLL_LANGUAGE_STORE) !== 'js'; } catch (e) { return true; }
+}
+
+function renderScrollLibrary() {
+    const box = $('scrolls-body');
+    const found = foundScrolls();
+    const python = scrollLanguage();
+    const ladder = SCROLLS.map(s => {
+        const have = found.has(s.id);
+        const tag = s.kind === 'warden' ? 'Briefing' : 'Challenge';
+        if (!have) return `<details class="scroll-entry locked"><summary><span class="scroll-depth">Depth ${s.depth}</span> ${tag}: <em>not found yet</em> <span class="muted">(reach Depth ${s.depth}${s.calm ? '' : ' in a normal dungeon'})</span></summary></details>`;
+        return `<details class="scroll-entry"><summary><span class="scroll-depth">Depth ${s.depth}</span> ${tag}: <strong>${escapeHTML(s.title)}</strong></summary><div class="scroll">${scrollHTML(s, python)}</div></details>`;
+    }).join('');
+    box.innerHTML = `<p>Every other level of the dungeon brings one new challenge, and it stays from then on; the level after it is a chance to practise. Robots find a scroll on arrival that explains the new challenge and the code that handles it. Scrolls your robots have found are kept here. <span class="muted">${SCROLLS.filter(s => found.has(s.id)).length} of ${SCROLLS.length} found.</span></p>
+        <p class="row">Code in <button class="scroll-lang${python ? ' on' : ''}" data-lang="py">Python</button><button class="scroll-lang${python ? '' : ' on'}" data-lang="js">JavaScript</button></p>` + ladder;
+    box.querySelectorAll('.scroll-lang').forEach(b => b.addEventListener('click', () => {
+        try { localStorage.setItem(SCROLL_LANGUAGE_STORE, (b as HTMLElement).dataset.lang!); } catch (e) { /* storage may be off */ }
+        renderScrollLibrary();
+    }));
+}
+
 // ------------------------------------------------------------------ start
 
 // The monster programs, loaded once (Expeditions need them).
@@ -650,7 +756,8 @@ async function start() {
         if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range'))) return;
         if (ev.key === '-' || ev.key === '[') { nudgeSpeed(-30); ev.preventDefault(); }
         else if (ev.key === '+' || ev.key === '=' || ev.key === ']') { nudgeSpeed(30); ev.preventDefault(); }
-        else if (ev.key === ' ' && t.tagName !== 'BUTTON') { ($('pause') as HTMLButtonElement).click(); ev.preventDefault(); }
+        else if (ev.key === ' ' && t.tagName !== 'BUTTON') { if (!$('scroll-overlay').hidden) closeScroll(); else ($('pause') as HTMLButtonElement).click(); ev.preventDefault(); }
+        else if (ev.key === 'Escape' && !$('scroll-overlay').hidden) { closeScroll(); ev.preventDefault(); }
     });
     $('stop').addEventListener('click', () => {
         for (const r of runners) if (!r.expedition.ended) r.expedition.bot.stop();
@@ -660,6 +767,11 @@ async function start() {
     $('back').addEventListener('click', backToWorkshop);
     $('skip-level').addEventListener('click', () => { skipUntil = runners.map(r => r.expedition.depth + 1); });
     $('show-plans').addEventListener('change', render);
+    const scrollPause = $('scroll-pause') as HTMLInputElement;
+    try { scrollPause.checked = localStorage.getItem(SCROLL_PAUSE_STORE) !== 'off'; } catch (e) { /* storage may be off */ }
+    scrollPause.addEventListener('change', () => { try { localStorage.setItem(SCROLL_PAUSE_STORE, scrollPause.checked ? 'on' : 'off'); } catch (e) { /* storage may be off */ } });
+    $('scroll-continue').addEventListener('click', () => closeScroll());
+    renderScrollLibrary();
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
         url.searchParams.set('seed', seedText);

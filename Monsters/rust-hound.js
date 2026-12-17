@@ -1,5 +1,5 @@
 // @name Rust Hound
-// @depth 4-12
+// @depth 11+
 // @bulk 5
 // @armor 16
 // @attack kinetic 2, range 1

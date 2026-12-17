@@ -129,3 +129,25 @@ select, input[type=text] {
 #speed { width: 220px; accent-color: var(--accent, #3ccfb4); }
 #speed-label { min-width: 150px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .note-inline { color: #7fe0c0; font-size: 14px; }
+
+/* Scrolls */
+#scroll-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+#scroll-overlay[hidden] { display: none; }
+#scroll-overlay .scroll { max-width: 680px; max-height: 90vh; overflow: auto; }
+.scroll { background: #f1e6c8; color: #2b2214; border-radius: 10px; padding: 16px 20px; border: 2px solid #b89a5a; box-shadow: 0 6px 30px rgba(0,0,0,0.5); }
+.scroll h3 { margin: 4px 0 8px; font-size: 22px; color: #3a2a10; }
+.scroll .muted { color: #6b5a3a; }
+.scroll pre { background: #2b2214; color: #f1e6c8; padding: 8px 10px; border-radius: 6px; margin: 4px 0 0; white-space: pre; overflow: auto; font-size: 13px; }
+.scroll-technique { margin: 10px 0; }
+.scroll-technique strong { color: #5a3a00; }
+.scroll-depth { display: inline-block; background: #5a3a00; color: #f1e6c8; border-radius: 4px; padding: 0 6px; font-size: 12px; font-weight: 600; }
+.scroll-arrives span { display: inline-block; background: #e2d2a6; border: 1px solid #b89a5a; border-radius: 12px; padding: 1px 8px; margin: 0 4px 4px 0; font-size: 12.5px; }
+.scroll-try { background: #e2d2a6; border-radius: 6px; padding: 6px 10px; }
+.scroll .row button { margin-right: 10px; }
+.scroll-entry { margin: 6px 0; }
+.scroll-entry summary { cursor: pointer; }
+.scroll-entry .scroll { margin-top: 6px; box-shadow: none; }
+.scroll-entry.locked summary { cursor: default; list-style: none; opacity: 0.6; }
+.scroll-lang { margin-left: 6px; }
+.scroll-lang.on { outline: 2px solid #8fb8ff; }
+.feed .scroll { color: #e9cf8a; background: none; border: 0; padding: 0; box-shadow: none; border-radius: 0; }

@@ -8,7 +8,8 @@
 // @version 1.0
 // @colour teal
 //
-// One level in each stretch of five (Depth 2-4, 7-9, 12-14, ...) has a Shop.
+// The first Shop is on Depth 7; after that, one level in each stretch of five
+// (Depth 12-14, 17-19, ...) has a Shop.
 // Like the Station, the robot has to find it. Once it has seen it:
 //   myData.shop                  where it is (null until then, and on other levels)
 //   myData.stock                 its price list: [{ name, price, count }]

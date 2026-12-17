@@ -1,5 +1,5 @@
 // @name Sentry Turret
-// @depth 1+
+// @depth 3+
 // @bulk 6
 // @armor 24
 // @attack thermal 2, range 7

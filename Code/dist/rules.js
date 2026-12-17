@@ -48,7 +48,7 @@ const DescentRules = {
     feelDistance: 1.5,
     dangerStepCost: 8, // findPath counts a step where a monster you can't beat could hit you as this many steps
     // Devices, traps and rooms (Milestone 4)
-    unknownFrom: 4, // from this depth, some devices are found unidentified
+    unknownFrom: 17, // from this depth (Secrets), some devices are found unidentified
     unknownChance: 0.4, // ... this share of them
     faultyChance: 0.17, // ... and about 1 in 6 of those is faulty
     faultyDrainTicks: 10, // a faulty device drains 1 energy per this many ticks while equipped
@@ -60,24 +60,28 @@ const DescentRules = {
     beaconTicks: 60,
     grappleRange: 5, grappleEnergy: 30,
     reactiveEvery: 100, // Reactive Armor halves the first hit every this many ticks
-    trapsFrom: 2, // traps from this depth
+    trapsFrom: 13, // traps from this depth (the Traps challenge)
     trapsPerLevel: 1, trapEvery: 3, trapsMax: 6,
     shockDamage: 10, alarmNoise: 20, pitDamage: 10, snareTicks: 100,
     trapStepCost: 30, // findPath counts a step onto a known trap as this many steps
-    vaultFrom: 3, vaultChance: 0.5,
-    shrineFrom: 2, shrineChance: 0.35,
-    turretRoomFrom: 8, turretRoomChance: 0.3,
+    vaultFrom: 17, vaultChance: 0.5,
+    shrineFrom: 13, shrineChance: 0.35,
+    turretRoomFrom: 21, turretRoomChance: 0.3,
     // Shops
     shopEvery: 5, // one Shop in each stretch of this many levels, on a level without a Station
-    shopFirst: 2, // ... no shallower than this in its stretch (Depth 2, 3 or 4; then 7, 8 or 9; ...)
+    shopFirst: 2, // ... no shallower than this in its stretch (Depth 12, 13 or 14; 17, 18 or 19; ...)
+    shopFrom: 7, // the first Shop is on this depth (the Shops challenge)
     sellRate: 0.5, // a Shop pays this share of an item's worth, in credits
     buyMarkup: 1.6, // and charges this many times an item's worth
     shopRandomStock: 4, // kinds of item on sale besides Repair Kits and Battery Cells
     dangerMemory: 300, // ... for monsters seen within this many ticks
     // Bands and Wardens (Milestone 5)
-    poolsPerLevel: 3, // Flooded Vaults: rooms with pools of Water
+    monstersFrom: 3, // no monsters above this depth (the Monsters challenge)
+    waterFrom: 9, // pools of Water from this depth (the Water challenge)
+    poolsPerLevel: 3, // Flooded Vaults and The Deep: rooms with pools of Water (1 on other levels)
     waterEMFactor: 2, // a robot standing in Water takes this many times the EM damage (not with an Insulated Hull)
-    ventsPerLevel: 3, // the Foundry: Vents (plus one every 4 levels of depth)
+    ventsFrom: 15, // Vents and Charging Pads from this depth (the Heat challenge)
+    ventsPerLevel: 3, // the Foundry and The Deep: Vents (plus one every 4 levels of depth); 2 on other levels
     ventEvery: 50, // a Vent fires every this many ticks
     ventDamage: 6, // ... thermal damage to whatever stands on it
     ventStepCost: 6, // findPath counts a step onto a Vent as this many extra steps
@@ -86,7 +90,7 @@ const DescentRules = {
     padCapacity: 1500, // ... until it's drained
     cryptVaultChance: 0.9, // Data Crypts: a vault on most levels
     cryptExtraTraps: 2, // ... and more traps
-    nestFrom: 8, nestChance: 0.3,
+    nestFrom: 21, nestChance: 0.3,
     broodEvery: 300, broodMax: 6,
     lairRadius: 4, // a Warden guards the tiles within this many steps of the Drop Shaft
     wardenCoreWorth: 150, // a Warden Core is worth this × the band

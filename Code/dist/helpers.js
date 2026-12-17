@@ -699,7 +699,7 @@ function openVault(myData) {
     return null;
 }
 // ------------------------------------------------------------------- shops
-// One level in each stretch of five (Depth 2-4, 7-9, ...) has a Shop. Once
+// The first Shop is on Depth 7; then one level in each stretch of five has one. Once
 // you've seen it, myData.shop is where it is and myData.stock its price
 // list. On the Shop, Sell an item
 // for credits (myData.credits) and Buy what it sells. Shops pay half of an

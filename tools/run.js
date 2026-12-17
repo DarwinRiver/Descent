@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const SCRIPTS = ['rng', 'generator', 'vector', 'fov', 'preciseshadowcasting', 'rules', 'items', 'seed', 'level',
+const SCRIPTS = ['rng', 'generator', 'vector', 'fov', 'preciseshadowcasting', 'rules', 'scrolls', 'items', 'seed', 'level',
     'actions', 'helpers', 'sandbox', 'monsters', 'expedition', 'trials'];
 
 function loadGame() {

@@ -60,6 +60,11 @@
       </div>
       <section id="trials" hidden></section>
 
+      <details id="scrolls" class="reference">
+        <summary>Scrolls: what each new depth teaches</summary>
+        <div id="scrolls-body" class="reference-body"></div>
+      </details>
+
       <details id="bestiary" class="reference">
         <summary>Bestiary: the monsters your robots have met</summary>
         <div id="bestiary-body" class="reference-body"></div>
@@ -86,7 +91,7 @@
           </table>
           <p>In a calm dungeon (the <strong>Dungeon</strong> setting), <code>myData.calm</code> is true: there are no monsters and no traps.</p>
           <h4>Shops</h4>
-          <p>One level in each stretch of five (Depth 2–4, 7–9, 12–14…) has a Shop. Like the Station, the robot has to find it: once it has seen it, <code>myData.shop</code> is where it is (<code>null</code> until then, and on other levels) and <code>myData.stock</code> its price list (<code>[{ name, price, count }]</code>). A Shop pays half of an item's worth in credits (<code>myData.credits</code>) and charges 1.6 times an item's worth. It always has Repair Kits and Battery Cells, and a few kinds of gear and devices; what it sells is never faulty or unknown. Credits don't count in the score: a Shop turns loot that would never reach a Station into what keeps the robot going.</p>
+          <p>The first Shop is on Depth 7; after that, one level in each stretch of five (Depth 12–14, 17–19…) has a Shop. Like the Station, the robot has to find it: once it has seen it, <code>myData.shop</code> is where it is (<code>null</code> until then, and on other levels) and <code>myData.stock</code> its price list (<code>[{ name, price, count }]</code>). A Shop pays half of an item's worth in credits (<code>myData.credits</code>) and charges 1.6 times an item's worth. It always has Repair Kits and Battery Cells, and a few kinds of gear and devices; what it sells is never faulty or unknown. Credits don't count in the score: a Shop turns loot that would never reach a Station into what keeps the robot going.</p>
           <h4>Devices</h4>
           <p><strong>Passive</strong> devices work while equipped: <strong>Sensor</strong> (scans find traps), <strong>Capacitor</strong> (+3,000 max energy), <strong>Cargo Rack</strong> (+4 items carried), <strong>Servo Pack</strong> (action time −2, down to 3), <strong>Muffler</strong> (halves the noise of moves and attacks), <strong>Analyzer</strong> (scans identify Unknown Devices). Armor comes as <strong>Armor</strong> (60), <strong>Heavy Plating</strong> (140, bulk 4) and <strong>Reactive Armor</strong> (80; halves the first hit every 100 ticks).</p>
           <table>
@@ -100,12 +105,22 @@
             <tr><td><code>Use('Cargo Beacon')</code></td><td>Sends all your loot to the vault from anywhere, after 60 ticks.</td></tr>
             <tr><td><code>Use('Grapple', pos)</code></td><td>Jumps up to 5 tiles in a clear line. 30 energy. Kept.</td></tr>
           </table>
-          <p><strong>Unknown Devices</strong> (from Depth 4) show only their worth and bulk. Equipping or using one, an Analyzer's scan, or standing on a Station says what it is. About 1 in 6 is <strong>faulty</strong>: it works in reverse and drains energy while equipped.</p>
-          <p><strong>Traps</strong> (from Depth 2) are hidden until found: Alarm (a noise heard 20 tiles away), Shock Plate (10 EM damage), Snare (held 100 ticks), Pit (10 damage, and you fall to the next level). Shrines (a device on a pedestal) are often trapped; turret rooms hide treasure behind a Sentry Turret; vaults are behind a Locked Door.</p>
+          <p><strong>Unknown Devices</strong> (from Depth 17) show only their worth and bulk. Equipping or using one, an Analyzer's scan, or standing on a Station says what it is. About 1 in 6 is <strong>faulty</strong>: it works in reverse and drains energy while equipped.</p>
+          <p><strong>Traps</strong> (from Depth 13) are hidden until found: Alarm (a noise heard 20 tiles away), Shock Plate (10 EM damage), Snare (held 100 ticks), Pit (10 damage, and you fall to the next level). Shrines (a device on a pedestal, from Depth 13) are often trapped; vaults behind a Locked Door start at Depth 17 and turret rooms (treasure behind a Sentry Turret) at Depth 21.</p>
+          <h4>The challenge ladder and scrolls</h4>
+          <p>Every other level brings one new challenge, which stays in the dungeon from then on; the level after it is a chance to practise. On arrival the robot finds a <strong>scroll</strong> that explains what is new and the code that handles it (the arena pauses to show it, unless you untick <em>Pause for scrolls</em>; found scrolls are kept in the Scrolls section above). Calm dungeons skip the monster and trap challenges.</p>
+          <table>
+            <tr><td>1</td><td>Exploring: unknown levels, the Shaft</td><td>11</td><td>Sound: Rust Hounds; Mufflers, Decoys, Mines, Sonar</td></tr>
+            <tr><td>3</td><td>Monsters: Rust Mites, Sentry Turrets</td><td>13</td><td>Traps: hidden traps, shrines, Sensors</td></tr>
+            <tr><td>5</td><td>Stations, and the first Warden (The Foreman)</td><td>15</td><td>Heat: Vents, Charging Pads, Slag Golems; Crucible</td></tr>
+            <tr><td>7</td><td>Shops and Scavengers</td><td>17</td><td>Secrets: vaults and Keycards, Unknown Devices, Analyzers, Mimics</td></tr>
+            <tr><td>9</td><td>Water: pools, Leech Drones, Insulated Hulls, EMP; The Teller at 10</td><td>19</td><td>Shadows: Wisps, Archive Spiders; The Archivist at 20</td></tr>
+            <tr><td></td><td></td><td>21</td><td>Swarms: Brood Mothers, turret rooms, The Deep; two Wardens from 25</td></tr>
+          </table>
           <h4>Depth bands and Wardens</h4>
-          <p><strong>Upper Workings</strong> (1–5), <strong>Flooded Vaults</strong> (6–10: <strong>Water</strong> <code>~</code> takes twice as long to cross, and doubles EM damage to a robot standing in it, unless it has an <strong>Insulated Hull</strong>, which also stops Shock Plates), <strong>The Foundry</strong> (11–15: a <strong>Vent</strong> <code>^</code> burns whatever stands on it every 50 ticks for 6 thermal; a <strong>Charging Pad</strong> <code>=</code> charges 2 energy a tick, 1,500 in all), <strong>Data Crypts</strong> (16–20: more vaults and traps), and <strong>The Deep</strong> (21+: all of it, and every monster). Each band has new monsters (Leech Drones drain energy, Mimics pose as treasure, Brood Mothers spawn Rust Mites, Slag Golems are immune to Thermal, Wisps are cloaked unless you carry a Sensor, Archive Spiders lay traps), new weapons (Arc Welder, Pulse Cannon, Plasma Lance) and its own treasure. On each Station level a <strong>Warden</strong> guards the Drop Shaft (The Foreman, The Teller, Crucible, The Archivist; two Echoes from Depth 25): beat it for a Warden Core and a rare device, or slip past it and Descend. Read each one's program in the Bestiary. In a calm dungeon there are no monsters or Wardens, and Vents don't fire.</p>
+          <p><strong>Upper Workings</strong> (1–5), <strong>Flooded Vaults</strong> (6–10, from the Water challenge at 9: <strong>Water</strong> <code>~</code> takes twice as long to cross, and doubles EM damage to a robot standing in it, unless it has an <strong>Insulated Hull</strong>, which also stops Shock Plates), <strong>The Foundry</strong> (11–15, from the Heat challenge at 15: a <strong>Vent</strong> <code>^</code> burns whatever stands on it every 50 ticks for 6 thermal; a <strong>Charging Pad</strong> <code>=</code> charges 2 energy a tick, 1,500 in all), <strong>Data Crypts</strong> (16–20: more vaults and traps), and <strong>The Deep</strong> (21+: all of it, and every monster). Each band has its own treasure; monsters arrive with their challenges (Leech Drones drain energy, Mimics pose as treasure, Brood Mothers spawn Rust Mites, Slag Golems are immune to Thermal, Wisps are cloaked unless you carry a Sensor, Archive Spiders lay traps), as do new weapons (Arc Welder, Pulse Cannon, Plasma Lance). On each Station level a <strong>Warden</strong> guards the Drop Shaft (The Foreman, The Teller, Crucible, The Archivist; two Echoes from Depth 25): beat it for a Warden Core and a rare device, or slip past it and Descend. Read each one's program in the Bestiary. In a calm dungeon there are no monsters or Wardens, and Vents don't fire.</p>
           <h4>myData</h4>
-          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>band</code> (1–5) and <code>bandName</code>, <code>wardens</code> (who guards this level's shaft), <code>pads</code> (Charging Pads you've seen: <code>pos</code>, <code>charge</code>), <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>warden</code>, <code>immune</code> (elements: 0 Kinetic, 1 Thermal, 2 EM), <code>drain</code>, <code>cloaked</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, <code>traps</code> (those you've found: <code>pos</code>, <code>kind</code>, <code>sprung</code>), <code>mines</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
+          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code>, <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>nextStation</code>, <code>band</code> (1–5) and <code>bandName</code>, <code>challenge</code> (the title of the challenge that starts on this depth, or null), <code>scrolls</code> (ids of the scrolls found so far), <code>wardens</code> (who guards this level's shaft), <code>pads</code> (Charging Pads you've seen: <code>pos</code>, <code>charge</code>), <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code>, <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>warden</code>, <code>immune</code> (elements: 0 Kinetic, 1 Thermal, 2 EM), <code>drain</code>, <code>cloaked</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, <code>traps</code> (those you've found: <code>pos</code>, <code>kind</code>, <code>sprung</code>), <code>mines</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
           <p><strong>Noise.</strong> Moving (heavier robots are louder), scanning, shooting and descending make noise; monsters hear it and come looking. You hear monsters move nearby. A noise within 4 tiles or a hit wakes a waiting robot.</p>
           <h4>Helpers</h4>
           <table>
@@ -151,6 +166,7 @@
         <datalist id="speed-marks"><option value="-100"></option><option value="0"></option><option value="100"></option><option value="200"></option><option value="240"></option></datalist>
         <button id="skip-level">Skip to next level</button>
         <label><input id="show-plans" type="checkbox" checked> Show plans</label>
+        <label title="When a robot finds a scroll on a new challenge depth, pause the race to show it."><input id="scroll-pause" type="checkbox" checked> Pause for scrolls</label>
         <button id="stop" class="danger">Stop</button>
         <button id="back">Back to the workshop</button>
         <span class="seed-label">Seed <strong id="arena-seed"></strong></span>
@@ -160,6 +176,7 @@
       <table id="leaderboard"></table>
       <div id="views"></div>
       <div id="results" hidden></div>
+      <div id="scroll-overlay" hidden><div class="scroll" role="dialog" aria-modal="true" aria-labelledby="scroll-body"><div id="scroll-body"></div><div class="row"><button id="scroll-continue">Continue</button><span class="muted">Space or Esc closes it. Turn off <em>Pause for scrolls</em> to read them later in the workshop.</span></div></div></div>
     </section>
   </main>
 
@@ -169,6 +186,7 @@
   <script src="Code/dist/fov.js"></script>
   <script src="Code/dist/preciseshadowcasting.js"></script>
   <script src="Code/dist/rules.js"></script>
+  <script src="Code/dist/scrolls.js"></script>
   <script src="Code/dist/items.js"></script>
   <script src="Code/dist/seed.js"></script>
   <script src="Code/dist/level.js"></script>

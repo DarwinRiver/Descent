@@ -46,14 +46,20 @@ interface ShopOffer { name: string, price: number, count: number }
 function shopDepthIn(seed: number, depth: number): number {
     const r = DescentRules, every = r.shopEvery;
     const start = Math.floor((depth - 1) / every) * every;      // 0, 5, 10, ...
+    // None above the Shops challenge; the first is on its depth.
+    if (start + every < r.shopFrom) return -1;
+    if (start < r.shopFrom) return r.shopFrom;
     const choices = every - r.shopFirst;                          // 2, 3 or 4 in a stretch of 5
     return start + r.shopFirst + (levelSeed(seed, start, 7000) % choices);
 }
 
 /** The depth of the next Shop at or below `depth`. */
 function nextShopDepth(seed: number, depth: number): number {
-    const here = shopDepthIn(seed, depth);
-    return here >= depth ? here : shopDepthIn(seed, depth + DescentRules.shopEvery);
+    for (let d = depth; d < depth + 3 * DescentRules.shopEvery; d += DescentRules.shopEvery) {
+        const here = shopDepthIn(seed, d);
+        if (here >= depth) return here;
+    }
+    return -1;
 }
 
 /** What a Shop on this depth has for sale: always Repair Kits and Battery Cells, and a few kinds of gear and devices. */
@@ -247,10 +253,11 @@ class Level {
         }
         const lairs = new Set(this.lair.map(p => `${p.x},${p.y}`));
         const free = (p: Vector) => open(p) && !lairs.has(`${p.x},${p.y}`) && fromLanding[p.x][p.y] >= 3;
-        if (band === 2 || band === 5) {
-            // Pools: a few rooms, mostly flooded.
+        if (this.depth >= r.waterFrom) {
+            // Pools: a few rooms, mostly flooded (most in the Flooded Vaults and The Deep).
             const pools = rooms.filter(room => ![this.landing, this.shaft, this.station, this.shop].some(q => q && inside(room, q)));
-            for (let i = 0; i < r.poolsPerLevel && pools.length; i++) {
+            const count = band === 2 || band === 5 ? r.poolsPerLevel : 1;
+            for (let i = 0; i < count && pools.length; i++) {
                 const room = pools.splice(Math.floor(random() * pools.length), 1)[0];
                 for (let x = room.getLeft(); x <= room.getRight(); x++) for (let y = room.getTop(); y <= room.getBottom(); y++) {
                     const p = new Vector(x, y);
@@ -258,10 +265,10 @@ class Level {
                 }
             }
         }
-        if (band === 3 || band === 5) {
+        if (this.depth >= r.ventsFrom) {
             const spots: Vector[] = [];
             for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (free(new Vector(x, y)) && fromLanding[x][y] >= 5) spots.push(new Vector(x, y));
-            const vents = r.ventsPerLevel + Math.floor(this.depth / 4);
+            const vents = band === 3 || band === 5 ? r.ventsPerLevel + Math.floor(this.depth / 4) : 2;
             for (let i = 0; i < vents && spots.length; i++) { const p = spots.splice(Math.floor(random() * spots.length), 1)[0]; this.tiles[p.x][p.y] = VENT; }
             for (let i = 0; i < r.padsPerLevel && spots.length; i++) {
                 const p = spots.splice(Math.floor(random() * spots.length), 1)[0];

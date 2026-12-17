@@ -92,7 +92,7 @@ For scale (measured in Milestone 1), with the starting kit (bulk 11) a step cost
 
 ### 3.5 Levels are never restocked
 
-A level holds the items it was generated with, plus whatever its monsters carry. Nothing new appears, and there's no way back to a level once the robot has left it. Wealth comes from going deeper (§4.4).
+A level holds the items it was generated with, plus whatever its monsters carry. Nothing new appears, and there's no way back to a level once the robot has left it. Wealth comes from going deeper (§4.5).
 
 ## 4. The dungeon
 
@@ -142,7 +142,33 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 
 *As built (Milestone 5):* `myData.band` (1–5) and `myData.bandName` say which band a level is in. Flooded Vaults: three rooms a level are mostly Water (pools). The Foundry: 3 Vents plus one per 4 levels of depth, and 2 Charging Pads. Data Crypts: a vault on 90% of levels (50% above), and 2 more traps. The Deep: pools, Vents and Pads together, and every monster kind, whatever its `@depth` range says. A monster's `@depth` range now ends where it says (Rust Mites stop at Depth 6, Rust Hounds at 12, Leech Drones at 14, Slag Golems at 18), except in The Deep.
 
-### 4.4 Loot by depth
+*As built (challenge ladder):* the bands still set each level's treasure and how much terrain it has, but every hazard and monster now arrives with its challenge (§4.4) and stays from then on: no monster `@depth` range has an end any more. Water starts at Depth 9 (one pool a level outside the Flooded Vaults and The Deep), Vents and Pads at 15 (two Vents outside the Foundry and The Deep).
+
+### 4.4 The challenge ladder and scrolls
+
+Every other level brings one new complexity and the coding idea that handles it; the level after it is a chance to practise. Each challenge stays in the dungeon from then on. Arriving on a challenge's depth, the robot finds a **scroll**: a short, player-readable page on what is new and the techniques that master it, with code in the robot's own language. Scrolls replace a manual read all at once.
+
+| Depth | Challenge | What arrives | Techniques on the scroll |
+|---|---|---|---|
+| 1 | Exploring | Unknown levels, the Shaft | `run(myData)` and actions, `explore`, `headDown`, `goTo` |
+| 3 | Monsters | Rust Mites, Sentry Turrets | `knownMonsters`, `threat`, `defend`/`Attack`, `gearUp` |
+| 5 | Stations | Stations, Battery Cells, Repair Kits | `bank`, `recharge`, `energyToStation`/`canAfford`, `useWhenNeeded` |
+| 5 | *Briefing:* The Foreman | The first Warden | `myData.wardens`, `m.warden`, slipping past |
+| 7 | Shops and thieves | The first Shop, Scavengers | `visitShop`, `Sell`/`Buy`, credits |
+| 9 | Water | Pools, Leech Drones, Insulated Hull, EMP | `stepCost`, `m.drain`, the Hull and EMP |
+| 10 | *Briefing:* The Teller | | counting the cost of a fight |
+| 11 | Sound | Rust Hounds, Muffler, Decoy, Mine, Sonar | `heard`, silent `Wait`, `Use` |
+| 13 | Traps | Traps, shrines, Sensor | `trapMap`/`isTrap`, the Sensor |
+| 15 | Heat | Vents, Charging Pads, Slag Golems; Crucible | `myData.pads`, `m.immune` |
+| 17 | Secrets | Vaults and Keycards, Unknown Devices, Analyzer, Mimics | `openVault`, Unknown Devices |
+| 19 | Shadows | Wisps, Archive Spiders | `lastHit`, `m.cloaked` |
+| 20 | *Briefing:* The Archivist | | patience: `Wait` |
+| 21 | Swarms | Brood Mothers, turret rooms, The Deep | priorities, `shouldMoveOn` |
+| 25 | *Briefing:* Echoes | Two Wardens a Station level | `myData.wardens` |
+
+*As built:* `Code/src/scrolls.ts` holds the scrolls; the gates live in `rules.ts` (`monstersFrom`, `shopFrom`, `waterFrom`, `trapsFrom`, `shrineFrom`, `ventsFrom`, `vaultFrom`, `unknownFrom`, `turretRoomFrom`, `nestFrom`), the monsters' `@depth` lines and the items' `from` depths, and a test checks that every monster arrives on a challenge depth. `myData.scrolls` lists the ids found and `myData.challenge` names the challenge that starts on this depth. In the arena a found scroll pauses the race (untick *Pause for scrolls* to keep going, and it never pauses at Max speed or while skipping); each scroll shows once a race. The workshop's **Scrolls** section keeps every scroll your robots have found (in the browser), with the rest locked until a robot reaches their depth, in Python or JavaScript. Calm dungeons skip the monster and trap challenges and the Warden briefings.
+
+### 4.5 Loot by depth
 
 - Each level starts with **6 + depth/2** items (rounded down), plus what monsters carry.
 - Item worth scales with depth: **worth × (1 + 0.3 × depth)**. A Ruby (25) is worth 32 on Depth 1, 100 on Depth 10, 175 on Depth 20.
@@ -342,7 +368,7 @@ Most unknown devices are ordinary devices from the table above. About 1 in 6 is 
 
 ### 6.5 Treasure
 
-Advolition's nine treasures carry over, scaled by depth (§4.4). Each band adds two:
+Advolition's nine treasures carry over, scaled by depth (§4.5). Each band adds two:
 
 | Treasure | Worth | Bulk | Band |
 |---|---|---|---|
@@ -677,6 +703,7 @@ The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), 
 4. **Devices.** *(Done.)* `Use`; every device in §6.3 but the Insulated Hull; Heavy Plating and Reactive Armor; traps (Alarm, Shock Plate, Snare, Pit) and the Sensor; Unknown Devices, faulty ones, the Analyzer and Station identification; vaults with Keycards, shrines and turret rooms; helpers (`useWhenNeeded`, `openVault`, `isTrap`, `trapMap`, `lockedDoors`; paths avoid known traps); traps, doors, devices and rooms in the arena; Lesson 6.
    **Shops.** *(Done, between 4 and 5.)* A Shop on one level in each stretch of five; `Sell`, `Buy` and credits; `myData.shop`, `stock`, `nextShop`, `credits`; helpers (`visitShop`, `sellLoot`, `shopPick`, `offer`, `sellPrice`, `onShop`); Shops in the arena and the depth gauge; Lesson 7 (Trader).
 5. **Bands and Wardens.** *(Done.)* Bands 2–4 and The Deep: Water, Vents and Charging Pads; six band monsters (Leech Drone, Mimic, Brood Mother and nests, Slag Golem, Wisp, Archive Spider) and new monster fields; the Arc Welder, Pulse Cannon, Plasma Lance, Insulated Hull and band treasures; four Wardens and their Echoes, with Warden Cores; `myData.band`, `bandName`, `wardens`, `pads`; terrain-aware paths; the arena draws the new tiles, monsters and Crucible's flares, and tints the depth gauge by band. (Rubble and the Drill wait.)
+   **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena pauses to show them; the workshop's Scrolls library.
 6. **Together.** Shared dungeon mode, the class tournament. (*Cards with records: done early.*)
 7. **Teaching.** Lesson 8, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.

@@ -22,7 +22,7 @@
 #   my.traps, is_trap(my, x, y)  traps you've found (with a Sensor's scans,
 #                                or the hard way); paths avoid them
 #
-# From Depth 4, some devices are Unknown Devices. Equipping or using one
+# From Depth 17, some devices are Unknown Devices. Equipping or using one
 # says what it is (about 1 in 6 is faulty and works in reverse); so does an
 # Analyzer's scan, or standing on a Station.
 #

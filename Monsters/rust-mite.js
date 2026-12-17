@@ -1,5 +1,5 @@
 // @name Rust Mite
-// @depth 1-6
+// @depth 3+
 // @bulk 5
 // @armor 3
 // @attack kinetic 1, range 1

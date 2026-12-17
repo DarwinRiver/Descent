@@ -42,7 +42,7 @@ async function check(name, fn) {
 
     await check('vaults are sealed by a Locked Door, with a Keycard the robot can reach; traps keep away from the Landing', () => {
         let vaults = 0, traps = 0, shrines = 0, turrets = 0;
-        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 20; d++) {
+        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 26; d++) {
             const L = new Level(hashSeed(seedText), d);
             const dist = L.distancesFrom(L.landing);
             for (const room of L.rooms) {
@@ -81,8 +81,10 @@ async function check(name, fn) {
                 assert.ok(L.stock.some(o => o.name === 'Repair Kit') && L.stock.length >= 4);
                 for (const o of L.stock) assert.ok(o.price > game.get('makeItem')(o.name, d).stats.worth * R.sellRate, `${o.name} is cheaper to buy than to sell`);
             }
-            assert.strictEqual(depths.length, 5, `${seedText}: Shops on ${depths}`);
-            depths.forEach((d, i) => assert.ok(d > 5 * i && d < 5 * (i + 1), `${seedText}: Shop on ${d}`));
+            // None above the Shops challenge (Depth 7); then one in each stretch of five.
+            assert.strictEqual(depths.length, 4, `${seedText}: Shops on ${depths}`);
+            assert.strictEqual(depths[0], R.shopFrom);
+            depths.slice(1).forEach((d, i) => assert.ok(d > 5 * (i + 2) && d < 5 * (i + 3), `${seedText}: Shop on ${d}`));
         }
     });
 
@@ -452,16 +454,19 @@ async function check(name, fn) {
     await check('each band has its own terrain, and Station levels have their Wardens', () => {
         const count = (text, ch) => text.split('').filter(c => c === ch).length;
         let sums = {};
-        for (const depth of [3, 7, 12, 17, 22]) {
+        for (const depth of [3, 7, 9, 12, 17, 22]) {
             sums[depth] = { water: 0, vent: 0, pad: 0 };
             for (const seed of ['a', 'b', 'c']) {
                 const t = new Level(hashSeed(seed), depth).toText();
                 sums[depth].water += count(t, '~'); sums[depth].vent += count(t, '^'); sums[depth].pad += count(t, '=');
             }
         }
+        // Each terrain arrives with its challenge (Water at 9, Heat at 15), then stays.
         assert.deepStrictEqual(sums[3], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
-        assert.ok(sums[7].water > 10 && sums[7].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[7])}`);
-        assert.ok(sums[12].water === 0 && sums[12].vent > 0 && sums[12].pad > 0, `Foundry: ${JSON.stringify(sums[12])}`);
+        assert.deepStrictEqual(sums[7], { water: 0, vent: 0, pad: 0 }, 'Flooded Vaults before the Water challenge: plain');
+        assert.ok(sums[9].water > 10 && sums[9].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[9])}`);
+        assert.ok(sums[12].water > 0 && sums[12].vent === 0, `Foundry before the Heat challenge: ${JSON.stringify(sums[12])}`);
+        assert.ok(sums[17].water > 0 && sums[17].vent > 0 && sums[17].pad > 0, `Data Crypts: ${JSON.stringify(sums[17])}`);
         assert.ok(sums[22].water > 0 && sums[22].vent > 0 && sums[22].pad > 0, `The Deep: ${JSON.stringify(sums[22])}`);
         assert.deepStrictEqual([5, 10, 15, 20].map(d => new Level(hashSeed('w'), d).wardens[0]), ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']);
         const echoes = new Level(hashSeed('w'), 25);
@@ -609,6 +614,43 @@ async function check(name, fn) {
         const s = summarize(before);
         assert.strictEqual(s.mean, 250);
         assert.ok(Math.abs(s.error - Math.sqrt(16666.67 / 4)) < 0.01);
+    });
+
+    await check('the challenge ladder: each idea arrives on its depth, with its scroll', () => {
+        const SCROLLS = game.get('SCROLLS'), spawnMonsters = game.get('spawnMonsters');
+        // Nothing hostile above the Monsters challenge; no traps above Traps; no Shop above Shops.
+        for (const seed of ['ladder-1', 'ladder-2', 'ladder-3']) {
+            for (let d = 1; d < 3; d++) assert.strictEqual(spawnMonsters(new Level(hashSeed(seed), d), hashSeed(seed), d).length, 0, `monsters on Depth ${d}`);
+            for (let d = 1; d < R.trapsFrom; d++) assert.strictEqual(new Level(hashSeed(seed), d).traps.length, 0, `traps on Depth ${d}`);
+            for (let d = 1; d < R.shopFrom; d++) assert.ok(!new Level(hashSeed(seed), d).hasShop, `a Shop on Depth ${d}`);
+        }
+        // Every monster arrives on a challenge depth (or a Warden's Station level), and every challenge is an odd depth.
+        const challenges = SCROLLS.filter(s => s.kind === 'challenge').map(s => s.depth);
+        for (const d of challenges) assert.strictEqual(d % 2, 1, `challenge on even depth ${d}`);
+        for (const k of game.get('MONSTER_KINDS')) assert.ok(challenges.includes(k.depthMin) || k.warden, `${k.name} arrives on Depth ${k.depthMin}, not a challenge depth`);
+        // Arriving on a depth finds its scrolls, once; calm dungeons skip monster and trap scrolls.
+        const e = new Expedition('t', 'scrolls', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        assert.deepStrictEqual([...e.scrolls], ['exploring']);
+        e.enterLevel(3); e.enterLevel(5);
+        assert.strictEqual(JSON.stringify(e.scrolls), JSON.stringify(['exploring', 'monsters', 'stations', 'warden-foreman']));
+        assert.ok(e.feed.some(f => f.kind === 'scroll' && /Monsters/.test(f.text)));
+        assert.strictEqual(JSON.stringify(e.myData().scrolls), JSON.stringify(e.scrolls));
+        assert.strictEqual(e.myData().challenge, 'Stations');
+        const c = new Expedition('t', 'scrolls', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
+        c.enterLevel(3); c.enterLevel(5); c.enterLevel(13);
+        assert.strictEqual(JSON.stringify(c.scrolls), JSON.stringify(['exploring', 'stations']));
+    });
+
+    await check('scroll code: every JavaScript snippet parses, and every Python snippet compiles', () => {
+        const SCROLLS = game.get('SCROLLS');
+        const py = [];
+        for (const s of SCROLLS) for (const t of s.techniques) {
+            try { new Function('myData', 'item', 'm', 'boss', 'next', 'x', 'y', '{\n' + t.js + '\n}'); } catch (err) { assert.fail(`${s.id} / ${t.name} (JavaScript): ${err.message}`); }
+            py.push({ id: `${s.id} / ${t.name}`, code: t.py });
+        }
+        const script = 'import json, sys\nbad = []\nfor s in json.load(sys.stdin):\n    body = "\\n".join("    " + line for line in s["code"].split("\\n"))\n    try:\n        compile("def f(my, item, m, boss, nxt, x, y):\\n" + body, s["id"], "exec")\n    except SyntaxError as e:\n        bad.append(s["id"] + ": " + str(e))\nprint(json.dumps(bad))';
+        const out = require('child_process').execFileSync('python3', ['-c', script], { input: JSON.stringify(py) }).toString();
+        assert.deepStrictEqual(JSON.parse(out), []);
     });
 
     console.log(`${passed} passed`);
