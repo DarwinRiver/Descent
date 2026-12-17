@@ -14,7 +14,7 @@
 #   my.stock                     its price list: [{ name, price, count }]
 #   my.credits                   what it has to spend
 # On the Shop:
-#   Sell('Gold Bar')         sells a carried item for half its worth
+#   Sell('Ruby')             sells a carried item for half its worth
 #   Buy('Repair Kit')        buys from the price list
 # Shops pay half of what an item is worth and charge more than it's worth,
 # and credits don't count in the score. A Shop is for loot that would never

@@ -14,7 +14,7 @@
 //   myData.stock                 its price list: [{ name, price, count }]
 //   myData.credits               what it has to spend
 // On the Shop:
-//   new Sell('Gold Bar')         sells a carried item for half its worth
+//   new Sell('Ruby')             sells a carried item for half its worth
 //   new Buy('Repair Kit')        buys from the price list
 // Shops pay half of what an item is worth and charge more than it's worth,
 // and credits don't count in the score. A Shop is for loot that would never

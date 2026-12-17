@@ -551,6 +551,8 @@ The tournament page runs every loaded robot on the same seed set (a teacher type
 
 Robot cards work as in Advolition (same format, so the same encoder and decoder): the back carries the complete code. Descent cards add a **record line** on the front: the robot's best result and the seed it was on, such as `Depth 14 · 3,120 banked · seed ember-falls`. Because the seed and the code are both on the card, anyone can load it and replay the exact run, or race it.
 
+*As built (Cards):* `cards.ts` is Advolition's, with Descent's own header in the strip (`DSC` instead of `ADV`), so each game recognises the other's cards: an Advolition card loaded in Descent is refused with a message saying where it plays. Each slot in the workshop has **Save card**, which downloads the card as a PNG, and **Load file** reads card images (PNG or JPEG, resized, or the back alone) as well as `.py` and `.js` files. The front shows the robot's `@name`, its portrait, traits (its `@traits`, or guessed from the helpers it uses: Trader, Vault Breaker, Quartermaster, Fighter, Banker, Collector, Recharger, Explorer, Delver), its `@description`, `@designer` and `@version`, and the record line: the best expedition, by score, this exact code has played in the arena or in Trials in this browser (editing the code starts a new record). The record line says *(calm)* for a calm dungeon. Sample cards for the lessons and sample robots are in `Samples/cards`; they have no record line, since they haven't played yet. `node tools/cards-test.js` checks every sample round trip (PNG, JPEG, half size, back only) and Save card / Load file in the workshop.
+
 ## 14. Lessons
 
 As Advolition's, each lesson is a complete robot that adds one idea.
@@ -624,7 +626,8 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | `items.ts`, `hardware.ts` | Same items and stats; worth scaled by depth; new items and devices from Milestone 4 |
 | `helpers.ts`, `Python/advolition.py` | Become the `descent` helpers: the path and map helpers carry over, plus §8.4 and §8.5. `Python/descent.py` keeps Advolition's data wrappers and `Pos`, and calls the JavaScript helpers for everything else, so a Python robot plays exactly as its JavaScript twin (`node tools/pyparity.js` checks that, turn by turn) |
 | `sandbox.ts` | The same worker sandbox (locked down, seeded `Math.random`, time limit) for robots. Monsters run in one trusted worker |
-| `cards.ts`, `tournament.ts`, `workshop.ts` | Carried over in later milestones |
+| `cards.ts` | Carried over, with Descent's strip header, fields, traits and the record line |
+| `tournament.ts`, `workshop.ts` | Carried over in later milestones |
 
 ### 15.1 Milestones
 
@@ -634,7 +637,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 4. **Devices.** *(Done.)* `Use`; every device in §6.3 but the Insulated Hull; Heavy Plating and Reactive Armor; traps (Alarm, Shock Plate, Snare, Pit) and the Sensor; Unknown Devices, faulty ones, the Analyzer and Station identification; vaults with Keycards, shrines and turret rooms; helpers (`useWhenNeeded`, `openVault`, `isTrap`, `trapMap`, `lockedDoors`; paths avoid known traps); traps, doors, devices and rooms in the arena; Lesson 6.
    **Shops.** *(Done, between 4 and 5.)* A Shop on one level in each stretch of five; `Sell`, `Buy` and credits; `myData.shop`, `stock`, `nextShop`, `credits`; helpers (`visitShop`, `sellLoot`, `shopPick`, `offer`, `sellPrice`, `onShop`); Shops in the arena and the depth gauge; Lesson 7 (Trader).
 5. **Bands and Wardens.** Bands 2–4 with their tiles, monsters and items; Wardens; The Deep.
-6. **Together.** Shared dungeon mode, cards with records, the class tournament.
+6. **Together.** Shared dungeon mode, the class tournament. (*Cards with records: done early.*)
 7. **Teaching.** Lesson 8, samples, teacher pack.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 

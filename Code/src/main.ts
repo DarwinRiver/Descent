@@ -109,7 +109,8 @@ function renderSlots() {
                 <span class="slot-name"></span>
                 <span class="language"></span>
                 <select class="sample"><option value="">Load sample…</option>${sampleOptions()}</select>
-                <label class="button">Load file<input type="file" accept=".js,.py,.txt" hidden></label>
+                <label class="button" title="Load a robot from a .py or .js file, or from a robot card image">Load file<input type="file" accept=".js,.py,.txt,.png,.jpg,.jpeg,.webp,image/*" hidden></label>
+                <button class="card" title="Download this robot as a card image, with its code stored in the card's code strip">Save card</button>
                 <button class="trial" title="Run this robot on the trial seeds and compare it with its previous version">Run trials</button>
                 <button class="remove danger">Remove</button>
             </div>
@@ -152,8 +153,18 @@ function renderSlots() {
         (div.querySelector('input[type=file]') as HTMLInputElement).addEventListener('change', async (event) => {
             const file = (event.target as HTMLInputElement).files?.[0];
             if (!file) return;
-            slot.code = await file.text(); slot.error = '';
+            (event.target as HTMLInputElement).value = '';
+            if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+                const loaded = await loadCard(file);
+                if (loaded.ok) { slot.code = loaded.code; slot.error = ''; }
+                else slot.error = loaded.reason;
+            } else { slot.code = await file.text(); slot.error = ''; }
             saveSlots(); renderSlots();
+        });
+        (div.querySelector('.card') as HTMLButtonElement).addEventListener('click', async () => {
+            try { await saveCard(slot.code, i); slot.error = ''; }
+            catch (e) { slot.error = (e as Error).message; }
+            error.textContent = slot.error;
         });
         (div.querySelector('.trial') as HTMLButtonElement).addEventListener('click', () => startTrials(i));
         (div.querySelector('.remove') as HTMLButtonElement).addEventListener('click', () => {
@@ -177,10 +188,53 @@ async function addRobot() {
     saveSlots(); renderSlots();
 }
 
+// ------------------------------------------------------------ robot cards
+// Each robot's best expedition (by score) is remembered for its card's record
+// line, keyed by its code: editing the code starts a new record.
+const RECORD_STORE = 'descent.records';
+function loadRecords(): { [hash: string]: Cards.Record } {
+    try { return JSON.parse(localStorage.getItem(RECORD_STORE) || '{}') || {}; } catch (e) { return {}; }
+}
+function bestRecord(code: string): Cards.Record | null {
+    return loadRecords()[String(codeHash(code))] || null;
+}
+function noteRecord(code: string, record: Cards.Record) {
+    if (!code.trim()) return;
+    const records = loadRecords(), key = String(codeHash(code));
+    const old = records[key];
+    if (old && (old.score > record.score || (old.score === record.score && old.depth >= record.depth))) return;
+    records[key] = record;
+    try { localStorage.setItem(RECORD_STORE, JSON.stringify(records)); } catch (e) { /* storage may be off */ }
+}
+
+async function saveCard(code: string, index: number) {
+    if (!code.trim()) throw new Error('There is no code to put on a card.');
+    const canvas = document.createElement('canvas');
+    const colour = programField(code, 'colour').toLowerCase() || DEFAULT_COLOURS[index % DEFAULT_COLOURS.length];
+    await Cards.draw(canvas, code, { record: bestRecord(code), colour });
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error("The card couldn't be made.");
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${robotName(code, index).replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'robot'}-card.png`;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+async function loadCard(file: Blob): Promise<Cards.ReadResult> {
+    let image: ImageBitmap;
+    try { image = await createImageBitmap(file); }
+    catch (e) { return { ok: false, reason: "This image couldn't be opened." }; }
+    const result = await Cards.read(image);
+    image.close();
+    return result;
+}
+
 // ---------------------------------------------------------------- the arena
 
 interface Runner {
     expedition: Expedition;
+    code: string;
     colour: string;
     view: HTMLElement;
 }
@@ -222,7 +276,7 @@ async function launch(only: number | null = null) {
             const count = (names.get(name) || 0) + 1;
             names.set(name, count);
             if (count > 1) name += ` (${count})`;
-            loaded.push({ expedition: new Expedition(name, seedText, bot, { calm }), colour: robotColour(slot.code, i), view: document.createElement('div') });
+            loaded.push({ expedition: new Expedition(name, seedText, bot, { calm }), code: slot.code, colour: robotColour(slot.code, i), view: document.createElement('div') });
             slot.error = '';
         } catch (e) {
             slot.error = `${robotName(slot.code, i)} can't play: ${(e as Error).message}`;
@@ -376,6 +430,7 @@ function renderLeaderboard() {
 
 function showResults() {
     for (const r of runners) noteMet(r.expedition.metKinds);
+    for (const r of runners) noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: r.expedition.calm });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
     box.innerHTML = `<h3>${runners.length > 1 ? `${escapeHTML(sorted[0].expedition.name)} wins` : 'Expedition over'} on seed <code>${escapeHTML(seedText)}</code>${runners[0]?.expedition.calm ? ' (calm dungeon)' : ''}</h3>
@@ -452,6 +507,7 @@ async function startTrials(index: number) {
             return;
         }
         const run: TrialRun = { name, phrase, count, calm, codeHash: codeHash(code), when: Date.now(), results };
+        for (const r of results) noteRecord(code, { depth: r.depth, banked: r.wealth, score: r.score, seed: r.seed, calm });
         const previous = storeTrialRun(run);
         status.textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s.`;
         renderTrialReport(index, name, phrase, results, previous, true, calm);
