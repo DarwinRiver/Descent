@@ -29,9 +29,8 @@
 // only worth carrying if it doesn't cost too many levels.
 //
 // TRY THIS
-//   - Collect only items worth at least 20: pickUpHere(myData, 20) and
-//     bestItem(myData, { maxSteps: 12, minWorth: 20 }).
-//   - maxSteps: 30 finds more loot. Does it run flat sooner?
+//   - Collect on every level, not only Station levels (take away the
+//     nextStation check). Does it bank more, or run flat sooner?
 //   - Watch a Station level deep down, where it arrives with little energy:
 //     it collects anyway, and runs flat. Lesson 4 fixes that.
 

@@ -30,9 +30,13 @@
 #
 # TRY THIS
 #   - Sentry Turrets never move (monster.stationary): out of range, they
-#     can't touch you. Rust Hounds are faster than you: running is useless.
-#   - Hounds hunt by sound. What if it scanned less often?
-#   - Pick up a Railgun: gear_up equips it, and it hits much harder.
+#     can't touch you. Watch one: why does the robot keep walking back into
+#     its range?
+#   - Scans are loud, and Rust Hounds (from Depth 11) hunt by sound. What
+#     if it scanned less often?
+#   - It only picks up loot on Station levels, so it rarely has a Railgun.
+#     Make it fetch any Railgun it has seen (find_items, then go_to and
+#     Take): gear_up equips it, and it hits much harder.
 
 from descent import *
 

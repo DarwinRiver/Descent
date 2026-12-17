@@ -129,6 +129,7 @@ function renderSlots() {
                 <span class="language"></span>
                 <select class="sample"><option value="">Load sample…</option>${sampleOptions()}</select>
                 <label class="button" title="Load a robot from a .py or .js file, or from a robot card image">Load file<input type="file" accept=".js,.py,.txt,.png,.jpg,.jpeg,.webp,image/*" hidden></label>
+                <button class="save-file" title="Download this robot's code as a .py or .js file">Save file</button>
                 <button class="card" title="Download this robot as a card image, with its code stored in the card's code strip">Save card</button>
                 <button class="trial" title="Run this robot on the trial seeds and compare it with its previous version">Run trials</button>
                 <button class="remove danger">Remove</button>
@@ -180,6 +181,10 @@ function renderSlots() {
             } else { slot.code = await file.text(); slot.error = ''; }
             saveSlots(); renderSlots();
         });
+        (div.querySelector('.save-file') as HTMLButtonElement).addEventListener('click', () => {
+            if (!slot.code.trim()) { error.textContent = 'There is no code to save.'; return; }
+            downloadText(`${fileStem(slot.code, i)}.${isPython(slot.code) ? 'py' : 'js'}`, slot.code, 'text/plain');
+        });
         (div.querySelector('.card') as HTMLButtonElement).addEventListener('click', async () => {
             try { await saveCard(slot.code, i); slot.error = ''; }
             catch (e) { slot.error = (e as Error).message; }
@@ -224,6 +229,22 @@ function noteRecord(code: string, record: Cards.Record) {
     if (old && (old.score > record.score || (old.score === record.score && old.depth >= record.depth))) return;
     records[key] = record;
     try { localStorage.setItem(RECORD_STORE, JSON.stringify(records)); } catch (e) { /* storage may be off */ }
+}
+
+/** A file name for a robot: its @name (and @version), made safe. */
+function fileStem(code: string, index: number): string {
+    const version = programField(code, 'version');
+    const name = robotName(code, index) + (version ? `-v${version}` : '');
+    return name.replace(/[^\p{L}\p{N}_.-]+/gu, '-').replace(/^-+|-+$/g, '') || 'robot';
+}
+
+/** Downloads text as a file. */
+function downloadText(name: string, text: string, type: string) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 async function saveCard(code: string, index: number) {
@@ -758,13 +779,7 @@ function renderTournamentResults(phrase: string, count: number, calm: boolean, c
         `</table>${complete ? `<div class="row"><button id="tour-csv">Download ranking (CSV)</button><button id="tour-csv-all">Download every expedition (CSV)</button>
         <span class="muted">"±" is the uncertainty of each average: two robots whose averages differ by less than about twice it may swap places on other seeds. Run 50 seeds to settle close places.</span></div>` : ''}`;
     if (!complete) return;
-    const download = (name: string, text: string) => {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-        link.download = name;
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    };
+    const download = (name: string, text: string) => downloadText(name, text, 'text/csv');
     const stem = `descent-tournament-${phrase.replace(/[^\p{L}\p{N}_-]+/gu, '-')}`;
     $('tour-csv').addEventListener('click', () => download(`${stem}.csv`, tournamentCSV(tournamentRows)));
     $('tour-csv-all').addEventListener('click', () => download(`${stem}-expeditions.csv`, expeditionsCSV(tournament)));

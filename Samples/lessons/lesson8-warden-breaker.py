@@ -40,8 +40,8 @@
 #   - WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores,
 #     or lose more robots? Which Wardens does it beat?
 #   - Skip the Station on Warden levels: how often does it still get past?
-#   - Leave the shield for the next Warden off the Shop list: how often does
-#     it reach the Teller without an EM Shield?
+#   - Never fight a Warden (take out step 2 in warden_plan): does slipping past
+#     work as well? How many Warden Cores does it give up?
 
 from descent import *
 
@@ -64,8 +64,6 @@ SHIELD_FOR = {
 # Shields by attack kind: attack[0] kinetic, [1] thermal, [2] EM.
 KIND_SHIELD = ['Kinetic Shield', 'Thermal Shield', 'EM Shield']
 
-# The Wardens come in order: Depth 5, 10, 15, 20 (after that, two at a time).
-WARDEN_ORDER = ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']
 
 
 def wanted_shield(my):
@@ -80,14 +78,6 @@ def wanted_shield(my):
             total[k] += m.stats.attack[k]
     k = total.index(max(total))
     return KIND_SHIELD[k] if total[k] > 0 else None
-
-
-def next_shield(my):
-    """The shield for the next Warden down (for shopping)."""
-    k = my.depth // 5
-    if k < len(WARDEN_ORDER):
-        return SHIELD_FOR[WARDEN_ORDER[k]]
-    return 'EM Shield'
 
 
 def has_shield(my, name):
@@ -265,10 +255,8 @@ def run(my):
         if handy:
             return handy
 
-    # Trade at the Shop: sell loot, buy the next Warden's shield, Repair Kits
-    # and Battery Cells.
-    shield = [] if has_shield(my, next_shield(my)) else [next_shield(my)]
-    trade = visit_shop(my, HANDY, shield + ['Repair Kit', 'Battery Cell'], 2)
+    # Trade at the Shop: sell loot, buy Repair Kits and Battery Cells.
+    trade = visit_shop(my, HANDY, ['Repair Kit', 'Battery Cell'], 2)
     if trade:
         return trade
 

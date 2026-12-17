@@ -28,7 +28,9 @@
 // Station (lesson 3), and every item makes each step slower and costlier.
 //
 // TRY THIS
-//   - Change maxSteps. Does it get as deep with 30?
+//   - Change maxSteps. With 0 it only takes what it finds underfoot: does it
+//     get deeper? (It only knows the loot it has scanned, so 30 changes
+//     nothing: nothing it knows is more than about 12 steps away.)
 //   - Compare its depth with Lesson 1's on the same seed (add both robots).
 
 function run(myData) {

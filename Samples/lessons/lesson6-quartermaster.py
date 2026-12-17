@@ -27,14 +27,12 @@
 # Analyzer's scan, or standing on a Station.
 #
 # TRY THIS
-#   - Equip a Sensor instead of the Blaster on levels with no monsters about:
-#     its scans find traps, and go_to walks around them.
-#   - Throw a Decoy to lead a Rust Hound away: Use('Decoy', pos).
+#   - Sentry Turrets hit with heat. Wear a Thermal Shield before the
+#     Kinetic Shield (put it first in gear_up's list): what kills it now?
 #   - Heavy Plating has 140 armor: is it worth its bulk (4)?
 #   - Repair Kits are worth 12 each banked. When is one worth more used?
-#   - It opens vaults only on Station levels, where their loot is banked a
-#     few steps later. Carrying loot from other levels slowed it in fights
-#     and cost depth when we tried it: try it yourself with Run trials.
+#   - Deeper down (from Depth 11) there are Decoys and Sensors: when would
+#     it be worth using one? Use('Decoy', pos) makes a noise far away.
 
 from descent import *
 

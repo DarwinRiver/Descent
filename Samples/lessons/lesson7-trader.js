@@ -27,8 +27,8 @@
 //   sellPrice(myData, item), onShop(myData)
 //
 // TRY THIS
-//   - Buy an EMP Charge or a Railgun when the Shop has one and there's
-//     credit to spare: does it get past the Hounds deeper down?
+//   - Buy a Railgun when the Shop has one and there's credit to spare: does
+//     it get past the Sentry Turrets more often?
 //   - Collect on the levels just before a Shop too, and sell it all there.
 //   - Should it keep its credits for a later Shop, where kits cost more but
 //     it needs them more?

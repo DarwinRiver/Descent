@@ -11,6 +11,7 @@
   <header class="topbar">
     <span class="logo">DESCENT</span>
     <span class="tagline">Code a robot. Send it down. How deep can it go?</span>
+    <a href="https://github.com/Ludocia/Descent/blob/main/Teachers/README.md">For teachers</a>
     <a href="https://github.com/Ludocia/Descent/blob/main/Design/DESIGN.md">Design</a>
   </header>
 
@@ -110,7 +111,7 @@
           <table>
             <tr><td><code>new Move(pos)</code></td><td>One step toward <code>pos</code>. Takes the robot's action time (its bulk) and as much energy.</td></tr>
             <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items, tiles and monsters. Costs 5 extra energy. Loud.</td></tr>
-            <tr><td><code>new Attack(id)</code></td><td>Fires every equipped weapon that reaches the monster (Blaster 8 tiles, Railgun 12 and pierces, Ion Gun 6 and slows). Each shot costs its weapon's energy. Shots need a clear line. Loud.</td></tr>
+            <tr><td><code>new Attack(pos)</code></td><td>Fires every equipped weapon that reaches the monster (Blaster 8 tiles, Railgun 12 and pierces, Ion Gun 6 and slows). Each shot costs its weapon's energy. Shots need a clear line. Loud.</td></tr>
             <tr><td><code>new Take(name)</code>, <code>new Drop(name)</code></td><td>Picks up / puts down an item on the robot's tile.</td></tr>
             <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>The starting kit (Scanner, Armor, Blaster) starts equipped. A robot can equip 4 items.</td></tr>
             <tr><td><code>new Descend()</code></td><td>On the Drop Shaft <code>&gt;</code>: down to the next level. No way back up.</td></tr>
@@ -125,10 +126,10 @@
           <h4>Shops</h4>
           <p>The first Shop is on Depth 7; after that, one level in each stretch of five (Depth 12–14, 17–19…) has a Shop. Like the Station, the robot has to find it: once it has seen it, <code>myData.shop</code> is where it is (<code>null</code> until then, and on other levels) and <code>myData.stock</code> its price list (<code>[{ name, price, count }]</code>). A Shop pays half of an item's worth in credits (<code>myData.credits</code>) and charges 1.6 times an item's worth. It always has Repair Kits and Battery Cells, and a few kinds of gear and devices; what it sells is never faulty or unknown. Credits don't count in the score: a Shop turns loot that would never reach a Station into what keeps the robot going.</p>
           <h4>Devices</h4>
-          <p><strong>Passive</strong> devices work while equipped: <strong>Sensor</strong> (scans find traps), <strong>Capacitor</strong> (+3,000 max energy), <strong>Cargo Rack</strong> (+4 items carried), <strong>Servo Pack</strong> (action time −2, down to 3), <strong>Muffler</strong> (halves the noise of moves and attacks), <strong>Analyzer</strong> (scans identify Unknown Devices). Armor comes as <strong>Armor</strong> (60), <strong>Heavy Plating</strong> (140, bulk 4) and <strong>Reactive Armor</strong> (80; halves the first hit every 100 ticks).</p>
+          <p><strong>Passive</strong> devices work while equipped: <strong>Sensor</strong> (scans find traps), <strong>Capacitor</strong> (+7,500 max energy), <strong>Cargo Rack</strong> (+4 items carried), <strong>Servo Pack</strong> (action time −2, down to 3), <strong>Muffler</strong> (halves the noise of moves and attacks), <strong>Analyzer</strong> (scans identify Unknown Devices). Armor comes as <strong>Armor</strong> (60), <strong>Heavy Plating</strong> (140, bulk 4) and <strong>Reactive Armor</strong> (80; halves the first hit every 100 ticks).</p>
           <table>
             <tr><td><code>Use('Repair Kit')</code></td><td>60 armor back to your most worn armor.</td></tr>
-            <tr><td><code>Use('Battery Cell')</code></td><td>2,500 energy.</td></tr>
+            <tr><td><code>Use('Battery Cell')</code></td><td>6,000 energy.</td></tr>
             <tr><td><code>Use('Keycard', door)</code></td><td>Opens a Locked Door next to you: there's a vault behind it.</td></tr>
             <tr><td><code>Use('Mine')</code></td><td>Lays a mine here: 20 kinetic damage to the next monster that steps on it.</td></tr>
             <tr><td><code>Use('Decoy', pos)</code></td><td>A loud noise at <code>pos</code> (up to 8 tiles away): monsters go to look.</td></tr>

@@ -40,8 +40,8 @@
 //   - WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores,
 //     or lose more robots? Which Wardens does it beat?
 //   - Skip the Station on Warden levels: how often does it still get past?
-//   - Leave the shield for the next Warden off the Shop list: how often does
-//     it reach the Teller without an EM Shield?
+//   - Never fight a Warden (take out step 2 in wardenPlan): does slipping past
+//     work as well? How many Warden Cores does it give up?
 
 const MARGIN = 1.3;
 const SPARE = 300;
@@ -70,15 +70,6 @@ function wantedShield(myData) {
     }
     const k = total.indexOf(Math.max(...total));
     return total[k] > 0 ? KIND_SHIELD[k] : null;
-}
-
-// The Wardens come in order: Depth 5, 10, 15, 20 (after that, two at a time).
-const WARDEN_ORDER = ['The Foreman', 'The Teller', 'Crucible', 'The Archivist'];
-
-// The shield for the next Warden down (for shopping).
-function nextShield(myData) {
-    const next = WARDEN_ORDER[Math.floor(myData.depth / 5)];
-    return SHIELD_FOR[next] || 'EM Shield';
 }
 
 // Swaps to the wanted shield, if it carries one.
@@ -231,8 +222,7 @@ function run(myData) {
     }
 
     // Trade at the Shop: sell loot, buy Repair Kits and Battery Cells.
-    const shield = hasShield(myData, nextShield(myData)) ? [] : [nextShield(myData)];
-    const trade = visitShop(myData, HANDY, [...shield, 'Repair Kit', 'Battery Cell'], 2);
+    const trade = visitShop(myData, HANDY, ['Repair Kit', 'Battery Cell'], 2);
     if (trade) return trade;
 
     // Collect on Station and Shop levels while it can afford to (Lesson 4):

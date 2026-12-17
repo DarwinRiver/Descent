@@ -686,7 +686,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 
 The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), Sentry Turrets and Rust Hounds most of the rest. None of the lessons yet does anything about a Warden on purpose: that's Lesson 8. Calm dungeons (Lessons 0–4) have Water and Pads but no monsters, Wardens or firing Vents: Lesson 0 9.9, Lesson 1 19.8, Lesson 2 6.3, Lesson 3 15.1 (1,099 banked), Lesson 4 16.4 (1,605 banked, score 4,462), so the lessons still build in order; Water makes the deeper ones a little shallower than before (Lesson 4 was 18.6).
 
-*As built (Lesson 8):* the Warden-breaker plays as Lesson 7, with a plan for Warden levels: Station first (charge to full, repair with a Repair Kit), wear the shield for this level's Warden (Kinetic for the Foreman, EM for the Teller and the Archivist, Thermal for Crucible; elsewhere the shield that blocks most of what the monsters it has seen hit with), fight a Warden only if `threat` says it would win in two thirds of the time, and otherwise make for the shaft, shooting a Warden only when it stands in the way. It keeps one shield of each kind and buys the next Warden's shield at a Shop. Building it showed that `exploreTarget` led robots back and forth through a Sentry Turret's line of fire, so it now picks map edges away from monsters a robot can't beat when it can; that helped every lesson that meets monsters. On 20 seeds (normal dungeons):
+*As built (Lesson 8):* the Warden-breaker plays as Lesson 7, with a plan for Warden levels: Station first (charge to full, repair with a Repair Kit), wear the shield for this level's Warden (Kinetic for the Foreman, EM for the Teller and the Archivist, Thermal for Crucible; elsewhere the shield that blocks most of what the monsters it has seen hit with), fight a Warden only if `threat` says it would win in two thirds of the time, and otherwise make for the shaft, shooting a Warden only when it stands in the way. It keeps one shield of each kind it finds. Building it showed that `exploreTarget` led robots back and forth through a Sentry Turret's line of fire, so it now picks map edges away from monsters a robot can't beat when it can; that helped every lesson that meets monsters. On 20 seeds (normal dungeons):
 
 | Robot | Average depth | Average banked | Average score | Killed by Wardens |
 |---|---|---|---|---|
@@ -694,6 +694,8 @@ The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), 
 | 6. Quartermaster | 9.8 | 376 | 1,382 | 6 |
 | 7. Trader | 9.7 | 247 | 1,225 | 5 |
 | 8. Warden-breaker | 10.2 | 145 | 1,235 | 4 |
+| Sneak (sample) | 9.8 | 256 | 1,256 | 3 |
+| Brawler (sample) | 8.8 | 217 | 1,044 | 2 |
 
 The Teller is still the hardest wall: without an EM Shield its bolts in Water slow a robot down as they hit, so slipping past takes armor a robot rarely has at Depth 10. Lesson 8 passes it in 9 of the 15 runs that reach it.
 
@@ -720,7 +722,7 @@ The Teller is still the hardest wall: without an EM Shield its bolts in Water sl
 5. **Bands and Wardens.** *(Done.)* Bands 2–4 and The Deep: Water, Vents and Charging Pads; six band monsters (Leech Drone, Mimic, Brood Mother and nests, Slag Golem, Wisp, Archive Spider) and new monster fields; the Arc Welder, Pulse Cannon, Plasma Lance, Insulated Hull and band treasures; four Wardens and their Echoes, with Warden Cores; `myData.band`, `bandName`, `wardens`, `pads`; terrain-aware paths; the arena draws the new tiles, monsters and Crucible's flares, and tints the depth gauge by band. (Rubble and the Drill wait.)
    **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena pauses to show them; the workshop's Scrolls library.
 6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see and hear each other, loot left where a robot falls; robots can't shoot each other), `otherRobots`; the class tournament with CSV exports. (*Cards with records: done early.*)
-7. **Teaching.** Lesson 8, samples, teacher pack.
+7. **Teaching.** *(Done.)* Lesson 8 (Warden-breaker), two samples (Sneak, which avoids fights, and Brawler, which hunts monsters), a **Save file** button, and the teacher pack in `Teachers/` (guide, rubric, answer key with measured results for every TRY THIS, worksheet, reference card, Python primer), modelled on Advolition's. Measuring the answer key showed several TRY THIS items that couldn't be seen with the lesson as written (Rust Hounds, Sensors, Decoys and vaults lie deeper than Lessons 5–7 usually go; `maxSteps: 30` never changes anything, because a robot only knows the loot it has scanned): those items were rewritten.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
 ## 16. Balance targets
