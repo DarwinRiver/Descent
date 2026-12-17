@@ -62,8 +62,8 @@ function loadStoredTrials() {
         return {};
     }
 }
-function trialKey(name, phrase, count) {
-    return `${name}\n${phrase.trim().toLowerCase()}\n${count}`;
+function trialKey(name, phrase, count, calm = false) {
+    return `${name}\n${phrase.trim().toLowerCase()}\n${count}${calm ? '\ncalm' : ''}`;
 }
 /**
  * Stores a run and returns the run to compare it with: the previous version
@@ -72,7 +72,7 @@ function trialKey(name, phrase, count) {
  */
 function storeTrialRun(run) {
     const stored = loadStoredTrials();
-    const key = trialKey(run.name, run.phrase, run.count);
+    const key = trialKey(run.name, run.phrase, run.count, !!run.calm);
     const old = stored[key];
     let previous = null;
     if (old)
@@ -93,7 +93,7 @@ function storeTrialRun(run) {
  * sandbox between expeditions (quicker for Python). onProgress is called
  * after each expedition; shouldStop() ends the run early.
  */
-async function runTrials(code, name, seeds, onProgress, shouldStop = () => false) {
+async function runTrials(code, name, seeds, onProgress, shouldStop = () => false, calm = false) {
     const results = new Array(seeds.length);
     let next = 0, done = 0;
     const lane = async () => {
@@ -109,7 +109,7 @@ async function runTrials(code, name, seeds, onProgress, shouldStop = () => false
                         errors.push(r.error); return r; },
                     stop: () => { },
                 };
-                const e = new Expedition(name, seed, counted);
+                const e = new Expedition(name, seed, counted, { calm });
                 while (!e.ended && !shouldStop())
                     await e.run(e.time + 5000);
                 if (!e.ended)

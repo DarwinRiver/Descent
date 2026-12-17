@@ -86,6 +86,34 @@ async function check(name, fn) {
         }
     });
 
+    await check('a calm dungeon has the same levels, with no monsters and no traps', async () => {
+        const code = 'function run(d){ return headDown(d); }';
+        const calm = await runExpedition(game, code, 'calm-1', 'c', { calm: true });
+        const normal = await runExpedition(game, code, 'calm-1', 'n');
+        assert.ok(calm.calm && !normal.calm);
+        assert.strictEqual(calm.monsters.length, 0);
+        assert.strictEqual(calm.level.traps.length, 0);
+        assert.strictEqual(calm.kills.length + calm.feed.filter(f => f.kind === 'trap').length, 0);
+        const e = new Expedition('t', 'calm-2', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
+        assert.strictEqual(e.myData().calm, true);
+        assert.ok(calm.depth > normal.depth, `calm ${calm.depth}, normal ${normal.depth}`);
+    });
+
+    await check('in a calm dungeon, each of Lessons 0-4 shows its idea', async () => {
+        const avg = {};
+        for (const n of ['lesson0-first-steps', 'lesson1-recharger', 'lesson3-banker', 'lesson4-budgeter']) {
+            const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons', n + '.js'), 'utf8');
+            assert.strictEqual(game.get('programField')(code, 'dungeon'), 'calm', n);
+            let depth = 0, wealth = 0, score = 0;
+            for (const seed of ['lesson-1', 'lesson-2', 'lesson-3']) { const e = await runExpedition(game, code, seed, n, { calm: true }); depth += e.depth; wealth += e.wealth; score += e.score; }
+            avg[n] = { depth, wealth, score };
+        }
+        console.log('     ', JSON.stringify(avg));
+        assert.ok(avg['lesson1-recharger'].depth > 2 * avg['lesson0-first-steps'].depth, 'Stations should take Lesson 1 much deeper');
+        assert.ok(avg['lesson3-banker'].wealth > 0 && avg['lesson4-budgeter'].wealth > avg['lesson3-banker'].wealth, 'banking');
+        assert.ok(avg['lesson4-budgeter'].score > avg['lesson1-recharger'].score, 'Lesson 4 should beat Lesson 1');
+    });
+
     await check('the same code on the same seed plays out the same way', async () => {
         const code = sample('delver.js');
         const a = await runExpedition(game, code, 'replay'), b = await runExpedition(game, code, 'replay');

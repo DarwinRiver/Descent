@@ -6,6 +6,9 @@
 // @designer Descent lessons
 // @version 1.0
 // @colour teal
+// @dungeon calm
+//
+// It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 //
 // Every 5th level (5, 10, 15...) has a Station ◆. Standing on it, the robot
 // charges its battery. myData.station is where it is (null on other

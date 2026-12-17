@@ -6,6 +6,9 @@
 // @designer Descent lessons
 // @version 1.0
 // @colour violet
+// @dungeon calm
+//
+// It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 //
 // Standing on a Station, new Send(name) sends an item up the cargo lift to
 // the robot's vault. Banked loot counts for the score even if the robot is

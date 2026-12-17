@@ -45,11 +45,12 @@ function localBot(game, code, seed) {
     };
 }
 
-async function runExpedition(game, code, seedText, name = 'robot') {
+// options: { calm: true } for a calm dungeon (no monsters or traps).
+async function runExpedition(game, code, seedText, name = 'robot', options = {}) {
     const Expedition = game.get('Expedition');
     const hashSeed = game.get('hashSeed');
     const bot = localBot(game, code, hashSeed(seedText));
-    const e = new Expedition(name, seedText, bot);
+    const e = new Expedition(name, seedText, bot, options);
     await e.run();
     return e;
 }
@@ -58,14 +59,17 @@ module.exports = { loadGame, localBot, runExpedition };
 
 if (require.main === module) {
     (async () => {
-        const [file, ...seeds] = process.argv.slice(2);
+        // node tools/run.js robot.js [--calm] [seed ...]
+        const args = process.argv.slice(2);
+        const calm = args.includes('--calm');
+        const [file, ...seeds] = args.filter(a => a !== '--calm');
         const code = fs.readFileSync(file, 'utf8');
         const game = loadGame();
         const list = seeds.length ? seeds : Array.from({ length: 10 }, (_, i) => `trial-${i + 1}`);
         let total = 0, depth = 0;
         for (const seed of list) {
             const t0 = Date.now();
-            const e = await runExpedition(game, code, seed);
+            const e = await runExpedition(game, code, seed, 'robot', { calm });
             total += e.score; depth += e.depth;
             console.log(`${seed.padEnd(14)} depth ${String(e.depth).padStart(2)}  wealth ${String(e.wealth).padStart(5)}  score ${String(e.score).padStart(6)}  ${e.turns} turns ${Date.now() - t0}ms  ${e.ended.text}`);
         }

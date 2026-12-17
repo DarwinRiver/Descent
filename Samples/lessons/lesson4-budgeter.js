@@ -6,6 +6,9 @@
 // @designer Descent lessons
 // @version 1.0
 // @colour vermilion
+// @dungeon calm
+//
+// It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 //
 // The robot can estimate its energy before it spends it:
 //   energyToStation(myData)  about how much it takes to reach the next
@@ -26,8 +29,8 @@
 //   - MARGIN = 1.1 or 1.6: braver, or more careful? Run trials for each and
 //     compare.
 //   - COLLECT_BEFORE = 1 also collects on the level above each Station.
-//   - It has no plan for monsters, so they end most of its expeditions.
-//     Lesson 5 deals with them.
+//   - Switch the Dungeon to Normal and race it again: monsters end most
+//     of its expeditions within a few levels. Lesson 5 deals with them.
 
 const MARGIN = 1.3;         // plan for this many times the energy it expects to need
 const SPARE = 300;          // and keep this much on top

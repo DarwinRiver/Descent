@@ -28,6 +28,15 @@
         <button id="new-seed" title="A new random seed">New seed</button>
         <span class="muted">The same seed always makes the same dungeon. Leave it empty for a random one.</span>
       </div>
+      <div class="row seed-row">
+        <label for="dungeon">Dungeon</label>
+        <select id="dungeon">
+          <option value="normal">Normal: monsters and traps</option>
+          <option value="calm">Calm: no monsters or traps</option>
+        </select>
+        <span id="dungeon-note" class="note-inline"></span>
+        <span class="muted">A calm dungeon has the same levels and loot, with nothing that attacks. Lessons 0–4 play in one; races and trials use whichever is picked here.</span>
+      </div>
 
       <div id="slots"></div>
       <div class="row">
@@ -75,6 +84,7 @@
             <tr><td><code>new Buy(name)</code></td><td>On a Shop: buys an item on its price list with credits.</td></tr>
             <tr><td><code>new Say(text)</code></td><td>Writes in the robot's log.</td></tr>
           </table>
+          <p>In a calm dungeon (the <strong>Dungeon</strong> setting), <code>myData.calm</code> is true: there are no monsters and no traps.</p>
           <h4>Shops</h4>
           <p>One level in each stretch of five (Depth 2–4, 7–9, 12–14…) has a Shop. It's on the Landing's survey plate: <code>myData.shop</code> is where it is (<code>null</code> on other levels), <code>myData.stock</code> its price list (<code>[{ name, price, count }]</code>), and <code>myData.nextShop</code> the depth of the next one. A Shop pays half of an item's worth in credits (<code>myData.credits</code>) and charges 1.6 times an item's worth. It always has Repair Kits and Battery Cells, and a few kinds of gear and devices; what it sells is never faulty or unknown. Credits don't count in the score: a Shop turns loot that would never reach a Station into what keeps the robot going.</p>
           <h4>Devices</h4>

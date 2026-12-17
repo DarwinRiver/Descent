@@ -77,6 +77,17 @@ async function fetchSample(file: string): Promise<string> {
     return response.text();
 }
 
+// ------------------------------------------------------- calm dungeons
+// A calm dungeon has no monsters and no traps (the same layout and loot),
+// for the first lessons. A sample's "@dungeon calm" line picks it.
+const CALM_STORE = 'descent.calm';
+function isCalm(): boolean { return ($('dungeon') as HTMLSelectElement).value === 'calm'; }
+function setCalm(calm: boolean, note: string = '') {
+    ($('dungeon') as HTMLSelectElement).value = calm ? 'calm' : 'normal';
+    try { localStorage.setItem(CALM_STORE, calm ? 'calm' : 'normal'); } catch (e) { /* storage may be off */ }
+    $('dungeon-note').textContent = note;
+}
+
 function robotName(code: string, index: number): string {
     return programField(code, 'name').slice(0, 30) || `Robot ${index + 1}`;
 }
@@ -130,7 +141,11 @@ function renderSlots() {
         (div.querySelector('.sample') as HTMLSelectElement).addEventListener('change', async (event) => {
             const file = (event.target as HTMLSelectElement).value;
             if (!file) return;
-            try { slot.code = await fetchSample(file); slot.error = ''; }
+            try {
+                slot.code = await fetchSample(file); slot.error = '';
+                const calm = programField(slot.code, 'dungeon').toLowerCase() === 'calm';
+                if (calm !== isCalm()) setCalm(calm, calm ? `${robotName(slot.code, i)} plays in a calm dungeon: no monsters or traps.` : `${robotName(slot.code, i)} plays in a normal dungeon, with monsters and traps.`);
+            }
             catch (e) { slot.error = `${(e as Error).message} (open the game from its web site, or a local web server, not from a file)`; }
             saveSlots(); renderSlots();
         });
@@ -186,7 +201,9 @@ async function launch(only: number | null = null) {
     seedText = typed || randomSeedText();
     const url = new URL(location.href);
     url.searchParams.set('seed', seedText);
+    if (isCalm()) url.searchParams.set('dungeon', 'calm'); else url.searchParams.delete('dungeon');
     history.replaceState(null, '', url.toString());
+    const calm = isCalm();
 
     const ready = slots.filter(s => s.code.trim());
     if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; return; }
@@ -205,7 +222,7 @@ async function launch(only: number | null = null) {
             const count = (names.get(name) || 0) + 1;
             names.set(name, count);
             if (count > 1) name += ` (${count})`;
-            loaded.push({ expedition: new Expedition(name, seedText, bot), colour: robotColour(slot.code, i), view: document.createElement('div') });
+            loaded.push({ expedition: new Expedition(name, seedText, bot, { calm }), colour: robotColour(slot.code, i), view: document.createElement('div') });
             slot.error = '';
         } catch (e) {
             slot.error = `${robotName(slot.code, i)} can't play: ${(e as Error).message}`;
@@ -223,7 +240,7 @@ function startArena(list: Runner[]) {
     runners = list;
     target = 0; paused = false; stopped = false; skipUntil = null; busy = false;
     $('pause').textContent = 'Pause';
-    $('arena-seed').textContent = seedText;
+    $('arena-seed').textContent = seedText + (runners[0]?.expedition.calm ? ' (calm)' : '');
     $('results').hidden = true;
     const views = $('views');
     views.innerHTML = '';
@@ -361,7 +378,7 @@ function showResults() {
     for (const r of runners) noteMet(r.expedition.metKinds);
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
-    box.innerHTML = `<h3>${runners.length > 1 ? `${escapeHTML(sorted[0].expedition.name)} wins` : 'Expedition over'} on seed <code>${escapeHTML(seedText)}</code></h3>
+    box.innerHTML = `<h3>${runners.length > 1 ? `${escapeHTML(sorted[0].expedition.name)} wins` : 'Expedition over'} on seed <code>${escapeHTML(seedText)}</code>${runners[0]?.expedition.calm ? ' (calm dungeon)' : ''}</h3>
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
         ${sorted.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(r.expedition.ended!.text)}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
@@ -407,10 +424,11 @@ async function startTrials(index: number) {
     const count = Number(($('trial-count') as HTMLSelectElement).value);
     const name = robotName(slot.code, index), code = slot.code;
     const seeds = trialSeeds(phrase, count);
+    const calm = isCalm();
 
     const box = $('trials');
     box.hidden = false;
-    box.innerHTML = `<h3>Trials: ${escapeHTML(name)} on ${count} seeds from <code>${escapeHTML(phrase)}</code></h3>
+    box.innerHTML = `<h3>Trials: ${escapeHTML(name)} on ${count} ${calm ? 'calm ' : ''}seeds from <code>${escapeHTML(phrase)}</code></h3>
         <div class="row"><progress max="${count}" value="0"></progress><span class="trial-status muted">Starting${isPython(code) ? ' Python' : ''}…</span><button class="danger trial-stop">Stop</button></div>
         <div class="trial-report"></div>`;
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -427,16 +445,16 @@ async function startTrials(index: number) {
             if (result.met) noteMet(result.met);
             progress.value = done;
             status.textContent = `${done} of ${count} expeditions`;
-        }, () => trialsStop);
+        }, () => trialsStop, calm);
         if (trialsStop || results.some(r => !r)) {
             status.textContent = 'Stopped: nothing was saved.';
-            renderTrialReport(index, name, phrase, results.filter(r => r), null, false);
+            renderTrialReport(index, name, phrase, results.filter(r => r), null, false, calm);
             return;
         }
-        const run: TrialRun = { name, phrase, count, codeHash: codeHash(code), when: Date.now(), results };
+        const run: TrialRun = { name, phrase, count, calm, codeHash: codeHash(code), when: Date.now(), results };
         const previous = storeTrialRun(run);
         status.textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s.`;
-        renderTrialReport(index, name, phrase, results, previous, true);
+        renderTrialReport(index, name, phrase, results, previous, true, calm);
     } catch (e) {
         status.textContent = '';
         (box.querySelector('.trial-report') as HTMLElement).innerHTML = `<div class="error">${escapeHTML(name)} can't play: ${escapeHTML((e as Error).message)}</div>`;
@@ -449,7 +467,7 @@ async function startTrials(index: number) {
 
 const END_WORDS: Record<EndReason, string> = { stranded: 'stranded', destroyed: 'destroyed', halted: 'program stopped', time: 'out of time' };
 
-function renderTrialReport(index: number, name: string, phrase: string, results: TrialResult[], previous: TrialRun | null, complete: boolean) {
+function renderTrialReport(index: number, name: string, phrase: string, results: TrialResult[], previous: TrialRun | null, complete: boolean, calm: boolean = false) {
     const report = $('trials').querySelector('.trial-report') as HTMLElement;
     if (results.length === 0) { report.innerHTML = ''; return; }
     const sum = summarize(results);
@@ -482,6 +500,7 @@ function renderTrialReport(index: number, name: string, phrase: string, results:
         </table>`;
     report.querySelectorAll<HTMLButtonElement>('button.watch').forEach(b => b.addEventListener('click', () => {
         ($('seed') as HTMLInputElement).value = b.dataset.seed!;
+        if (calm !== isCalm()) setCalm(calm);
         launch(slots[index] && robotName(slots[index].code, index) === name ? index : null);
     }));
 }
@@ -538,6 +557,11 @@ monstersReady.then(renderBestiary, () => { $('bestiary-body').innerHTML = '<p cl
 async function start() {
     const fromURL = new URL(location.href).searchParams.get('seed');
     if (fromURL) ($('seed') as HTMLInputElement).value = fromURL;
+    let storedCalm = false;
+    try { storedCalm = localStorage.getItem(CALM_STORE) === 'calm'; } catch (e) { /* storage may be off */ }
+    const dungeonParam = new URL(location.href).searchParams.get('dungeon');
+    setCalm(dungeonParam ? dungeonParam === 'calm' : storedCalm);
+    $('dungeon').addEventListener('change', () => setCalm(isCalm()));
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         if (Array.isArray(stored)) slots = stored.filter((c: any) => typeof c === 'string').slice(0, MAX_ROBOTS).map((code: string) => ({ code, error: '' }));
@@ -575,6 +599,7 @@ async function start() {
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
         url.searchParams.set('seed', seedText);
+        if (runners[0]?.expedition.calm) url.searchParams.set('dungeon', 'calm'); else url.searchParams.delete('dungeon');
         try { await navigator.clipboard.writeText(url.toString()); $('copy-link').textContent = 'Copied'; }
         catch (e) { prompt('Copy this link:', url.toString()); }
         setTimeout(() => { $('copy-link').textContent = 'Copy link'; }, 1500);

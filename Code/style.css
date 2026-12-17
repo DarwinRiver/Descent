@@ -128,3 +128,4 @@ select, input[type=text] {
 .controls label.speed { display: inline-flex; align-items: center; gap: 8px; }
 #speed { width: 220px; accent-color: var(--accent, #3ccfb4); }
 #speed-label { min-width: 150px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.note-inline { color: #7fe0c0; font-size: 14px; }

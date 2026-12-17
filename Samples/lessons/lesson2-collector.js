@@ -6,6 +6,9 @@
 // @designer Descent lessons
 // @version 1.0
 // @colour gold
+// @dungeon calm
+//
+// It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 //
 // The survey plate shows each level's layout, but not its loot. To see
 // loot, the robot scans with its Scanner (new Scan(), 5 extra energy).

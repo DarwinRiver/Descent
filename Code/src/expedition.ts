@@ -96,8 +96,11 @@ class Expedition {
     energyUse = { move: 0, scan: 0, descend: 0, wait: 0, items: 0, fight: 0, failed: 0 };
     levels: LevelRecord[] = [];
 
-    constructor(name: string, seedText: string, bot: Bot) {
+    calm: boolean;            // a calm dungeon: no monsters and no traps (the layout and loot are the same)
+
+    constructor(name: string, seedText: string, bot: Bot, options: { calm?: boolean } = {}) {
         this.name = name;
+        this.calm = !!options.calm;
         this.seedText = seedText;
         this.seed = hashSeed(seedText);
         this.bot = bot;
@@ -183,7 +186,8 @@ class Expedition {
         if (this.rules.surveyShowsMap) this.tileMap = this.level.tiles.map(col => col.slice());
         this.pos = fell ? this.level.pitLanding() : new Vector(this.level.landing.x, this.level.landing.y);
         this.knownTraps = new Set();
-        this.monsters = spawnMonsters(this.level, this.seed, depth);
+        if (this.calm) { this.level.traps = []; this.level.guards = []; }
+        this.monsters = this.calm ? [] : spawnMonsters(this.level, this.seed, depth);
         for (const m of this.monsters) m.ready = this.robotReady + 1 + Math.floor(m.random() * (m.stats.bulk + 1));
         this.knownMonsters = new Map();
         this.noises = [];
@@ -264,6 +268,7 @@ class Expedition {
             gameTime: this.gameTime,
             depth: this.depth,
             deepest: this.deepest,
+            calm: this.calm,
             energy: this.energy,
             maxEnergy: stats.maxEnergy,
             drain: this.drain,

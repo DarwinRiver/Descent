@@ -519,6 +519,8 @@ Each level is generated from the seed and its depth alone, so it doesn't change 
 | **Trials** | 1 | 10 (or 50) seeds made from one seed phrase (random unless you type one), kept fixed while you compare versions | Testing a change fairly; the classroom |
 | **Class tournament** | Many | Every robot on the same seed set | Ranking a class |
 
+Any of these can be played in a **calm dungeon**: the same levels and loot, with no monsters and no traps. It's for the first lessons, whose ideas (Stations, loot, banking, budgeting energy) only show when nothing attacks the robot. It's a setting beside the seed (`?dungeon=calm` in a link, `myData.calm` for the robot), a lesson's `@dungeon calm` line picks it when the lesson is loaded, and trial results are kept apart for calm and normal dungeons.
+
 There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
 
 ### 11.1 Race view
@@ -574,6 +576,8 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 2. Collector | 7.3 (4–10) | 0 | 582 |
 | 3. Banker | 21.0 (15–25) | 1,633 | 6,158 |
 | 4. Budgeter | 30.1 (24–35) | 3,611 | 12,801 |
+
+*As built (calm dungeons, after the first playtest):* with monsters, Lessons 0–4 were all destroyed within a few levels, so none of their ideas showed in the results (Lesson 1 matched Lesson 0 seed for seed, and Lesson 4 almost never banked anything). They now play in a calm dungeon (§11), which brings back the progression of the table above. On the same 20 seeds, calm: Lesson 0 Depth 12.3 (score 1,518), Lesson 1 30.1 (9,191), Lesson 2 8.0 (679), Lesson 3 20.1 with 1,538 banked (5,756), Lesson 4 27.9 with 3,168 banked (11,160). Lesson 4's TRY THIS ends by switching to a normal dungeon, which leads into Lesson 5.
 
 *As built (Milestone 3):* Lesson 5 (Survivor) came early, with the monsters, because every earlier lesson is now destroyed within the first few levels. It fights what `threat` says it can beat, flees from the rest unless they're faster, scans when it hears something or is hit, and otherwise plays as Lesson 4. With monsters, on 20 seeds:
 

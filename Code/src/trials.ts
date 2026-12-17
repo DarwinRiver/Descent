@@ -22,6 +22,7 @@ interface TrialRun {
     name: string;
     phrase: string;
     count: number;
+    calm?: boolean;       // played in calm dungeons
     codeHash: number;
     when: number;         // Date.now()
     results: TrialResult[];
@@ -100,8 +101,8 @@ function loadStoredTrials(): StoredTrials {
     try { return JSON.parse(localStorage.getItem(TRIAL_STORE) || '{}') || {}; } catch (e) { return {}; }
 }
 
-function trialKey(name: string, phrase: string, count: number) {
-    return `${name}\n${phrase.trim().toLowerCase()}\n${count}`;
+function trialKey(name: string, phrase: string, count: number, calm: boolean = false) {
+    return `${name}\n${phrase.trim().toLowerCase()}\n${count}${calm ? '\ncalm' : ''}`;
 }
 
 /**
@@ -111,7 +112,7 @@ function trialKey(name: string, phrase: string, count: number) {
  */
 function storeTrialRun(run: TrialRun): TrialRun | null {
     const stored = loadStoredTrials();
-    const key = trialKey(run.name, run.phrase, run.count);
+    const key = trialKey(run.name, run.phrase, run.count, !!run.calm);
     const old = stored[key];
     let previous: TrialRun | null = null;
     if (old) previous = old.latest.codeHash !== run.codeHash ? old.latest : old.previous;
@@ -129,7 +130,7 @@ function storeTrialRun(run: TrialRun): TrialRun | null {
  * after each expedition; shouldStop() ends the run early.
  */
 async function runTrials(code: string, name: string, seeds: string[],
-    onProgress: (done: number, result: TrialResult) => void, shouldStop: () => boolean = () => false): Promise<TrialResult[]> {
+    onProgress: (done: number, result: TrialResult) => void, shouldStop: () => boolean = () => false, calm: boolean = false): Promise<TrialResult[]> {
     const results: TrialResult[] = new Array(seeds.length);
     let next = 0, done = 0;
     const lane = async () => {
@@ -144,7 +145,7 @@ async function runTrials(code: string, name: string, seeds: string[],
                     decide: async (d: any) => { const r = await bot!.decide(d); if (r.error) errors.push(r.error); return r; },
                     stop: () => {},
                 };
-                const e = new Expedition(name, seed, counted);
+                const e = new Expedition(name, seed, counted, { calm });
                 while (!e.ended && !shouldStop()) await e.run(e.time + 5000);
                 if (!e.ended) break;
                 results[i] = { seed, depth: e.depth, wealth: e.wealth, score: e.score, ended: e.ended.reason, text: e.ended.text, errors: errors.length, firstError: errors[0] || '', met: [...e.metKinds] };
