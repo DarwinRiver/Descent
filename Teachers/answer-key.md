@@ -13,15 +13,17 @@ How these numbers were made:
 
 | Lesson | Dungeon | Avg depth | Avg banked | Avg score | How runs end |
 |---|---|---|---|---|---|
-| 0 First steps | calm | 10.0 | 0 | 1,009 | 20 stranded (battery flat) |
-| 1 Recharger | calm | 20.3 | 0 | 4,253 | 20 stranded |
-| 2 Collector | calm | 6.3 | 0 | 450 | 20 stranded |
-| 3 Banker | calm | 16.3 | 1,129 | 3,886 | 20 stranded (15 on a Station level) |
-| 4 Budgeter | calm | 18.0 | 1,643 | 5,019 | 20 stranded (11 on a Station level) |
-| 5 Survivor | normal | 7.5 | 142 | 742 | 12 Sentry Turret, 4 The Foreman, 4 others |
-| 6 Quartermaster | normal | 10.3 | 383 | 1,503 | 8 Sentry Turret, 2 The Teller, 10 others |
-| 7 Trader | normal | 10.1 | 268 | 1,334 | 9 Sentry Turret, 2 The Teller, 5 stranded, 4 others |
-| 8 Warden-breaker | normal | 10.7 | 145 | 1,351 | 7 Sentry Turret, 0 The Teller, 4 stranded, 9 others |
+| 0 First steps | calm | 13.3 | 0 | 1,782 | 20 stranded (battery flat) |
+| 1 Recharger | calm | 29.6 | 0 | 8,875 | 20 stranded |
+| 2 Collector | calm | 6.7 | 0 | 491 | 20 stranded |
+| 3 Banker | calm | 19.3 | 2,731 | 6,609 | 20 stranded |
+| 4 Budgeter | calm | 21.1 | 3,626 | 8,266 | 20 stranded |
+| 5 Survivor | normal | 8.6 | 226 | 1,002 | 9 Sentry Turret, 5 stranded, 6 others |
+| 6 Quartermaster | normal | 10.6 | 198 | 1,350 | 9 Sentry Turret, 1 The Teller, 6 stranded, 4 others |
+| 7 Trader | normal | 10.8 | 235 | 1,424 | 8 Sentry Turret, 2 The Teller, 7 stranded, 3 others |
+| 8 Warden-breaker | normal | 10.7 | 110 | 1,281 | 7 Sentry Turret, 0 The Teller, 8 stranded, 5 others |
+
+**This table is measured on the current version**, where robots start with only a Scanner and arm themselves from the Depth 2 supply cache (Lessons 2 and 5–8 do; Lessons 0, 1, 3 and 4 don't, and are lighter for it, so they reach deeper than before), and Lesson 4 uses MARGIN 2.0. The TRY THIS items below were measured on the earlier version, when robots started with a Blaster and Armor equipped: their numbers are older, but the directions should still hold.
 
 Before the helpers change, Lessons 5, 6 and 7 scored 651, 1,190 and 1,212, and Sentry Turrets ended 14, 12 and 12 of their runs. Before the Teller change (and after the helpers change), Lessons 6, 7 and 8 scored 1,382, 1,225 and 1,235, and the Teller ended 6, 5 and 3 of their runs.
 
@@ -105,7 +107,7 @@ Before the helpers change, Lessons 5, 6 and 7 scored 651, 1,190 and 1,212, and S
 
 ## Lesson 4: Budgeter
 
-**"MARGIN = 1.1 or 1.6: braver, or more careful?"**
+**"MARGIN = 1.5 or 2.5: braver, or more careful?"** (Lesson 4 now uses MARGIN 2.0: robots start with only a Scanner, and the numbers below were measured with the old 1.3 and the old starting kit.)
 - MARGIN 1.1 (braver): Depth 17.6, banked 1,583, score 4,804. Better on 4 seeds, worse on 3, same on 13. It loses a bit more loot when stranded (avg 260 vs 180).
 - MARGIN 1.6 (more careful): Depth 17.9, banked 1,673, score 5,006. Better on 2, worse on 5, same on 13.
 - Both are **mixed: run 50 trials**. On average 1.3 is about right, and both changes cost a little.

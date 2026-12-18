@@ -47,7 +47,7 @@ A run is called an **expedition**.
         Depth 21 ─▶ …  (every 5th ◆)     The Deep (endless)
 ```
 
-- The robot starts on the **Landing** of Depth 1, with its starting kit and a full battery (20,000 energy).
+- The robot starts on the **Landing** of Depth 1, with only a Scanner (the rest of its gear waits in the Depth 2 supply cache) and a full battery (20,000 energy).
 - Each level has one **Drop Shaft** (`>`). Standing on it, `Descend()` takes the robot to the Landing (`<`) of the next level down. **There is no way back up**: the level above is sealed.
 - Every 5th level (5, 10, 15, …) has a **Station** (`◆`).
 - The expedition ends when:
@@ -151,6 +151,7 @@ Every other level brings one new complexity and the coding idea that handles it;
 | Depth | Challenge | What arrives | Techniques on the scroll |
 |---|---|---|---|
 | 1 | Exploring | Unknown levels, the Shaft | `run(myData)` and actions, `explore`, `headDown`, `goTo` |
+| 2 | Supplies (not a challenge) | The gear cache: Blaster, Armor, Kinetic Shield | `Take`, `Equip`, `fetchGear`, `gearUp` |
 | 3 | Monsters | Rust Mites, Sentry Turrets | `knownMonsters`, `threat`, `defend`/`Attack`, `gearUp` |
 | 5 | Stations | Stations, Battery Cells, Repair Kits | `bank`, `recharge`, `energyToStation`/`canAfford`, `useWhenNeeded` |
 | 5 | *Briefing:* The Foreman | The first Warden | `myData.wardens`, `m.warden`, slipping past |
@@ -392,7 +393,7 @@ Combat uses Advolition's rules unchanged (§ "Fighting" in its README): per-elem
 
 - **Range and energy.** Each weapon has a range (Blaster 8, Railgun 12, Ion Gun 6; distances are straight-line) and an energy cost per shot (2, 4, 1). `Attack(target)` fires every equipped weapon that reaches the target, and only those cost energy; beyond every weapon's range it fails with `out of range`. A shot needs a clear line. A Railgun shot goes on through its target to the next monster in line.
 - **Being shot reveals the shooter.** A robot always learns where a shot came from (`my.lastHit`), and the shooter appears in `my.monsters`. Monsters learn the same.
-- **The starting kit starts equipped** (Scanner, Armor, Blaster), so a robot that never calls `gear_up` can still fight.
+- **Robots start with only a Scanner** (equipped). *As built (gear):* the Blaster, Armor and Kinetic Shield lie in a supply cache in the Landing room of Depth 2, a level before monsters arrive. A robot must find (Scan), take and equip them (`fetch_gear`, `gear_up`); one that skips the cache meets monsters unarmed, and its end-of-run tip says so. The Depth 2 Supplies scroll teaches this, and so does Lesson 2. Lessons 3 and 4 leave the gear in calm dungeons, where it is only weight.
 - **Destroyed means destroyed.** When the robot's armor runs out and damage gets through, the expedition ends. There is no respawn.
 - **Monster drops.** A destroyed monster drops what it carried plus its `@loot`.
 - **Repair** happens on Stations and with Repair Kits, and nowhere else.
@@ -468,7 +469,8 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 
 | Step | What it does |
 |---|---|
-| `gear_up(my)` | Equips the Scanner, Armor and Blaster, if carried and not equipped |
+| `gear_up(my)` | Equips the Scanner, Armor, Blaster, Railgun and Kinetic Shield, if carried and not equipped |
+| `fetch_gear(my)` | Goes to and takes the Depth 2 cache gear it has seen and doesn't carry yet |
 | `scan_when_useful(my, min_unseen=4)` | Scans if the robot hasn't scanned from here and enough unseen ground is in range |
 | `bank(my)` | On a Station with loot: `Send`s it, one item a turn |
 | `recharge(my, up_to=None)` | On a Station below `up_to` energy (default: full): `Wait`s to charge |

@@ -51,7 +51,7 @@ function danger(myData) {
 }
 
 function run(myData) {
-    const action = gearUp(myData) || bank(myData) || defend(myData);
+    const action = gearUp(myData) || fetchGear(myData) || bank(myData) || defend(myData);
     if (action) return action;
 
     // Something it can't beat: get away from it, unless it's too fast to

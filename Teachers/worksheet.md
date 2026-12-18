@@ -8,7 +8,7 @@ Use one row per change, and change one thing at a time. Before you change anythi
 
 | # | What I changed (line and old → new) | My prediction: better, worse or the same? Why? | Average depth | Average score | Better on / worse on (seeds) | Run trials says | Keep or undo? |
 |---|---|---|---|---|---|---|---|
-| e.g. | *`MARGIN = 1.3` → `1.6`* | *Worse: it leaves loot behind* | | | *2 / 5* | *no clear difference yet* | *undo* |
+| e.g. | *`MARGIN = 2.0` → `2.5`* | *Worse: it leaves loot behind* | | | *2 / 5* | *no clear difference yet* | *undo* |
 | 0 | *Nothing: the robot as it was* | | | | | | |
 | 1 | | | | | | | |
 | 2 | | | | | | | |

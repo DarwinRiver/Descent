@@ -23,7 +23,7 @@
 //     it's hit. Would lookAround(myData, 100) keep it alive longer?
 
 function run(myData) {
-    const action = gearUp(myData) || bank(myData) || defend(myData);
+    const action = gearUp(myData) || fetchGear(myData) || bank(myData) || defend(myData);
     if (action) return action;
     for (const m of knownMonsters(myData, 30)) {
         const t = threat(myData, m);

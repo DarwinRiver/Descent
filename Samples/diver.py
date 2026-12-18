@@ -26,7 +26,7 @@ from descent import *
 
 
 def run(my):
-    action = gear_up(my) or bank(my) or defend(my)
+    action = gear_up(my) or fetch_gear(my) or bank(my) or defend(my)
     if action:
         return action
     for m in known_monsters(my, 30):

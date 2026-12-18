@@ -158,8 +158,9 @@ class Expedition {
         this.seed = this.dungeon.seed;
         this.bot = bot;
         this.energy = this.rules.maxEnergy;
-        // The starting kit, equipped (monsters bite from Depth 3).
-        this.items = ['Blaster', 'Scanner', 'Armor'].map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
+        // The starting kit, equipped: just a Scanner. Its Blaster, Armor and
+        // shield are in the supply cache on Depth 2 (monsters bite from Depth 3).
+        this.items = this.rules.startingKit.map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
         this.enterLevel(1);
     }
     // The current floor: its level, monsters, noises and shots (shared with other robots in a shared dungeon).
@@ -1722,6 +1723,8 @@ class Expedition {
             tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
         else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem')
             tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
+        else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0))
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth 2, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth 3.`;
         else if (this.ended?.reason === 'destroyed' && trapKill)
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0)

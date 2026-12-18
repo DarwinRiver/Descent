@@ -35,6 +35,25 @@ const SCROLLS = [
         lesson: 'Lesson 0: First steps',
     },
     {
+        id: 'gear', depth: 2, title: 'Gear', kind: 'supplies', calm: true,
+        arrives: ['A supply cache: Blaster, Armor, Kinetic Shield'],
+        intro: 'Your robot set out with only a Scanner. Its Blaster, Armor and Kinetic Shield are waiting in this room, and monsters arrive on the next level. Find them (a Scan shows them), walk to each one, Take it, then Equip it: a robot can equip 4 items, and only equipped gear works.',
+        techniques: [
+            {
+                name: 'Find, take, equip', text: 'fetchGear() takes gear you don\'t carry yet, or walks towards the nearest piece it knows of; gearUp() equips what you carry. Put them first, so the robot arms itself before anything else.',
+                js: 'return gearUp(myData) || fetchGear(myData) || headDown(myData);',
+                py: 'return gear_up(my) or fetch_gear(my) or head_down(my)',
+            },
+            {
+                name: 'By hand', text: 'The same, step by step: findItems lists what you know of; Take picks up what is on your tile; Equip puts it on.',
+                js: 'const blaster = findItems(myData).find(f => f.item.name == \'Blaster\');\nif (blaster && samePlace(blaster.pos, here(myData))) return new Take(\'Blaster\');\nif (blaster) return goTo(myData, blaster.pos, \'Blaster\');\nif (itemNamed(myData, \'Blaster\') && !itemNamed(myData, \'Blaster\').isEquipped) return new Equip(\'Blaster\');',
+                py: 'blaster = next((f for f in find_items(my) if f.item.name == \'Blaster\'), None)\nif blaster and same_place(blaster.pos, here(my)):\n    return Take(\'Blaster\')\nif blaster:\n    return go_to(my, blaster.pos, \'Blaster\')\nmine = item_named(my, \'Blaster\')\nif mine and not mine.isEquipped:\n    return Equip(\'Blaster\')',
+            },
+        ],
+        tryThis: 'Leave fetchGear out, switch the Dungeon to Normal, and watch what happens on Depth 3.',
+        lesson: 'Lesson 2: Collector',
+    },
+    {
         id: 'monsters', depth: 3, title: 'Monsters', kind: 'challenge', calm: false,
         arrives: ['Rust Mites', 'Sentry Turrets'],
         intro: 'From here on, monsters live in the dungeon. Each runs its own program, just like your robot. Rust Mites chase and bite; Sentry Turrets never move but shoot whatever they see. A robot that ignores them is destroyed. Decide for each monster: fight, run, or go around.',

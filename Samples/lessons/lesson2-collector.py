@@ -14,8 +14,18 @@
 # with its Scanner (Scan(), 5 extra energy) to see what's in range. What it has
 # seen is in my.itemMap[x][y].
 #
+# Gear. The robot starts with only a Scanner. On Depth 2 a supply cache
+# (Blaster, Armor, Kinetic Shield) lies in the Landing room. Getting gear
+# takes three steps: find it (Scan), take it (Take(name) on its tile) and
+# equip it (Equip(name)). Carried gear does nothing until it's equipped.
+# Monsters arrive on Depth 3 in a normal dungeon, so a robot that skips the
+# cache meets them unarmed.
+#
 # New helpers:
-#   gear_up(my)            equips a Railgun if it finds one (a turn)
+#   fetch_gear(my)         walks to the cache items it has seen and takes
+#                          them (a turn each)
+#   gear_up(my)            equips the gear it carries: Armor, Blaster,
+#                          Railgun, Kinetic Shield (a turn each)
 #   scan_when_useful(my)   scans if there's new ground in range
 #   pick_up_here(my)       takes the best item on this tile
 #   best_item(my, max_steps=12)  the best loot within 12 steps: it has
@@ -28,6 +38,7 @@
 # Station (lesson 3), and every item makes each step slower and costlier.
 #
 # TRY THIS
+#   - Delete fetch_gear and switch the Dungeon to Normal: what ends the run?
 #   - Change max_steps. With 0 it only takes what it finds underfoot: does it
 #     get deeper? (It only knows the loot it has scanned, so 30 changes
 #     nothing: nothing it knows is more than about 12 steps away.)
@@ -37,7 +48,7 @@ from descent import *
 
 
 def run(my):
-    action = gear_up(my)
+    action = gear_up(my) or fetch_gear(my)
     if action:
         return action
 

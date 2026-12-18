@@ -18,6 +18,10 @@
 //   - Bank what it carries at each Station: new Send(name) while on one.
 
 function run(myData) {
+    // 0. Pick up and equip the supply cache on Depth 2 (Blaster, Armor, Kinetic Shield).
+    const gear = gearUp(myData) || fetchGear(myData);
+    if (gear) return gear;
+
     // 1. On a Station with the battery not full: wait there to charge.
     if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
 

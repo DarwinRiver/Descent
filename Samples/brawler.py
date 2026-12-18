@@ -57,7 +57,7 @@ def arm(my):
 
 
 def run(my):
-    action = arm(my) or bank(my) or use_when_needed(my, repair_at=0.66)
+    action = arm(my) or fetch_gear(my) or bank(my) or use_when_needed(my, repair_at=0.66)
     if action:
         return action
 

@@ -210,7 +210,7 @@ def warden_plan(my):
 
 
 def run(my):
-    action = gear_up(my, GEAR) or swap_shield(my) or bank_loot(my) or use_when_needed(my)
+    action = gear_up(my, GEAR) or fetch_gear(my) or swap_shield(my) or bank_loot(my) or use_when_needed(my)
     if action:
         return action
 

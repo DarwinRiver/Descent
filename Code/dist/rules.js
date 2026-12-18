@@ -22,6 +22,9 @@ const DescentRules = {
     maxCarry: 8,
     maxEquip: 4,
     itemsPerLevel: 6, // plus one for every two levels of depth
+    startingKit: ['Scanner'], // equipped at the start
+    cacheDepth: 2, // a supply cache in the Landing's room on this depth
+    cacheItems: ['Blaster', 'Armor', 'Kinetic Shield'], // before monsters arrive on Depth 3
     depthWorthBonus: 0.3, // item worth × (1 + this × depth)
     treasureChanceStart: 0.2, // at Depth 1
     treasureChancePerLevel: 0.03,

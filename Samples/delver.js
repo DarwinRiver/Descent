@@ -66,7 +66,7 @@ function fetchHandy(myData) {
 }
 
 function run(myData) {
-    const action = gearUp(myData) || bankLoot(myData) || useWhenNeeded(myData) || defend(myData);
+    const action = gearUp(myData) || fetchGear(myData) || bankLoot(myData) || useWhenNeeded(myData) || defend(myData);
     if (action) return action;
 
     const bad = danger(myData);

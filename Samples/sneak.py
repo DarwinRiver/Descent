@@ -71,7 +71,7 @@ def run(my):
 
 
 def plan(my):
-    action = gear_up(my, ['Scanner', 'Armor', 'Muffler'] + SHIELDS) or bank(my) or use_when_needed(my)
+    action = gear_up(my, ['Scanner', 'Armor', 'Blaster', 'Muffler'] + SHIELDS) or fetch_gear(my) or bank(my) or use_when_needed(my)
     if action:
         return action
 

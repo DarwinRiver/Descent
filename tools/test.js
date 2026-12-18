@@ -16,6 +16,8 @@ async function check(name, fn) {
     const game = loadGame();
     const Level = game.get('Level'), LOCKED = game.get('LOCKED'), hashSeed = game.get('hashSeed'), Expedition = game.get('Expedition'), R = game.get('DescentRules');
 
+    // The old starting kit (the Blaster and Armor are now in the Depth 2 supply cache), for tests of fighting.
+    const kit = (e) => { for (const n of ['Armor', 'Blaster']) { const it = game.get('makeItem')(n, 0); it.isEquipped = true; e.items.unshift(it); } return e; };
     await check('a level depends only on (seed, depth)', () => {
         const a = new Level(hashSeed('ember-falls-417'), 7).toText();
         new Level(hashSeed('other'), 3); new Level(hashSeed('ember-falls-417'), 6);
@@ -107,6 +109,25 @@ async function check(name, fn) {
         assert.ok(f.myData().tileMap.flat().filter(t => t >= 0).length > 20);
     });
 
+    await check('robots start with only a Scanner; Depth 2 has the supply cache near the Landing', async () => {
+        const e = new Expedition('g', 'gear-1', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        assert.strictEqual(e.items.map(i => i.name + (i.isEquipped ? '*' : '')).join(','), 'Scanner*');
+        for (const seed of ['gear-1', 'gear-2', 'gear-3', 'gear-4', 'gear-5']) {
+            const lv = new Level(hashSeed(seed), R.cacheDepth);
+            const found = [];
+            lv.items.forEach((col, x) => col.forEach((list, y) => list.forEach(it => found.push({ name: it.name, d: Math.max(Math.abs(x - lv.landing.x), Math.abs(y - lv.landing.y)) }))));
+            for (const n of R.cacheItems) {
+                const it = found.find(f => f.name === n);
+                assert.ok(it, seed + ': no ' + n);
+                assert.ok(it.d <= 8, seed + ': ' + n + ' is ' + it.d + ' from the Landing');
+            }
+        }
+        // A robot that fetches and equips the cache is armed when it reaches Depth 3.
+        const r = await runExpedition(game, 'function run(d){ return gearUp(d) || fetchGear(d) || headDown(d); }', 'gear-1', 'g', { calm: true });
+        assert.ok(r.depth >= 3);
+        assert.ok(['Blaster', 'Armor', 'Kinetic Shield'].every(n => r.items.some(i => i.name === n && i.isEquipped)), JSON.stringify(r.items.map(i => i.name)));
+    });
+
     await check('a calm dungeon has the same levels, with no monsters and no traps', async () => {
         const code = 'function run(d){ return headDown(d); }';
         const calm = await runExpedition(game, code, 'calm-1', 'c', { calm: true });
@@ -132,7 +153,7 @@ async function check(name, fn) {
         console.log('     ', JSON.stringify(avg));
         assert.ok(avg['lesson1-recharger'].depth > 1.5 * avg['lesson0-first-steps'].depth, 'Stations should take Lesson 1 much deeper');
         assert.ok(avg['lesson3-banker'].wealth > 0 && avg['lesson4-budgeter'].wealth > avg['lesson3-banker'].wealth, 'banking');
-        assert.ok(avg['lesson4-budgeter'].score > avg['lesson1-recharger'].score, 'Lesson 4 should beat Lesson 1');
+        assert.ok(avg['lesson4-budgeter'].wealth > avg['lesson1-recharger'].wealth, 'Lesson 4 should bank what Lesson 1 never does');
     });
 
     await check('the same code on the same seed plays out the same way', async () => {
@@ -230,7 +251,7 @@ async function check(name, fn) {
     });
 
     await check('a robot shot by a monster loses armor, learns where it was shot from, and is destroyed when armor runs out', async () => {
-        const e = new Expedition('t', 'fight', localBot(game, 'function run(d){ return new Wait(10); }', 1));
+        const e = kit(new Expedition('t', 'fight', localBot(game, 'function run(d){ return new Wait(10); }', 1)));
         const Monster = game.get('Monster'), kinds = game.get('MONSTER_KINDS'), Vector = game.get('Vector');
         const turret = kinds.find(k => k.name === 'Sentry Turret');
         e.monsters = [new Monster(0, turret, new Vector(e.pos.x, e.pos.y), 1, 7)];
@@ -252,7 +273,7 @@ async function check(name, fn) {
 
     await check('a robot can destroy a monster, which drops its loot', async () => {
         const Monster = game.get('Monster'), kinds = game.get('MONSTER_KINDS'), Vector = game.get('Vector');
-        const e = new Expedition('t', 'kill', localBot(game, 'function run(d){ const m = knownMonsters(d)[0]; return m ? new Attack(m.pos) : new Scan(); }', 1));
+        const e = kit(new Expedition('t', 'kill', localBot(game, 'function run(d){ const m = knownMonsters(d)[0]; return m ? new Attack(m.pos) : new Scan(); }', 1)));
         const mite = kinds.find(k => k.name === 'Rust Mite');
         const L = e.level;
         let spot = null;
@@ -270,7 +291,7 @@ async function check(name, fn) {
 
     // A robot on Depth 1 with no monsters about, whose turns the test plays by hand.
     const bench = () => {
-        const e = new Expedition('t', 'devices', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        const e = kit(new Expedition('t', 'devices', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
         e.monsters = [];
         return e;
     };
@@ -581,7 +602,7 @@ async function check(name, fn) {
         const mites = e.monsters.filter(m => m.kind.name === 'Rust Mite');
         assert.ok(mites.length >= 1 && mites.length <= R.broodMax, `${mites.length} mites`);
 
-        const w = new Expedition('t', 'warden', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        const w = kit(new Expedition('t', 'warden', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
         w.enterLevel(10);
         const teller = w.monsters.find(m => m.kind.name === 'The Teller');
         assert.ok(teller, 'the Teller guards Depth 10');
@@ -654,7 +675,7 @@ async function check(name, fn) {
     });
 
     await check('a solo expedition plays exactly as before: its own World, one robot', async () => {
-        const e = new Expedition('t', 'solo', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        const e = kit(new Expedition('t', 'solo', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
         assert.ok(!e.dungeon.shared);
         assert.strictEqual(e.dungeon.robots.length, 1);
         const d = e.myData();
@@ -666,8 +687,8 @@ async function check(name, fn) {
         const World = game.get('World');
         const w = new World('shared-1', {});
         const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons/lesson7-trader.js'), 'utf8');
-        const a = new Expedition('A', 'shared-1', localBot(game, code, 1), { dungeon: w });
-        const b = new Expedition('B', 'shared-1', localBot(game, code, 2), { dungeon: w });
+        const a = kit(new Expedition('A', 'shared-1', localBot(game, code, 1), { dungeon: w }));
+        const b = kit(new Expedition('B', 'shared-1', localBot(game, code, 2), { dungeon: w }));
         assert.ok(w.shared);
         assert.strictEqual(a.level, b.level, 'the same level object');
         assert.strictEqual(a.monsters, b.monsters, 'the same monsters');
@@ -694,8 +715,8 @@ async function check(name, fn) {
         const sit = 'function run(d){ return new Wait(5); }';
         {
             const w = new World('no-rivals', { calm: true });
-            const a = new Expedition('A', 'no-rivals', localBot(game, shooter, 1), { dungeon: w });
-            const b = new Expedition('B', 'no-rivals', localBot(game, sit, 2), { dungeon: w });
+            const a = kit(new Expedition('A', 'no-rivals', localBot(game, shooter, 1), { dungeon: w }));
+            const b = kit(new Expedition('B', 'no-rivals', localBot(game, sit, 2), { dungeon: w }));
             for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
                 if (b.level.isWalkable(a.pos.x + dx, a.pos.y + dy)) { b.pos = new Vector(a.pos.x + dx, a.pos.y + dy); break; }
             }

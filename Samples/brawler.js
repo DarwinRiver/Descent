@@ -52,7 +52,7 @@ function arm(myData) {
 }
 
 function run(myData) {
-    const action = arm(myData) || bank(myData) || useWhenNeeded(myData, { repairAt: 0.66 });
+    const action = arm(myData) || fetchGear(myData) || bank(myData) || useWhenNeeded(myData, { repairAt: 0.66 });
     if (action) return action;
 
     // Fight what it would beat: shoot if it can, otherwise go after it.

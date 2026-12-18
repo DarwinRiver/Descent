@@ -113,7 +113,7 @@
             <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items, tiles and monsters. Costs 5 extra energy. Loud.</td></tr>
             <tr><td><code>new Attack(pos)</code></td><td>Fires every equipped weapon that reaches the monster (Blaster 8 tiles, Railgun 12 and pierces, Ion Gun 6 and slows). Each shot costs its weapon's energy. Shots need a clear line. Loud.</td></tr>
             <tr><td><code>new Take(name)</code>, <code>new Drop(name)</code></td><td>Picks up / puts down an item on the robot's tile.</td></tr>
-            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>The starting kit (Scanner, Armor, Blaster) starts equipped. A robot can equip 4 items.</td></tr>
+            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>A robot starts with only its Scanner, equipped. The Blaster, Armor and Kinetic Shield are in the supply cache on Depth 2: take them, then equip them. A robot can equip 4 items.</td></tr>
             <tr><td><code>new Descend()</code></td><td>On the Drop Shaft <code>&gt;</code>: down to the next level. No way back up.</td></tr>
             <tr><td><code>new Send(name)</code></td><td>On a Station: sends the item up to the vault, where it's banked for good.</td></tr>
             <tr><td><code>new Wait(ticks)</code></td><td>1 to 500 ticks. 1 energy per 10 ticks; on a Station it charges 25 a tick.</td></tr>
@@ -144,6 +144,7 @@
           <p>Every other level brings one new challenge, which stays in the dungeon from then on; the level after it is a chance to practise. On arrival the robot finds a <strong>scroll</strong> that explains what is new and the code that handles it (the arena pauses to show it, unless you untick <em>Pause for scrolls</em>; found scrolls are kept in the Scrolls section above). Calm dungeons skip the monster and trap challenges.</p>
           <table>
             <tr><td>1</td><td>Exploring: unknown levels, the Shaft</td><td>11</td><td>Sound: Rust Hounds; Mufflers, Decoys, Mines, Sonar</td></tr>
+            <tr><td>2</td><td>Supplies: the gear cache in the Landing room (find, take, equip)</td><td></td><td></td></tr>
             <tr><td>3</td><td>Monsters: Rust Mites, Sentry Turrets</td><td>13</td><td>Traps: hidden traps, shrines, Sensors</td></tr>
             <tr><td>5</td><td>Stations, and the first Warden (The Foreman)</td><td>15</td><td>Heat: Vents, Charging Pads, Slag Golems; Crucible</td></tr>
             <tr><td>7</td><td>Shops and Scavengers</td><td>17</td><td>Secrets: vaults and Keycards, Unknown Devices, Analyzers, Mimics</td></tr>
@@ -160,6 +161,7 @@
           <h4>Helpers</h4>
           <table>
             <tr><td><code>gearUp(myData)</code></td><td>Equips, while there's a free slot, the first of the Scanner, Armor, Blaster, Railgun and Kinetic Shield that you carry.</td></tr>
+            <tr><td><code>fetchGear(myData, names, maxSteps)</code></td><td>Goes to the nearest item it has seen within <code>maxSteps</code> (20) of those named (Blaster, Armor, Kinetic Shield: the Depth 2 supply cache) that it doesn't carry yet, and takes it. Null when there's nothing to fetch.</td></tr>
             <tr><td><code>bank(myData)</code>, <code>recharge(myData)</code></td><td>On a Station: send loot up; wait to charge.</td></tr>
             <tr><td><code>pickUpHere(myData, minWorth)</code></td><td>Takes the best item here.</td></tr>
             <tr><td><code>headDown(myData)</code></td><td>To the Station (if this level has one to visit), else to the shaft and down; explores until it has found them. Always an action.</td></tr>

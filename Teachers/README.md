@@ -44,7 +44,7 @@ The lessons are in each robot slot's **Load sample…** menu, under **Lessons (P
 |---|---|---|
 | 1 | The game and Lesson 0 | Launch Lesson 0 and watch it explore; read its notes. Slow the speed slider down to follow it. Note the depth where its battery runs flat. |
 | 2 | Lesson 1 | Recharging at Stations. TRY THIS: `Wait(10)` and `Wait(500)`; how much it charges each time. Race Lesson 0 and Lesson 1 on the same seed (**Add robot**). |
-| 3 | Lesson 2 | Loot and weight: why carrying loot costs depth. TRY THIS: `maxSteps`. Fill in the [worksheet](worksheet.md). |
+| 3 | Lesson 2 | Gear and loot: find, take and equip the Depth 2 supply cache; why carrying loot costs depth. TRY THIS: `maxSteps`. Fill in the [worksheet](worksheet.md). |
 | 4 | Lesson 3 | Banking at Stations; priorities with `or`. TRY THIS: collect on every level. |
 | 5–6 | Lesson 4 | Energy budgets and margins. TRY THIS: `MARGIN` 1.1 and 1.6 with **Run trials**; then switch the Dungeon to Normal and watch the monsters end it. |
 | 7–8 | Lesson 5 | Monsters: fight or flee with `threat`; noise. Read a Sentry Turret's code in the **Bestiary**. TRY THIS: fetching a Railgun (the biggest single improvement in the lessons). |

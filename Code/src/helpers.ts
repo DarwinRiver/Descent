@@ -537,6 +537,23 @@ function flee(myData: any, from: any) {
     return best ? new Move(best) : null;
 }
 
+/**
+ * Goes and gets gear you don't carry yet: Take if one of `names` is on your
+ * tile, else a step towards the nearest one you know of (within maxSteps).
+ * Null when there's nothing to fetch, or no room to carry it. The default
+ * names are the supply cache on Depth 2. gearUp then equips what it fetched.
+ */
+function fetchGear(myData: any, names: string[] = ['Blaster', 'Armor', 'Kinetic Shield'], maxSteps: number = 20) {
+    const robot = me(myData);
+    const missing = names.filter(n => !robot.items.some((i: any) => i.name == n));
+    if (missing.length == 0 || robot.items.length >= robot.stats.maxCarry) return null;
+    const onTile = itemsHere(myData).find((i: any) => missing.includes(i.name));
+    if (onTile) return new Take(onTile.name);
+    const near = findItems(myData, { maxSteps }).filter((f: any) => missing.includes(f.item.name))
+        .sort((a: any, b: any) => a.steps - b.steps)[0];
+    return near ? goTo(myData, near.pos, near.item.name) : null;
+}
+
 /** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). */
 function gearUp(myData: any, names: string[] = ['Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
     const mine = me(myData);
@@ -742,5 +759,5 @@ const HELPERS: Function[] = [checkArg, isPos, me, here, samePlace, itemNamed, it
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
     knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
-    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
+    goTo, lookAround, defend, flee, fetchGear, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
     trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, sellLoot, shopPick, visitShop];

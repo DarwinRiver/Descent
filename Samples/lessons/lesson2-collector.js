@@ -14,8 +14,18 @@
 // with its Scanner (new Scan(), 5 extra energy) to see what's in range.
 // What it has seen is in myData.itemMap[x][y].
 //
+// Gear. The robot starts with only a Scanner. On Depth 2 a supply cache
+// (Blaster, Armor, Kinetic Shield) lies in the Landing room. Getting gear
+// takes three steps: find it (Scan), take it (new Take(name) on its tile)
+// and equip it (new Equip(name)). Carried gear does nothing until it's
+// equipped. Monsters arrive on Depth 3 in a normal dungeon, so a robot that
+// skips the cache meets them unarmed.
+//
 // New helpers:
-//   gearUp(myData)          equips a Railgun if it finds one (a turn)
+//   fetchGear(myData)       walks to the cache items it has seen and takes
+//                           them (a turn each)
+//   gearUp(myData)          equips the gear it carries: Armor, Blaster,
+//                           Railgun, Kinetic Shield (a turn each)
 //   scanWhenUseful(myData)  scans if there's new ground in range
 //   pickUpHere(myData)      takes the best item on this tile
 //   bestItem(myData, { maxSteps: 12 })  the best loot within 12 steps:
@@ -28,13 +38,14 @@
 // Station (lesson 3), and every item makes each step slower and costlier.
 //
 // TRY THIS
+//   - Delete fetchGear and switch the Dungeon to Normal: what ends the run?
 //   - Change maxSteps. With 0 it only takes what it finds underfoot: does it
 //     get deeper? (It only knows the loot it has scanned, so 30 changes
 //     nothing: nothing it knows is more than about 12 steps away.)
 //   - Compare its depth with Lesson 1's on the same seed (add both robots).
 
 function run(myData) {
-    const action = gearUp(myData);
+    const action = gearUp(myData) || fetchGear(myData);
     if (action) return action;
 
     if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);

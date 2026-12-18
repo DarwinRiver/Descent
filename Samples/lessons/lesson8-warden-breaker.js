@@ -181,7 +181,7 @@ function wardenPlan(myData) {
 }
 
 function run(myData) {
-    const action = gearUp(myData, GEAR) || swapShield(myData) || bankLoot(myData) || useWhenNeeded(myData);
+    const action = gearUp(myData, GEAR) || fetchGear(myData) || swapShield(myData) || bankLoot(myData) || useWhenNeeded(myData);
     if (action) return action;
 
     // Wardens first: on their level, charging at the Station comes first.

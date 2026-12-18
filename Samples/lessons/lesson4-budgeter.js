@@ -26,13 +26,16 @@
 // it heads straight down.
 //
 // TRY THIS
-//   - MARGIN = 1.1 or 1.6: braver, or more careful? Run trials for each and
+//   - MARGIN = 1.5 or 2.5: braver, or more careful? Run trials for each and
 //     compare.
 //   - COLLECT_BEFORE = 1 also collects on the level above each Station.
 //   - Switch the Dungeon to Normal and race it again: monsters end most
-//     of its expeditions within a few levels. Lesson 5 deals with them.
+//     of its expeditions within a few levels. Add fetchGear(myData) after
+//     gearUp(myData) (Lesson 2) so it arms itself on Depth 2: how much
+//     deeper now? Lesson 5 deals with monsters properly. (In a calm
+//     dungeon the gear is just weight, so this lesson leaves it.)
 
-const MARGIN = 1.3;         // plan for this many times the energy it expects to need
+const MARGIN = 2.0;         // plan for this many times the energy it expects to need
 const SPARE = 300;          // and keep this much on top
 const COLLECT_BEFORE = 0;   // also collect this many levels above a Station
 

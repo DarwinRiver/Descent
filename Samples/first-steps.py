@@ -20,6 +20,11 @@ from descent import *
 
 
 def run(my):
+    # 0. Pick up and equip the supply cache on Depth 2 (Blaster, Armor, Kinetic Shield).
+    gear = gear_up(my) or fetch_gear(my)
+    if gear:
+        return gear
+
     # 1. On a Station with the battery not full: wait there to charge.
     if on_station(my) and my.energy < my.maxEnergy:
         return Wait(100)

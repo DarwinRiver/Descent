@@ -113,6 +113,7 @@ class Level {
     wardens: string[] = [];         // the Wardens guarding the Drop Shaft (Station levels)
     lair: Vector[] = [];            // the tiles around the Drop Shaft a Warden guards
     pedestals: Vector[] = [];       // where the Archivist moves between
+    landingRoom: { left: number, right: number, top: number, bottom: number } | null = null;
 
     constructor(seed: number, depth: number) {
         this.depth = depth;
@@ -172,6 +173,7 @@ class Level {
 
         // The Landing is in the middle of a room.
         const room = rooms[Math.floor(random() * rooms.length)];
+        this.landingRoom = { left: room.getLeft(), right: room.getRight(), top: room.getTop(), bottom: room.getBottom() };
         const [cx, cy] = room.getCenter();
         this.landing = new Vector(cx, cy);
         if (!this.isWalkable(cx, cy)) return false;
@@ -227,6 +229,7 @@ class Level {
 
         this.addRooms(rooms, random);
         this.addTraps(random);
+        if (this.depth === DescentRules.cacheDepth) this.addCache(seed);
         this.mask = this.tiles.map(col => col.map(t => TILES[t].transparent));
         return true;
     }
@@ -399,6 +402,28 @@ class Level {
         for (let i = 0; i < count && spots.length; i++) {
             const p = spots.splice(Math.floor(random() * spots.length), 1)[0];
             this.traps.push({ x: p.x, y: p.y, kind: this.trapKind(random), sprung: false });
+        }
+    }
+
+    /**
+     * The supply cache: the robot's Blaster, Armor and shield, each on its own
+     * tile in the Landing's room, so a scan from the Landing shows them. It
+     * has its own random numbers, so the rest of the level is as it was.
+     */
+    private addCache(seed: number) {
+        const random = mulberry32(levelSeed(seed, this.depth, 9000));
+        const r = this.landingRoom!;
+        const spots: Vector[] = [];
+        for (let x = r.left; x <= r.right; x++) for (let y = r.top; y <= r.bottom; y++) {
+            if (this.tiles[x][y] === FLOOR && !this.trapAt(x, y)) spots.push(new Vector(x, y));
+        }
+        // Away from the Landing where the room allows: a few steps to walk.
+        spots.sort((a, b) => b.getDistanceTo(this.landing) - a.getDistanceTo(this.landing));
+        const far = spots.slice(0, Math.max(DescentRules.cacheItems.length, Math.ceil(spots.length / 2)));
+        for (const name of DescentRules.cacheItems) {
+            if (far.length === 0) break;
+            const p = far.splice(Math.floor(random() * far.length), 1)[0];
+            this.items[p.x][p.y].unshift(makeItem(name, 0));
         }
     }
 

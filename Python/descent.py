@@ -60,7 +60,7 @@ __all__ = [
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
     # shops
     'sell_loot', 'shop_pick', 'visit_shop',
-    'go_to', 'look_around', 'defend', 'flee', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
+    'go_to', 'look_around', 'defend', 'flee', 'fetch_gear', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
     'INFINITY', 'to_py',
 ]
 
@@ -852,6 +852,13 @@ def open_vault(my):
 def flee(my, away_from):
     """A step away from away_from (a monster or a position), or None if no step gets farther."""
     return _call('flee', js.flee, my, away_from)
+
+
+def fetch_gear(my, names=('Blaster', 'Armor', 'Kinetic Shield'), max_steps=20):
+    """Go and get gear you don't carry yet: Take it if it's on your tile, else a step towards the
+    nearest one you know of (within max_steps). None when there's nothing to fetch, or no room.
+    The default names are the supply cache on Depth 2; gear_up then equips what it fetched."""
+    return _call('fetch_gear', js.fetchGear, my, to_js(list(names)), max_steps)
 
 
 def gear_up(my, names=('Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield')):

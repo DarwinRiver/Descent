@@ -576,6 +576,24 @@ function flee(myData, from) {
         }
     return best ? new Move(best) : null;
 }
+/**
+ * Goes and gets gear you don't carry yet: Take if one of `names` is on your
+ * tile, else a step towards the nearest one you know of (within maxSteps).
+ * Null when there's nothing to fetch, or no room to carry it. The default
+ * names are the supply cache on Depth 2. gearUp then equips what it fetched.
+ */
+function fetchGear(myData, names = ['Blaster', 'Armor', 'Kinetic Shield'], maxSteps = 20) {
+    const robot = me(myData);
+    const missing = names.filter(n => !robot.items.some((i) => i.name == n));
+    if (missing.length == 0 || robot.items.length >= robot.stats.maxCarry)
+        return null;
+    const onTile = itemsHere(myData).find((i) => missing.includes(i.name));
+    if (onTile)
+        return new Take(onTile.name);
+    const near = findItems(myData, { maxSteps }).filter((f) => missing.includes(f.item.name))
+        .sort((a, b) => a.steps - b.steps)[0];
+    return near ? goTo(myData, near.pos, near.item.name) : null;
+}
 /** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). */
 function gearUp(myData, names = ['Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
     const mine = me(myData);
@@ -791,5 +809,5 @@ const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, loo
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
     knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
-    goTo, lookAround, defend, flee, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
+    goTo, lookAround, defend, flee, fetchGear, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
     trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, sellLoot, shopPick, visitShop];

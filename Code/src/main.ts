@@ -836,7 +836,7 @@ function noteScrolls(ids: Iterable<string>) {
 
 /** A scroll, ready to read, with its code in one language. */
 function scrollHTML(s: Scroll, python: boolean): string {
-    const label = s.kind === 'warden' ? 'Warden briefing' : 'New challenge';
+    const label = s.kind === 'warden' ? 'Warden briefing' : s.kind === 'supplies' ? 'Supplies' : 'New challenge';
     return `<div class="scroll-head"><span class="scroll-depth">Depth ${s.depth}</span> <span class="muted">${label}</span></div>
         <h3>${escapeHTML(s.title)}</h3>
         <div class="scroll-arrives">${s.arrives.map(a => `<span>${escapeHTML(a)}</span>`).join('')}</div>
@@ -901,7 +901,7 @@ function renderScrollLibrary() {
     const python = scrollLanguage();
     const ladder = SCROLLS.map(s => {
         const have = found.has(s.id);
-        const tag = s.kind === 'warden' ? 'Briefing' : 'Challenge';
+        const tag = s.kind === 'warden' ? 'Briefing' : s.kind === 'supplies' ? 'Supplies' : 'Challenge';
         if (!have) return `<details class="scroll-entry locked"><summary><span class="scroll-depth">Depth ${s.depth}</span> ${tag}: <em>not found yet</em> <span class="muted">(reach Depth ${s.depth}${s.calm ? '' : ' in a normal dungeon'})</span></summary></details>`;
         return `<details class="scroll-entry"><summary><span class="scroll-depth">Depth ${s.depth}</span> ${tag}: <strong>${escapeHTML(s.title)}</strong></summary><div class="scroll">${scrollHTML(s, python)}</div></details>`;
     }).join('');

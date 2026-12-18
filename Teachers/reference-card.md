@@ -48,7 +48,8 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `head_down(my)` | `headDown(myData)` | Station, then shaft (explores to find them) |
 | `explore(my)` | `explore(myData)` | Scan or walk to the edge of the map |
 | `go_to(my, pos, note)` | `goTo(myData, pos, note)` | One step towards pos |
-| `gear_up(my)` | `gearUp(myData)` | Equip the starting kit |
+| `fetch_gear(my)` | `fetchGear(myData)` | Walk to the Depth 2 supply cache and take it |
+| `gear_up(my)` | `gearUp(myData)` | Equip the gear you carry |
 | `bank(my)`, `recharge(my)` | `bank`, `recharge` | On a Station: send loot; charge |
 | `best_item(my, max_steps=12)` | `bestItem(myData, { maxSteps: 12 })` | The best loot you know of, or `None` |
 | `pick_up_here(my)` | `pickUpHere(myData)` | Take the best item here |
