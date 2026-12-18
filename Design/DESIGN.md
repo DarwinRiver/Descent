@@ -86,7 +86,7 @@ The battery is Descent's clock: it's what a robot must watch.
 - `Wait(ticks)` costs 1 energy per 10 ticks (standby), and gains 25 per tick on a Station.
 - At 0 energy, the robot is **stranded** and the expedition ends.
 
-- **Depth pressure.** On Depth *d*, every action costs **1 + 0.1 × (d − 1)** times as much energy: twice as much on Depth 11, three times on Depth 21. Stations stay every 5 levels and the battery stays the same size, so every robot has a depth it can't get past, and better code pushes that depth further down. Without it, a robot that does nothing but walk to each shaft would go down forever (Milestone 1 measured one reaching Depth 354 before the clock ran out).
+- **Depth pressure.** On Depth *d*, every action costs **1 + 0.05 × (d − 1)** times as much energy: twice as much on Depth 21, three times on Depth 41. (Until the balance pass it was 0.1: robots that must explore and fight ran flat around Depth 12–19 and never saw Depth 20.) Stations stay every 5 levels and the battery stays the same size, so every robot has a depth it can't get past, and better code pushes that depth further down. Without it, a robot that does nothing but walk to each shaft would go down forever (Milestone 1 measured one reaching Depth 354 before the clock ran out).
 
 For scale (measured in Milestone 1), with the starting kit (bulk 11) a step costs 11 energy on Depth 1, so a full battery is about 700 steps. Crossing a level from Landing to Drop Shaft takes about 40 steps (10% of levels take 26 or fewer, 10% take 60 or more). Exploring a whole level costs several times that, mostly in scans. With depth pressure, a robot that never picks anything up runs flat around Depth 30; one that drops its useless-for-now Blaster and Armor reaches about 49.
 
@@ -172,7 +172,7 @@ Every other level brings one new complexity and the coding idea that handles it;
 ### 4.5 Loot by depth
 
 - Each level starts with **6 + depth/2** items (rounded down), plus what monsters carry.
-- Item worth scales with depth: **worth × (1 + 0.3 × depth)**. A Ruby (25) is worth 32 on Depth 1, 100 on Depth 10, 175 on Depth 20.
+- Item worth scales with depth: **worth × (1 + 0.5 × depth)**. A Ruby (25) is worth 38 on Depth 1, 150 on Depth 10, 275 on Depth 20. (0.3 until the balance pass.)
 - Deeper levels are more often treasure (20% at Depth 1, rising 3% a level to 80%) and more often the valuable kinds.
 - Each band adds new items to the pool (§6), so the best gear is only found deep.
 
@@ -741,6 +741,8 @@ The Teller was the hardest wall: without an EM Shield its bolts in Water slow a 
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
 ## 16. Balance targets
+
+*As built (balance pass, after the playtests):* the score is **banked wealth + 4 × depth²** (it was 10 × depth², and banked wealth was only 10–15% of a strong robot's score, so diving and dying always won); loot gains worth faster with depth (0.5 per level, was 0.3); depth pressure is 0.05 a level (was 0.1); the Sentry Turret takes a turn every 10 ticks (was 7), so a robot that steps aside between its look and its shot is missed, as its description says (turrets had done 46% of all armor damage); Lessons 6–8 and Delver no longer flee a turret, which only walked them back into its range. The race pauses only for scrolls the player hasn't read before, and the tournament ranking updates as each expedition ends.
 
 Measured in Milestone 1 (no monsters), on 20 seeds (`node tools/run.js Samples/delver.js`):
 

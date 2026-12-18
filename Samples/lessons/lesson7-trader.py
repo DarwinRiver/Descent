@@ -78,8 +78,10 @@ def run(my):
 
     # Something it can't beat: get away from it, unless it's too fast to
     # outrun (then fight anyway: running only means being hit from behind).
+    # A Sentry Turret never moves: fleeing it only walks back into its range
+    # later. Keep moving instead (go_to keeps out of its reach where it can).
     bad = danger(my)
-    if bad:
+    if bad and not bad.stationary:
         faster = not bad.stationary and bad.stats.bulk < me(my).stats.bulk
         if faster and can_hit(my, bad.pos):
             return Attack(bad.pos)

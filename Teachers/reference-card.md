@@ -1,6 +1,6 @@
 # Descent reference card
 
-**The goal:** go as deep as you can and bank as much as you can. **Score = banked wealth + 10 × depth².** The expedition ends when the robot is destroyed or its battery runs flat. Loot only counts once it's sent up from a Station.
+**The goal:** go as deep as you can and bank as much as you can. **Score = banked wealth + 4 × depth².** The expedition ends when the robot is destroyed or its battery runs flat. Loot only counts once it's sent up from a Station.
 
 **The dungeon:** each level has a **Landing** (where you arrive), a **Drop Shaft** `>` (down, never up), and every 5th level a **Station** ◆ (charge, repair, bank). From Depth 7 some levels have a **Shop** `$`. Each Station level has a **Warden** guarding its shaft. You start each level knowing nothing: scan and explore to find the way.
 

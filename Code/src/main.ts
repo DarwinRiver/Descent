@@ -746,9 +746,15 @@ async function runTournament() {
             if (tournamentStop) break;
             $('tour-status').textContent = `${e.name}… (${finished} of ${total} expeditions)`;
             try {
+                const live: TrialResult[] = [];
+                e.results = live;
+                let shown = 0;
                 e.results = await runTrials(e.code, e.name, seeds, (done, result) => {
                     if (result.met) noteMet(result.met);
+                    // The leaderboard updates as each expedition ends (at most a few times a second).
+                    if (result) live.push(result);
                     $('tour-status').textContent = `${e.name}: ${done} of ${count} (${finished + done} of ${total} expeditions)`;
+                    if (performance.now() - shown > 300 || done === count) { shown = performance.now(); renderTournamentResults(phrase, count, calm, false); }
                 }, () => tournamentStop, calm);
                 if (!tournamentStop) finished += count;
             } catch (err) { e.results = []; e.error = `can't play: ${(err as Error).message}`; finished += count; }
@@ -773,7 +779,7 @@ function renderTournamentResults(phrase: string, count: number, calm: boolean, c
     if (!tournamentRows.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<h4>${complete ? 'Results' : 'So far'}: ${count} ${calm ? 'calm ' : ''}seeds from <code>${escapeHTML(phrase)}</code></h4>
         <table class="tour-table"><tr><th>Rank</th><th>Robot</th><th>Average score</th><th>Depth</th><th>Banked</th><th>How expeditions ended</th><th>Program errors</th></tr>` +
-        tournamentRows.map(r => `<tr><td>${r.played ? r.rank : '–'}</td><td><strong>${escapeHTML(r.name)}</strong>${r.designer ? `<br><span class="muted">${escapeHTML(r.designer)}</span>` : ''}</td>
+        tournamentRows.map(r => `<tr><td>${r.played ? r.rank : '–'}</td><td><strong>${escapeHTML(r.name)}</strong>${r.designer ? `<br><span class="muted">${escapeHTML(r.designer)}</span>` : ''}${!complete && r.played && r.played < count ? `<br><span class="muted">${r.played} of ${count} played</span>` : ''}</td>
             <td>${r.played ? `<strong>${n(r.mean)}</strong> ± ${n(r.error)}` : '–'}</td><td>${r.played ? r.depth.toFixed(1) : '–'}</td><td>${r.played ? n(r.wealth) : '–'}</td>
             <td>${[...r.endings].map(([reason, k]) => `${END_WORDS[reason]} ${k}`).join(', ')}</td>
             <td>${!r.played || r.programErrors ? `${r.played ? r.programErrors : '<strong>Can\'t play</strong>'}${r.firstError ? `<br><span class="muted">${escapeHTML(r.firstError.slice(0, 120))}</span>` : ''}` : '0'}</td></tr>`).join('') +
@@ -859,9 +865,11 @@ function checkScrolls() {
         if (e.scrolls.length === seen) continue;
         const fresh = e.scrolls.slice(seen);
         r.scrollsSeen = e.scrolls.length;
+        // Pause only for scrolls this browser hasn't shown before: the rest are in the Scrolls library.
+        const known = foundScrolls();
         noteScrolls(fresh);
         for (const id of fresh) {
-            if (scrollsShownThisRace.has(id)) continue;
+            if (scrollsShownThisRace.has(id) || known.has(id)) continue;
             scrollsShownThisRace.add(id);
             const scroll = SCROLLS.find(s => s.id === id);
             if (scroll && wantPause) scrollQueue.push({ scroll, robot: e.name, python: isPython(r.code) });

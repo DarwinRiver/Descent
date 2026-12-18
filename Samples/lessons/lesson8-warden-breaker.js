@@ -197,8 +197,10 @@ function run(myData) {
 
     // Something it can't beat: get away from it, unless it's too fast to
     // outrun (then fight anyway: running only means being hit from behind).
+    // A Sentry Turret never moves: fleeing it only walks back into its range
+    // later. Keep moving instead (goTo keeps out of its reach where it can).
     const bad = danger(myData);
-    if (bad) {
+    if (bad && !bad.stationary) {
         const faster = !bad.stationary && bad.stats.bulk < me(myData).stats.bulk;
         if (faster && canHit(myData, bad.pos)) return new Attack(bad.pos);
         const away = flee(myData, bad);

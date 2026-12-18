@@ -14,7 +14,7 @@ The tournament place is **not** part of the grade. One dungeon is mostly luck, a
 
 ## Notes for marking
 - **What counts as an improvement.** "A clear improvement" over 50 trials is strong evidence. "No clear difference" is a fine, honest result: the student should say so rather than claim a win.
-- **Depth and wealth.** The score is banked wealth + 10 × depth², so depth usually dominates. A student who trades depth for wealth (or the other way) and explains the trade with numbers is reasoning well, even if the score barely moves.
+- **Depth and wealth.** The score is banked wealth + 4 × depth², so depth and banked loot both count: a deep run with nothing banked and a shallower one that banks well can score about the same. A student who trades depth for wealth (or the other way) and explains the trade with numbers is reasoning well, even if the score barely moves.
 - **Quick check of a robot.** Load it in a workshop slot and press **Run trials** with 50 trials. The results list how each run ended (destroyed by what, stranded where), which shows at a glance what the robot gets wrong.
 - **Comparing robots fairly.** Use the class tournament with 25 or 50 seeds. Two robots whose averages are closer than about twice their ± values are about equally good.
 - **Copied code.** The file or card shows the code, and the card keeps the `@designer` field. Robots that are exact copies get exactly the same results on the same seeds (the tournament skips exact duplicates).

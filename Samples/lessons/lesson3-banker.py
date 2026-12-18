@@ -24,8 +24,8 @@
 # my.nextStation == my.depth: loot picked up there is banked a few steps
 # later. On other levels it heads straight down.
 #
-# The score is banked wealth + 10 × depth². Depth counts a lot, so loot is
-# only worth carrying if it doesn't cost too many levels.
+# The score is banked wealth + 4 × depth². Depth counts, and so does loot:
+# loot found deeper is worth more, but carrying it costs energy (and levels).
 #
 # TRY THIS
 #   - Collect on every level, not only Station levels (take away the

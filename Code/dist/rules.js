@@ -15,7 +15,7 @@ const DescentRules = {
     stationCharge: 25, // energy per tick while on a Station
     stationRepairInterval: 5, // ticks per armor point repaired on a Station, per Armor
     descendFactor: 3, // Descend takes this × the robot's action time
-    depthDrain: 0.1, // depth pressure: on Depth d, actions cost 1 + depthDrain × (d - 1) times as much energy
+    depthDrain: 0.05, // depth pressure: on Depth d, actions cost 1 + depthDrain × (d - 1) times as much energy
     failedActionEnergy: 1, // a failed action or program error costs 1 tick and this much energy
     failLimit: 100, // this many failed turns in a row ends the expedition
     baseBulk: 4,
@@ -25,11 +25,11 @@ const DescentRules = {
     startingKit: ['Scanner'], // equipped at the start
     cacheDepth: 2, // a supply cache in the Landing's room on this depth
     cacheItems: ['Blaster', 'Armor', 'Kinetic Shield'], // before monsters arrive on Depth 3
-    depthWorthBonus: 0.3, // item worth × (1 + this × depth)
+    depthWorthBonus: 0.5, // item worth × (1 + this × depth)
     treasureChanceStart: 0.2, // at Depth 1
     treasureChancePerLevel: 0.03,
     treasureChanceMax: 0.8,
-    depthScore: 10, // score = wealth + depthScore × depth²
+    depthScore: 4, // score = wealth + depthScore × depth²
     minShaftDistance: 20, // walking steps from Landing to Drop Shaft, at least
     typicalCrossing: 38, // steps from Landing to Drop Shaft on a typical level, if you knew the way
     typicalSearch: 140, // steps (counting scans) to find the Drop Shaft on a level you haven't seen (measured by tools/measure.js)
