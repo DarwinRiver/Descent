@@ -50,7 +50,7 @@ const SCROLLS = [
                 py: 'blaster = next((f for f in find_items(my) if f.item.name == \'Blaster\'), None)\nif blaster and same_place(blaster.pos, here(my)):\n    return Take(\'Blaster\')\nif blaster:\n    return go_to(my, blaster.pos, \'Blaster\')\nmine = item_named(my, \'Blaster\')\nif mine and not mine.isEquipped:\n    return Equip(\'Blaster\')',
             },
         ],
-        tryThis: 'Leave fetchGear out, switch the Dungeon to Normal, and watch what happens on Depth 3.',
+        tryThis: 'Switch the Dungeon to Normal and take gearUp out: the robot carries its gear but never equips it. Watch what happens on Depth 3, then put it back.',
         lesson: 'Lesson 2: Collector',
     },
     {
@@ -350,4 +350,28 @@ function scrollsAt(depth, calm) {
 /** The challenge ladder: the depth where each new idea first appears. */
 function challengeAt(depth) {
     return SCROLLS.find(s => s.kind === 'challenge' && s.depth === depth);
+}
+/**
+ * Prose that names JavaScript helpers and fields, rewritten for a Python
+ * player: myData → my, new Scan() → Scan(), fetchGear(…) → fetch_gear(…),
+ * { maxSteps: 12 } → max_steps=12, || → or, null → None. Fields keep their
+ * names (my.lastHit), as in Python robots.
+ */
+function pythonize(text) {
+    const snake = (name) => name.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
+    return text
+        .replace(/console\.log\(/g, 'print(')
+        .replace(/\bmyData\b/g, 'my')
+        .replace(/\bnew ([A-Z]\w*)\(/g, '$1(')
+        .replace(/\b([a-z]+[A-Z]\w*)\(/g, (_m, name) => snake(name) + '(')
+        .replace(/\b([a-z]+[A-Z]\w*)\b/g, (word, name, at, all) => all[at - 1] !== '.' && helperNames().has(name) ? snake(name) : word)
+        .replace(/\{ (\w+): ([^{}]+?) \}/g, (_m, key, value) => `${snake(key)}=${value}`)
+        .replace(/ \|\| /g, ' or ')
+        .replace(/ && /g, ' and ')
+        .replace(/\bnull\b/g, 'None');
+}
+/** The names of the robot helpers (helpers.ts), once it has loaded. */
+function helperNames() {
+    const list = typeof HELPERS === 'undefined' ? [] : HELPERS;
+    return new Set(Array.isArray(list) ? list.map((f) => f.name) : []);
 }

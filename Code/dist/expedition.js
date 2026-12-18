@@ -35,6 +35,8 @@ class World {
                 level.traps = [];
                 level.guards = [];
             }
+            if (this.robots.length > 1)
+                level.copyCache(this.robots.length - 1);
             f = { depth, level, monsters: this.calm ? [] : spawnMonsters(level, this.seed, depth), noises: [], shots: [] };
             this.floors.set(depth, f);
         }
@@ -141,6 +143,10 @@ class Expedition {
     scrolls = []; // ids of the scrolls found, in order (scrolls.ts)
     failStreak = 0;
     lastFailure = '';
+    bumps = {}; // moves blocked by a monster, by kind
+    bumpStreak = 0; // moves in a row blocked by a monster
+    repairTicks = 0; // Station time not yet turned into armor
+    everEquipped = new Set();
     errors = 0;
     firstError = '';
     turns = 0;
@@ -161,6 +167,8 @@ class Expedition {
         // The starting kit, equipped: just a Scanner. Its Blaster, Armor and
         // shield are in the supply cache on Depth 2 (monsters bite from Depth 3).
         this.items = this.rules.startingKit.map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
+        for (const item of this.items)
+            this.everEquipped.add(item.name);
         this.enterLevel(1);
     }
     // The current floor: its level, monsters, noises and shots (shared with other robots in a shared dungeon).
@@ -530,6 +538,7 @@ class Expedition {
         if (!this.account(energy, duration + 1, kind))
             return false;
         this.failStreak = 0;
+        this.bumpStreak = 0;
         this.lastAction = { command, status: 'done', reason: '', time: this.gameTime };
         return true;
     }
@@ -559,9 +568,13 @@ class Expedition {
         }
         if (charging) {
             this.energy = Math.min(maxEnergy, this.energy + this.rules.stationCharge * ticks);
+            // Repair builds up over short actions too: leftover ticks carry over.
+            this.repairTicks += ticks;
+            const points = Math.floor(this.repairTicks / this.rules.stationRepairInterval);
+            this.repairTicks -= points * this.rules.stationRepairInterval;
             for (const item of this.items) {
                 if (item.isEquipped && item.stats.maxArmor > 0)
-                    item.stats.armor = Math.min(item.stats.maxArmor, item.stats.armor + Math.floor(ticks / this.rules.stationRepairInterval));
+                    item.stats.armor = Math.min(item.stats.maxArmor, item.stats.armor + points);
             }
         }
         if (this.energy > maxEnergy)
@@ -606,6 +619,8 @@ class Expedition {
             const streak = this.failStreak;
             this.fail('move', `blocked by ${blocker.aName}`);
             this.failStreak = streak;
+            this.bumps[blocker.kind.name] = (this.bumps[blocker.kind.name] || 0) + 1;
+            this.bumpStreak++;
             return;
         }
         const diagonal = next.x !== this.pos.x && next.y !== this.pos.y;
@@ -773,6 +788,8 @@ class Expedition {
         this.addLog(`Takes ${item.name} (${item.stats.worth})`);
         if (item.stats.worth >= 100)
             this.addFeed(`Found ${item.name} (${item.stats.worth}) on Depth ${this.depth}`, 'find');
+        else if (this.level.isCacheItem(item))
+            this.addFeed(`Took the ${item.name} from the supply cache`, 'find');
     }
     doDrop(action) {
         const i = this.findCarried(action.item, action.index, 'unequipped');
@@ -810,6 +827,10 @@ class Expedition {
         }
         this.items.unshift(item);
         this.addLog(`Equips ${item.name}`);
+        if (!this.everEquipped.has(item.name)) {
+            this.everEquipped.add(item.name);
+            this.addFeed(`Equipped ${item.name}`, 'find');
+        }
     }
     doUnequip(action) {
         const i = this.findCarried(action.item, action.index, 'equipped');
@@ -1735,6 +1756,12 @@ class Expedition {
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed')
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
+        else if (this.ended?.reason === 'stranded' && this.bumpStreak >= 50) {
+            const [kind, n] = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0];
+            tip = `It spent its last ${this.bumpStreak} turns walking into ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} that blocked its way (${n} bumps in all), until the battery ran flat. A monster in the way doesn't move aside: shoot it (defend(myData), or new Attack(pos) when it's next to you), or go another way. goTo now attacks a monster blocking its path if it has a weapon.`;
+        }
+        else if (this.ended?.reason === 'stranded' && this.energyUse.move === 0)
+            tip = `It never moved: every turn it ${this.energyUse.scan > 0 ? 'scanned' : 'acted'} where it stood until the battery ran flat. Does run return a Move (or a helper like headDown(myData)) when there's nothing else to do? Check that every path through run ends in a return.`;
         else if (this.ended?.reason === 'halted')
             tip = `Its program kept failing: "${this.lastFailure}". Check lastAction (me(myData).lastAction.reason) and the log.`;
         else if (this.errors > this.turns / 10)

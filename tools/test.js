@@ -128,6 +128,21 @@ async function check(name, fn) {
         assert.ok(['Blaster', 'Armor', 'Kinetic Shield'].every(n => r.items.some(i => i.name === n && i.isEquipped)), JSON.stringify(r.items.map(i => i.name)));
     });
 
+    await check('a shared dungeon has a supply cache for every robot; Station repair adds up over short actions', async () => {
+        const World = game.get('World'), Vector = game.get('Vector');
+        const w = new World('cache-share');
+        for (const n of ['A', 'B', 'C']) new Expedition(n, 'cache-share', localBot(game, 'function run(d){ return new Wait(1); }', 1), { dungeon: w });
+        const lv = w.floor(R.cacheDepth).level;
+        assert.strictEqual(lv.cache.length, 3 * R.cacheItems.length);
+        // Repair: 50 one-tick waits on a Station repair as much as one 50-tick wait would.
+        const e = kit(new Expedition('r', 'repair-1', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
+        e.level.station = new Vector(e.pos.x, e.pos.y);
+        const armor = e.items.find(i => i.name === 'Armor');
+        armor.stats.armor = 10;
+        for (let k = 0; k < 50; k++) e.account(1, 1, 'wait');
+        assert.ok(armor.stats.armor >= 10 + Math.floor(50 / R.stationRepairInterval) - 1, `armor ${armor.stats.armor}`);
+    });
+
     await check('a calm dungeon has the same levels, with no monsters and no traps', async () => {
         const code = 'function run(d){ return headDown(d); }';
         const calm = await runExpedition(game, code, 'calm-1', 'c', { calm: true });
@@ -684,7 +699,7 @@ async function check(name, fn) {
     });
 
     await check('shared dungeon: one World, the same floors and monsters, one clock', async () => {
-        const World = game.get('World');
+        const World = game.get('World'), Vector = game.get('Vector');
         const w = new World('shared-1', {});
         const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons/lesson7-trader.js'), 'utf8');
         const a = kit(new Expedition('A', 'shared-1', localBot(game, code, 1), { dungeon: w }));

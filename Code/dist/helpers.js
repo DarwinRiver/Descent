@@ -420,8 +420,9 @@ function canHit(myData, target) {
                 continue;
             if (myData.monsterMap && myData.monsterMap[p.x][p.y] >= 0)
                 return false;
+            // A tile you haven't seen might be a wall: don't waste shots on it.
             const tile = myData.tileMap[p.x][p.y];
-            if (tile >= 0 && !myData.tiles[tile].transparent)
+            if (tile < 0 || !myData.tiles[tile].transparent)
                 return false;
         }
         return true;
@@ -535,7 +536,13 @@ function goTo(myData, target, note = '') {
         path = findPath(myData, target, true);
     if (path.length == 0)
         return samePlace(target, here(myData)) ? new Wait(1) : new Scan();
-    return new Move(path[0]);
+    // A monster in the way doesn't step aside (findPath goes around it when there's another way):
+    // shoot it if you can, else wait for it to move.
+    const next = path[0];
+    if (myData.monsters && knownMonsters(myData, 10).some((m) => samePlace(m.pos, next))) {
+        return weaponRange(myData) > 0 && canHit(myData, next) ? new Attack(new Vector(next.x, next.y)) : new Wait(5);
+    }
+    return new Move(next);
 }
 /** Scans if you haven't scanned on this level for `every` ticks (to see what's moving around). */
 function lookAround(myData, every = 80) {
@@ -594,11 +601,18 @@ function fetchGear(myData, names = ['Blaster', 'Armor', 'Kinetic Shield'], maxSt
         .sort((a, b) => a.steps - b.steps)[0];
     return near ? goTo(myData, near.pos, near.item.name) : null;
 }
-/** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). */
+/** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). When all 4 slots are full and one of these waits unequipped, it unequips something later in the list to make room. */
 function gearUp(myData, names = ['Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
     const mine = me(myData);
-    if (mine.items.filter((item) => item.isEquipped).length >= mine.stats.maxEquip)
-        return null;
+    if (mine.items.filter((item) => item.isEquipped).length >= mine.stats.maxEquip) {
+        // Full: if something earlier in the list waits unequipped, take off something later in it.
+        const rank = (n) => names.indexOf(n);
+        const wanted = names.find(n => mine.items.some((i) => i.name == n) && !mine.items.some((i) => i.name == n && i.isEquipped));
+        if (!wanted)
+            return null;
+        const worst = mine.items.filter((i) => i.isEquipped && rank(i.name) > rank(wanted)).sort((a, b) => rank(b.name) - rank(a.name))[0];
+        return worst ? new Unequip(worst.name) : null;
+    }
     for (const name of names) {
         const items = me(myData).items.filter((item) => item.name == name);
         if (items.length > 0 && !items.some((item) => item.isEquipped))

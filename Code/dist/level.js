@@ -100,6 +100,7 @@ class Level {
     lair = []; // the tiles around the Drop Shaft a Warden guards
     pedestals = []; // where the Archivist moves between
     landingRoom = null;
+    cache = []; // the Depth 2 supply cache
     constructor(seed, depth) {
         this.depth = depth;
         this.size = DescentRules.mapSize;
@@ -437,7 +438,21 @@ class Level {
             if (far.length === 0)
                 break;
             const p = far.splice(Math.floor(random() * far.length), 1)[0];
-            this.items[p.x][p.y].unshift(makeItem(name, 0));
+            const item = makeItem(name, 0);
+            this.items[p.x][p.y].unshift(item);
+            this.cache.push({ pos: p, item });
+        }
+    }
+    /** True for an item of the supply cache (or a copy of one). */
+    isCacheItem(item) { return this.cache.some(c => c.item === item); }
+    /** In a shared dungeon: a copy of the supply cache for each robot after the first, on the same tiles. */
+    copyCache(copies) {
+        for (const c of [...this.cache]) {
+            for (let k = 0; k < copies; k++) {
+                const item = makeItem(c.item.name, 0);
+                this.items[c.pos.x][c.pos.y].push(item);
+                this.cache.push({ pos: c.pos, item });
+            }
         }
     }
     /** Where a robot that falls down a Pit from the level above lands: open floor the Landing can reach. */

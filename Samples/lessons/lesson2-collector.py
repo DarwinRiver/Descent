@@ -38,7 +38,12 @@
 # Station (lesson 3), and every item makes each step slower and costlier.
 #
 # TRY THIS
-#   - Delete fetch_gear and switch the Dungeon to Normal: what ends the run?
+#   - Switch the Dungeon to Normal (monsters arrive on Depth 3) and race it.
+#     Then delete gear_up(my) so it carries its gear without equipping it:
+#     what ends every run now, and where? Put it back, and add defend(my) or
+#     in front of it (Lesson 5) so it shoots back: how deep now? (It also
+#     picks up the cache as loot, so deleting only fetch_gear changes little
+#     here: robots that don't collect need it.)
 #   - Change max_steps. With 0 it only takes what it finds underfoot: does it
 #     get deeper? (It only knows the loot it has scanned, so 30 changes
 #     nothing: nothing it knows is more than about 12 steps away.)

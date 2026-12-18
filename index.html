@@ -160,7 +160,7 @@
           <p><strong>Noise.</strong> Moving (heavier robots are louder), scanning, shooting and descending make noise; monsters hear it and come looking. You hear monsters move nearby. A noise within 4 tiles or a hit wakes a waiting robot.</p>
           <h4>Helpers</h4>
           <table>
-            <tr><td><code>gearUp(myData)</code></td><td>Equips, while there's a free slot, the first of the Scanner, Armor, Blaster, Railgun and Kinetic Shield that you carry.</td></tr>
+            <tr><td><code>gearUp(myData)</code></td><td>Equips the first of the Scanner, Armor, Blaster, Railgun and Kinetic Shield that you carry but haven't equipped. With all 4 slots full, it unequips one later in the list to make room.</td></tr>
             <tr><td><code>fetchGear(myData, names, maxSteps)</code></td><td>Goes to the nearest item it has seen within <code>maxSteps</code> (20) of those named (Blaster, Armor, Kinetic Shield: the Depth 2 supply cache) that it doesn't carry yet, and takes it. Null when there's nothing to fetch.</td></tr>
             <tr><td><code>bank(myData)</code>, <code>recharge(myData)</code></td><td>On a Station: send loot up; wait to charge.</td></tr>
             <tr><td><code>pickUpHere(myData, minWorth)</code></td><td>Takes the best item here.</td></tr>
@@ -169,7 +169,7 @@
             <tr><td><code>scanWhenUseful(myData, minUnseen)</code></td><td>Scans if there's enough new ground in range.</td></tr>
             <tr><td><code>bestItem(myData, { minWorth, maxSteps, affordable })</code></td><td>The best loot you know of: <code>{ pos, item, steps, value }</code>, or null.</td></tr>
             <tr><td><code>exploreTarget(myData)</code>, <code>unknownInRange(myData)</code></td><td>The nearest edge of your map (known floor next to a tile you know nothing about), away from monsters you can't beat when it can; how many unknown tiles a scan here would chart.</td></tr>
-            <tr><td><code>goTo(myData, pos, note)</code></td><td>One step toward <code>pos</code>, shown in the arena.</td></tr>
+            <tr><td><code>goTo(myData, pos, note)</code></td><td>One step toward <code>pos</code>, shown in the arena. It walks around monsters it has seen; when one blocks the only way, it shoots it (if it can) or waits for it to move.</td></tr>
             <tr><td><code>energyTo(myData, pos)</code>, <code>energyToStation(myData)</code></td><td>Energy estimates.</td></tr>
             <tr><td><code>canAfford(myData, pos, extraBulk, margin, spare)</code></td><td>Can you go there and still reach the next Station?</td></tr>
             <tr><td><code>shouldMoveOn(myData, margin, spare)</code></td><td>Time to stop exploring and head on?</td></tr>
@@ -180,7 +180,7 @@
             <tr><td><code>flee(myData, monster)</code></td><td>A step away from the monster. An action or null.</td></tr>
             <tr><td><code>lookAround(myData, every)</code></td><td>Scans if you haven't for <code>every</code> ticks (or were just hit).</td></tr>
             <tr><td><code>heard(myData, maxAge)</code></td><td>The noises you heard recently.</td></tr>
-            <tr><td><code>canHit(myData, monster)</code>, <code>hitDamage(attacker, target)</code>, <code>duel(myData, monster)</code>, <code>weaponRange(myData)</code></td><td>Fight sums, as in Advolition.</td></tr>
+            <tr><td><code>canHit(myData, monster)</code>, <code>hitDamage(attacker, target)</code>, <code>duel(myData, monster)</code>, <code>weaponRange(myData)</code></td><td>Fight sums, as in Advolition. <code>canHit</code> counts a tile you haven't seen as a possible wall.</td></tr>
             <tr><td><code>dangerMap(myData)</code></td><td>Tiles monsters you know can hit. <code>goTo</code> and <code>findPath</code> walk around them and around monsters.</td></tr>
             <tr><td><code>useWhenNeeded(myData, { repairAt, margin })</code></td><td>A Repair Kit at half armor, a Battery Cell when you're short of energy for the next Station, an EMP Charge when monsters crowd you. An action or null.</td></tr>
             <tr><td><code>visitShop(myData, keep, wants, upTo)</code></td><td>Goes to this level's Shop if there's loot to sell or something in <code>wants</code> to buy (default Repair Kit and Battery Cell, up to 2 of each), and it can afford the walk. On the Shop it sells everything not in <code>keep</code>, then buys. An action or null.</td></tr>

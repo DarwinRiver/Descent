@@ -39,7 +39,7 @@ class Item {
     }
 }
 const GEAR = [
-    { name: 'Scanner', worth: 10, bulk: 3, set: s => s.scanRange = 6 },
+    { name: 'Scanner', worth: 10, bulk: 0, set: s => s.scanRange = 6 },
     { name: 'Blaster', worth: 20, bulk: 2, set: s => { s.attack[1] = 4; s.range = 8; s.shotEnergy = 2; } },
     { name: 'Railgun', worth: 25, bulk: 4, set: s => { s.attack[0] = 6; s.range = 12; s.shotEnergy = 4; } },
     { name: 'Ion Gun', worth: 15, bulk: 1, set: s => { s.attack[2] = 3; s.range = 6; s.shotEnergy = 1; } },

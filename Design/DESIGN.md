@@ -339,7 +339,7 @@ Devices are the new category. **Passive** devices work while equipped (they take
 
 | Device | Kind | Worth | Bulk | Effect | First found |
 |---|---|---|---|---|---|
-| Scanner | Passive | 10 | 3 | Scan range +4 | Start |
+| Scanner | Passive | 10 | 0 | Scan range +4 | Start |
 | Sensor | Passive | 18 | 1 | Scans also detect traps and cloaked monsters | 3 |
 | Capacitor | Passive | 25 | 2 | Max energy +3,000 | 2 |
 | Cargo Rack | Passive | 15 | 2 | Max items carried +4 | 2 |
@@ -394,6 +394,7 @@ Combat uses Advolition's rules unchanged (§ "Fighting" in its README): per-elem
 - **Range and energy.** Each weapon has a range (Blaster 8, Railgun 12, Ion Gun 6; distances are straight-line) and an energy cost per shot (2, 4, 1). `Attack(target)` fires every equipped weapon that reaches the target, and only those cost energy; beyond every weapon's range it fails with `out of range`. A shot needs a clear line. A Railgun shot goes on through its target to the next monster in line.
 - **Being shot reveals the shooter.** A robot always learns where a shot came from (`my.lastHit`), and the shooter appears in `my.monsters`. Monsters learn the same.
 - **Robots start with only a Scanner** (equipped). *As built (gear):* the Blaster, Armor and Kinetic Shield lie in a supply cache in the Landing room of Depth 2, a level before monsters arrive. A robot must find (Scan), take and equip them (`fetch_gear`, `gear_up`); one that skips the cache meets monsters unarmed, and its end-of-run tip says so. The Depth 2 Supplies scroll teaches this, and so does Lesson 2. Lessons 3 and 4 leave the gear in calm dungeons, where it is only weight.
+- *As built (playtest fixes, after the gear change):* the Scanner weighs nothing (bulk 0): with bulk 3, robots that dropped it went 0.5–1.4 levels deeper. `goTo` shoots, or waits for, a monster blocking the only way (robots used to walk into a Rust Mite thousands of times until the battery ran flat), and a robot stranded after walking into a monster gets a tip that says so. `canHit` counts unseen tiles as possible walls. Station repair carries leftover ticks over, so short actions repair too. A shared dungeon has a supply cache for every robot. `gear_up` unequips a lower-priority item to make room. Python players see Python names in scrolls and end-of-run tips.
 - **Destroyed means destroyed.** When the robot's armor runs out and damage gets through, the expedition ends. There is no respawn.
 - **Monster drops.** A destroyed monster drops what it carried plus its `@loot`.
 - **Repair** happens on Stations and with Repair Kits, and nowhere else.

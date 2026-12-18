@@ -546,7 +546,8 @@ function renderView(r, showPlans) {
         .map(l => `<div>${l.time.toLocaleString()} ${escapeHTML(l.text)}</div>`).join('');
     const recap = v.querySelector('.recap');
     if (e.ended && recap.hidden) {
-        const { lines, tip } = e.recap();
+        const { lines, tip: jsTip } = e.recap();
+        const tip = isPython(r.code) ? pythonize(jsTip) : jsTip;
         recap.innerHTML = `<div class="ended">${escapeHTML(e.ended.text)}</div>
             <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.depth}²)</div>
             ${lines.map(l => `<div>${escapeHTML(l)}</div>`).join('')}
@@ -910,7 +911,7 @@ function renderTournamentResults(phrase, count, calm, complete) {
         tournamentRows.map(r => `<tr><td>${r.played ? r.rank : '–'}</td><td><strong>${escapeHTML(r.name)}</strong>${r.designer ? `<br><span class="muted">${escapeHTML(r.designer)}</span>` : ''}</td>
             <td>${r.played ? `<strong>${n(r.mean)}</strong> ± ${n(r.error)}` : '–'}</td><td>${r.played ? r.depth.toFixed(1) : '–'}</td><td>${r.played ? n(r.wealth) : '–'}</td>
             <td>${[...r.endings].map(([reason, k]) => `${END_WORDS[reason]} ${k}`).join(', ')}</td>
-            <td>${r.programErrors || (r.firstError && !r.played) ? `${r.programErrors}${r.firstError ? `<br><span class="muted">${escapeHTML(r.firstError.slice(0, 120))}</span>` : ''}` : '0'}</td></tr>`).join('') +
+            <td>${!r.played || r.programErrors ? `${r.played ? r.programErrors : '<strong>Can\'t play</strong>'}${r.firstError ? `<br><span class="muted">${escapeHTML(r.firstError.slice(0, 120))}</span>` : ''}` : '0'}</td></tr>`).join('') +
         `</table>${complete ? `<div class="row"><button id="tour-csv">Download ranking (CSV)</button><button id="tour-csv-all">Download every expedition (CSV)</button>
         <span class="muted">"±" is the uncertainty of each average: two robots whose averages differ by less than about twice it may swap places on other seeds. Run 50 seeds to settle close places.</span></div>` : ''}`;
     if (!complete)
@@ -986,14 +987,15 @@ function noteScrolls(ids) {
 }
 /** A scroll, ready to read, with its code in one language. */
 function scrollHTML(s, python) {
+    const say = (text) => escapeHTML(python ? pythonize(text) : text);
     const label = s.kind === 'warden' ? 'Warden briefing' : s.kind === 'supplies' ? 'Supplies' : 'New challenge';
     return `<div class="scroll-head"><span class="scroll-depth">Depth ${s.depth}</span> <span class="muted">${label}</span></div>
         <h3>${escapeHTML(s.title)}</h3>
         <div class="scroll-arrives">${s.arrives.map(a => `<span>${escapeHTML(a)}</span>`).join('')}</div>
-        <p>${escapeHTML(s.intro)}</p>
-        ${s.techniques.map(t => `<div class="scroll-technique"><strong>${escapeHTML(t.name)}</strong> <span>${escapeHTML(t.text)}</span>
+        <p>${say(s.intro)}</p>
+        ${s.techniques.map(t => `<div class="scroll-technique"><strong>${say(t.name)}</strong> <span>${say(t.text)}</span>
             <pre>${escapeHTML(python ? t.py : t.js)}</pre></div>`).join('')}
-        <p class="scroll-try"><strong>Try this:</strong> ${escapeHTML(s.tryThis)}</p>
+        <p class="scroll-try"><strong>Try this:</strong> ${say(s.tryThis)}</p>
         ${s.lesson ? `<p class="muted">See it in full: ${escapeHTML(s.lesson)} in the samples.</p>` : ''}`;
 }
 /** Notes new scrolls and, unless the player turned it off, pauses the race to show them. */
