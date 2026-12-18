@@ -295,7 +295,7 @@ A Warden always drops a **Warden Core** (treasure, worth 150 × the depth band) 
 | Warden | Depth | Bulk | Armor | Attack | What it does |
 |---|---|---|---|---|---|
 | The Foreman | 5 | 7 | 30 | Kinetic 2 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights within 5 steps of the shaft |
-| The Teller | 10 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Never leaves its vault |
+| The Teller | 10 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Fires in volleys of 3, then counts for 4 turns (about 32 ticks) without shooting. Never leaves its vault |
 | Crucible | 15 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn |
 | The Archivist | 20 | 6 | 60 | EM 3, range 6 | Cloaked. Teleports between three pedestals every 4 turns, and when hit |
 | Echoes | 25, 30, … | | | | Two of the four, picked by the seed, 5% stronger per level below their first depth |
@@ -697,7 +697,17 @@ The Foreman now ends 1 to 4 of these 20 runs (out of the robots that reach it), 
 | Sneak (sample) | 9.8 | 256 | 1,256 | 3 |
 | Brawler (sample) | 8.8 | 217 | 1,044 | 2 |
 
-The Teller is still the hardest wall: without an EM Shield its bolts in Water slow a robot down as they hit, so slipping past takes armor a robot rarely has at Depth 10. Lesson 8 passes it in 9 of the 15 runs that reach it.
+The Teller was the hardest wall: without an EM Shield its bolts in Water slow a robot down as they hit, so slipping past took armor a robot rarely has at Depth 10. Lesson 8 passed it in 9 of the 15 runs that reached it.
+
+*As built (an easier Teller):* the Teller now fires in volleys of 3 bolts, then counts what it took for 4 turns (about 32 ticks) without shooting: a weakness a student can read in its program and time a dash by, like Crucible's pattern. Its armor, damage and drain are unchanged, so the right shield still matters. Of the runs by seven robots (Lessons 5–8, Sneak, Brawler, Diver; 20 seeds each) that reached it, 47 of 71 now get past it (32 before), and it ends 7 runs instead of 20. Firing more slowly (bulk 10) or with less armor (30) gave about the same pass rate, less Water in its vault and a smaller drain hardly helped. With it:
+
+| Robot | Average depth | Average score | Past the Teller | Killed by the Teller |
+|---|---|---|---|---|
+| 6. Quartermaster | 10.3 | 1,503 | 10 of 14 | 2 |
+| 7. Trader | 10.1 | 1,334 | 9 of 13 | 2 |
+| 8. Warden-breaker | 10.7 | 1,351 | 12 of 15 | 0 |
+| Sneak | 10.1 | 1,318 | 8 of 14 | 3 |
+| Brawler | 9.0 | 1,102 | 6 of 9 | 0 |
 
 ## 15. Building it from Advolition
 

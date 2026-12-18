@@ -6,6 +6,7 @@ How these numbers were made:
 - Score = banked wealth + 10 × depth².
 - "Better / worse / same" counts how many of the 20 seeds scored higher, lower or the same after the change than the unmodified lesson.
 - Lessons 0–4 and 8 were measured on the current version. Most Lesson 5–7 items were measured just before a helpers change (`exploreTarget` now keeps away from monsters a robot can't beat); the main ones were checked again afterwards, and every direction stayed the same. Where both are given, "now" is the current version.
+- After that, the Teller was made easier to get past (it now fires in volleys of three, then pauses). That only changes runs that reach Depth 10. The baselines and Lesson 8 below are measured with it; the Lesson 5–7 items were not measured again.
 - **Your class's Trials use different seeds, so their numbers will differ. The direction (better or worse) should match.** Items marked **mixed: run 50 trials** split fewer than about 13 of 20 seeds one way. Twenty seeds are not enough to call those.
 
 ## Baselines (unmodified lessons, 20 seeds)
@@ -17,12 +18,12 @@ How these numbers were made:
 | 2 Collector | calm | 6.3 | 0 | 450 | 20 stranded |
 | 3 Banker | calm | 16.3 | 1,129 | 3,886 | 20 stranded (15 on a Station level) |
 | 4 Budgeter | calm | 18.0 | 1,643 | 5,019 | 20 stranded (11 on a Station level) |
-| 5 Survivor | normal | 7.5 | 142 | 731 | 11 Sentry Turret, 4 The Foreman, 5 others |
-| 6 Quartermaster | normal | 9.8 | 376 | 1,382 | 7 Sentry Turret, 6 The Teller, 7 others |
-| 7 Trader | normal | 9.7 | 247 | 1,225 | 6 Sentry Turret, 5 The Teller, 6 stranded, 3 others |
-| 8 Warden-breaker | normal | 10.2 | 145 | 1,235 | 8 Sentry Turret, 3 The Teller, 4 stranded, 5 others |
+| 5 Survivor | normal | 7.5 | 142 | 742 | 12 Sentry Turret, 4 The Foreman, 4 others |
+| 6 Quartermaster | normal | 10.3 | 383 | 1,503 | 8 Sentry Turret, 2 The Teller, 10 others |
+| 7 Trader | normal | 10.1 | 268 | 1,334 | 9 Sentry Turret, 2 The Teller, 5 stranded, 4 others |
+| 8 Warden-breaker | normal | 10.7 | 145 | 1,351 | 7 Sentry Turret, 0 The Teller, 4 stranded, 9 others |
 
-Before the helpers change, Lessons 5, 6 and 7 scored 651, 1,190 and 1,212, and Sentry Turrets ended 14, 12 and 12 of their runs.
+Before the helpers change, Lessons 5, 6 and 7 scored 651, 1,190 and 1,212, and Sentry Turrets ended 14, 12 and 12 of their runs. Before the Teller change (and after the helpers change), Lessons 6, 7 and 8 scored 1,382, 1,225 and 1,235, and the Teller ended 6, 5 and 3 of their runs.
 
 ---
 
@@ -254,24 +255,23 @@ Context: the first Shop is on Depth 7. Lesson 7 stands on it in 12 of 20 runs, w
 
 ## Lesson 8: Warden-breaker (normal dungeon)
 
-Context: 15 of 20 runs reach the Teller on Depth 10, and 9 of them get past it. Lesson 8 beats The Foreman in 18 runs and The Teller in 4.
+Context: 15 of 20 runs reach the Teller on Depth 10, and 12 of them get past it; it ends none. Lesson 8 beats The Foreman in 18 runs and The Teller in 6.
 
 **"Never swap shields (empty SHIELD_FOR): which Warden ends the runs now?"**
 - Change: `const SHIELD_FOR = {};` (it still picks a shield from the monsters it has seen).
-- What happens: worse. Depth 9.3 vs 10.2, score 1,021 vs 1,235. The Teller now ends 7 runs instead of 3, and the Foreman 2 instead of 1.
-- Why: the Teller's EM bolts do double damage in Water and slow the robot as they hit, so without an EM Shield it can't get through the Teller's flooded vault.
+- What happens: clearly worse. Depth 9.9 vs 10.7, score 1,144 vs 1,351. The Teller now ends 2 runs instead of none, the Foreman 2 instead of 1, and Rust Mites 3 instead of 2.
+- Why: the Teller's EM bolts do double damage in Water and slow the robot as they hit, so without an EM Shield it gets stuck in the Teller's flooded vault; the Foreman and its Rust Mites hit with kinetic attacks, which a Kinetic Shield blocks.
 
 **"WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores, or lose more robots?"**
-- What happens: slightly better. Depth 10.3, score 1,259 vs 1,235. It beats The Teller 9 times instead of 4, and The Teller ends 4 runs instead of 3. **Mixed: run 50 trials.**
-- Why: with the right shield on, `duel` is close to right about the Teller, so a smaller margin wins more Cores (worth 150 × the band) at little extra risk. With the wrong shield, a margin of 1 would be reckless. A good discussion: when is a safety margin worth what it costs?
+- What happens: the same score (1,350 vs 1,351), but it beats The Teller 13 times instead of 6, and loses no more robots to it.
+- Why: `duel` assumes the Teller fires all the time, but it pauses after every three bolts, so with the right shield the robot wins more fights than `duel` predicts. A good discussion: when is a safety margin worth what it costs, and what does a simulation leave out?
 
 **"Skip the Station on Warden levels: how often does it still get past?"**
 - Change: `const stationFirst = false;` in wardenPlan.
-- What happens: about as deep (Depth 10.3), but it banks much less: 88 vs 145, score 1,198 vs 1,235. The Teller ends 5 runs instead of 3.
+- What happens: just as deep (Depth 10.7), but it banks much less: 88 vs 145, score 1,288 vs 1,351. The Teller ends 2 runs instead of none.
 - Why: without the Station visit it meets the Warden with less armor and energy, and its loot from the level is never banked.
 
 **"Never fight a Warden (take out step 2 in wardenPlan): does slipping past work as well?"**
 - Change: replace `if (easy.length == seen.length && !stationFirst) {` with `if (false) {`.
-- What happens: a little worse. Depth 9.8, score 1,210 vs 1,235, though it banks more (203 vs 145). It beats the Foreman only 10 times instead of 18 (only when it's in the way), and the Foreman now ends 3 runs.
+- What happens: a little worse. Depth 10.3, score 1,329 vs 1,351, though it banks more (203 vs 145). It beats the Foreman only 10 times instead of 18 (only when it's in the way), and the Foreman now ends 3 runs.
 - Why: the Foreman usually stands on its shaft, so the robot has to get past it anyway; fighting it on purpose, with the right shield, is safer than being caught half-way.
-

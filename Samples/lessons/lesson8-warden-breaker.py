@@ -22,6 +22,7 @@
 # shield of that kind blocks most of it:
 #   The Foreman    kinetic 2 (next to it)    a Kinetic Shield blocks 4
 #   The Teller     EM 2, x2 in Water         an EM Shield blocks 3
+#                  (in volleys of 3, then a pause: see the Bestiary)
 #   Crucible       thermal 5 (next to it)    a Thermal Shield blocks 4
 #   The Archivist  EM 3                      an EM Shield blocks 3
 # EM hits also slow a robot down, unless it wears an EM Shield.
