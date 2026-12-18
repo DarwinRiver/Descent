@@ -31,8 +31,10 @@
 #   - COLLECT_BEFORE = 1 also collects on the level above each Station.
 #   - Switch the Dungeon to Normal and race it again: monsters end most
 #     of its expeditions within a few levels. Add fetch_gear(my) after
-#     gear_up(my) (Lesson 2) so it arms itself on Depth 2: how much deeper
-#     now? Lesson 5 deals with monsters properly. (In a calm dungeon the
+#     gear_up(my) (Lesson 2) so it arms itself on Depth 2, and defend(my) or
+#     in front so it shoots back: how much deeper now? (Armed but never
+#     shooting, it walks into the first monster in its way until its
+#     program is stopped.) Lesson 5 deals with monsters properly. (In a calm dungeon the
 #     gear is just weight, so this lesson leaves it.)
 
 from descent import *

@@ -112,6 +112,19 @@ async function check(name, fn) {
     await check('robots start with only a Scanner; Depth 2 has the supply cache near the Landing', async () => {
         const e = new Expedition('g', 'gear-1', localBot(game, 'function run(d){ return new Wait(1); }', 1));
         assert.strictEqual(e.items.map(i => i.name + (i.isEquipped ? '*' : '')).join(','), 'Scanner*');
+        // Without a Scanner equipped, the robot doesn't sense the tiles around it.
+        const blind = new Expedition('b', 'gear-1', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        blind.items[0].isEquipped = false;
+        blind.tileMap.forEach(col => col.fill(-1));
+        blind.seeOwnTile();
+        assert.strictEqual(blind.tileMap.flat().filter(t => t >= 0).length, 1, 'only its own tile');
+        // gearUp swaps the Scanner for a better one.
+        const up = new Expedition('u', 'gear-1', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        up.items.push(game.get('makeItem')('Long-range Scanner', 7));
+        const gearUp = game.get('gearUp');
+        for (let k = 0; k < 3; k++) { const a = gearUp(up.myData()); if (a) up.carryOut(a); }
+        assert.ok(up.items.some(i => i.name === 'Long-range Scanner' && i.isEquipped) && !up.items.some(i => i.name === 'Scanner' && i.isEquipped));
+        assert.strictEqual(up.stats().scanRange, 9);
         for (const seed of ['gear-1', 'gear-2', 'gear-3', 'gear-4', 'gear-5']) {
             const lv = new Level(hashSeed(seed), R.cacheDepth);
             const found = [];
@@ -239,7 +252,8 @@ async function check(name, fn) {
             for (const seed of ['lesson-1', 'lesson-2', 'lesson-3', 'lesson-4', 'lesson-5']) {
                 const e = await runExpedition(game, fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8'), seed);
                 assert.strictEqual(e.firstError || '', '', `${file}: ${e.firstError}`);
-                assert.notStrictEqual(e.ended.reason, 'halted', file);
+                // Lessons 0-4 are for calm dungeons: here, monsters may stop them.
+                if (!/lesson[0-4]-/.test(file)) assert.notStrictEqual(e.ended.reason, 'halted', file);
                 scores[file] += e.score;
             }
         }
@@ -713,12 +727,13 @@ async function check(name, fn) {
         a.feelNearby();
         assert.strictEqual(a.myData().robots[1].name, 'B');
         assert.strictEqual(game.get('otherRobots')(a.myData())[0].name, 'B');
-        // One clock: it never goes backwards.
+        // One clock: turns are played in order, and none is scheduled before the last one played.
         let last = 0;
         for (let i = 0; i < 4000 && !w.ended; i++) {
             await w.step();
-            assert.ok(w.time >= last, `clock went back from ${last} to ${w.time}`);
-            last = w.time;
+            assert.ok(w.now >= last, `clock went back from ${last} to ${w.now}`);
+            assert.ok(w.robots.every(r => r.ended || r.robotReady >= w.now), 'a robot turn scheduled in the past');
+            last = w.now;
         }
         assert.ok(a.depth >= 3 || a.ended, `A reached Depth ${a.depth}`);
         for (const [depth, floor] of w.floors) assert.strictEqual(floor.level.depth, depth);

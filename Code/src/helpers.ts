@@ -500,13 +500,10 @@ function goTo(myData: any, target: any, note: string = '') {
     let path = findPath(myData, target);
     if (path.length == 0) path = findPath(myData, target, true);
     if (path.length == 0) return samePlace(target, here(myData)) ? new Wait(1) : new Scan();
-    // A monster in the way doesn't step aside (findPath goes around it when there's another way):
-    // shoot it if you can, else wait for it to move.
-    const next = path[0];
-    if (myData.monsters && knownMonsters(myData, 10).some((m: any) => samePlace(m.pos, next))) {
-        return weaponRange(myData) > 0 && canHit(myData, next) ? new Attack(new Vector(next.x, next.y)) : new Wait(5);
-    }
-    return new Move(next);
+    // One step only: the program decides again next turn. (findPath goes around
+    // monsters it has seen; when one blocks the only way, the move fails and
+    // lastAction says what blocked it.)
+    return new Move(path[0]);
 }
 
 /** Scans if you haven't scanned on this level for `every` ticks (to see what's moving around). */
@@ -561,9 +558,17 @@ function fetchGear(myData: any, names: string[] = ['Blaster', 'Armor', 'Kinetic 
     return near ? goTo(myData, near.pos, near.item.name) : null;
 }
 
-/** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). When all 4 slots are full and one of these waits unequipped, it unequips something later in the list to make room. */
+/** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). 'Scanner' stands for the best Scanner you carry (it swaps a worse one out). When all 4 slots are full and one of these waits unequipped, it unequips something later in the list to make room. */
 function gearUp(myData: any, names: string[] = ['Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
     const mine = me(myData);
+    // 'Scanner' means the best Scanner you carry: swap a worse one out first.
+    const SCANNERS = ['Deep Scanner', 'Long-range Scanner', 'Scanner'];
+    const scanners = mine.items.filter((i: any) => SCANNERS.includes(i.name)).sort((a: any, b: any) => SCANNERS.indexOf(a.name) - SCANNERS.indexOf(b.name));
+    if (names.includes('Scanner') && scanners.length) {
+        const worn = scanners.find((i: any) => i.isEquipped);
+        if (worn && worn.name != scanners[0].name) return new Unequip(worn.name);
+        names = names.map(n => n == 'Scanner' ? scanners[0].name : n);
+    }
     if (mine.items.filter((item: any) => item.isEquipped).length >= mine.stats.maxEquip) {
         // Full: if something earlier in the list waits unequipped, take off something later in it.
         const rank = (n: string) => names.indexOf(n);

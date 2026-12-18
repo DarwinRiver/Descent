@@ -50,6 +50,8 @@ class World {
         return alive.length ? Math.min(...alive.map(r => r.robotReady)) : Math.max(0, ...this.robots.map(r => r.time));
     }
     get ended() { return this.robots.every(r => !!r.ended); }
+    /** The tick of the last turn played (robot or monster): turns never happen before it. */
+    now = 0;
     /**
      * A shared dungeon's turn: every monster turn (on floors with robots on
      * them) that comes before the next robot turn, then that robot's turn.
@@ -76,16 +78,20 @@ class World {
             }
             if (!m || !host)
                 break;
+            // Monsters on a floor nobody was on have stood still: they act now, not in the past.
+            const t = Math.max(m.ready, this.now);
+            this.now = t;
             for (const r of this.robots)
                 if (!r.ended)
-                    r.time = m.ready;
+                    r.time = t;
             host.monsterTurn(m);
             if (next.ended)
                 return;
         }
+        this.now = Math.max(this.now, next.robotReady);
         for (const r of this.robots)
             if (!r.ended && r !== next)
-                r.time = next.robotReady;
+                r.time = this.now;
         await next.step();
     }
     /** Runs a shared dungeon until every robot's expedition has ended, or until `untilTick`. */
@@ -320,13 +326,16 @@ class Expedition {
     }
     seeOwnTile() {
         const { x, y } = this.pos;
-        // It feels the tiles around it (what they are, not what's on them).
-        for (let dx = -1; dx <= 1; dx++)
-            for (let dy = -1; dy <= 1; dy++) {
-                const nx = x + dx, ny = y + dy;
-                if (nx >= 0 && ny >= 0 && nx < this.level.size && ny < this.level.size && this.tileMap[nx][ny] < 0)
-                    this.tileMap[nx][ny] = this.level.tiles[nx][ny];
-            }
+        // With a Scanner equipped it also senses the tiles around it (what they
+        // are, not what's on them). Without one, it only learns a tile by
+        // bumping into it.
+        if (this.stats().scanRange > 0)
+            for (let dx = -1; dx <= 1; dx++)
+                for (let dy = -1; dy <= 1; dy++) {
+                    const nx = x + dx, ny = y + dy;
+                    if (nx >= 0 && ny >= 0 && nx < this.level.size && ny < this.level.size && this.tileMap[nx][ny] < 0)
+                        this.tileMap[nx][ny] = this.level.tiles[nx][ny];
+                }
         this.tileMap[x][y] = this.level.tiles[x][y];
         this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
         this.scanTime[x][y] = this.gameTime;
@@ -621,6 +630,9 @@ class Expedition {
             this.failStreak = streak;
             this.bumps[blocker.kind.name] = (this.bumps[blocker.kind.name] || 0) + 1;
             this.bumpStreak++;
+            // Walking into a monster turn after turn is a program stuck in a loop.
+            if (this.bumpStreak >= this.rules.failLimit && !this.ended)
+                this.end('halted');
             return;
         }
         const diagonal = next.x !== this.pos.x && next.y !== this.pos.y;
@@ -819,11 +831,14 @@ class Expedition {
         // are at the front, newest first).
         const equipped = this.items.filter(it => it.isEquipped);
         if (equipped.length >= this.stats().maxEquip) {
-            const oldest = equipped[equipped.length - 1];
-            oldest.isEquipped = false;
-            this.items.splice(this.items.indexOf(oldest), 1);
-            this.items.push(oldest);
-            this.addLog(`Unequips ${oldest.name} to make room`);
+            const removable = equipped;
+            const oldest = removable[removable.length - 1];
+            if (oldest) {
+                oldest.isEquipped = false;
+                this.items.splice(this.items.indexOf(oldest), 1);
+                this.items.push(oldest);
+                this.addLog(`Unequips ${oldest.name} to make room`);
+            }
         }
         this.items.unshift(item);
         this.addLog(`Equips ${item.name}`);
@@ -1387,7 +1402,7 @@ class Expedition {
         for (const r of this.floorRobots()) {
             if (source !== r.noiseSource && r.waiting && !r.waiting.wokenBy && r.pos.getDistanceTo(at) <= Math.min(loudness, r.rules.wakeNoiseDistance)) {
                 r.waiting.wokenBy = 'a noise close by';
-                r.robotReady = Math.min(r.robotReady, r.time + 1);
+                r.robotReady = Math.min(r.robotReady, Math.max(r.time, this.time) + 1); // not before the noise: r.time can lag behind it
             }
         }
     }
@@ -1756,9 +1771,9 @@ class Expedition {
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed')
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
-        else if (this.ended?.reason === 'stranded' && this.bumpStreak >= 50) {
+        else if ((this.ended?.reason === 'stranded' || this.ended?.reason === 'halted') && this.bumpStreak >= 50) {
             const [kind, n] = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0];
-            tip = `It spent its last ${this.bumpStreak} turns walking into ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} that blocked its way (${n} bumps in all), until the battery ran flat. A monster in the way doesn't move aside: shoot it (defend(myData), or new Attack(pos) when it's next to you), or go another way. goTo now attacks a monster blocking its path if it has a weapon.`;
+            tip = `It spent its last ${this.bumpStreak} turns walking into ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} that blocked its way (${n} bumps in all)${this.ended?.reason === 'halted' ? ', so its program was stopped' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
         }
         else if (this.ended?.reason === 'stranded' && this.energyUse.move === 0)
             tip = `It never moved: every turn it ${this.energyUse.scan > 0 ? 'scanned' : 'acted'} where it stood until the battery ran flat. Does run return a Move (or a helper like headDown(myData)) when there's nothing else to do? Check that every path through run ends in a return.`;

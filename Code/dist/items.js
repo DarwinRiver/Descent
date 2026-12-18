@@ -39,7 +39,7 @@ class Item {
     }
 }
 const GEAR = [
-    { name: 'Scanner', worth: 10, bulk: 0, set: s => s.scanRange = 6 },
+    { name: 'Scanner', worth: 10, bulk: 3, set: s => s.scanRange = Math.max(s.scanRange, 6) },
     { name: 'Blaster', worth: 20, bulk: 2, set: s => { s.attack[1] = 4; s.range = 8; s.shotEnergy = 2; } },
     { name: 'Railgun', worth: 25, bulk: 4, set: s => { s.attack[0] = 6; s.range = 12; s.shotEnergy = 4; } },
     { name: 'Ion Gun', worth: 15, bulk: 1, set: s => { s.attack[2] = 3; s.range = 6; s.shotEnergy = 1; } },
@@ -53,6 +53,9 @@ const GEAR = [
     { name: 'Heavy Plating', worth: 15, bulk: 4, from: 6, set: s => { s.armor = 140; s.maxArmor = 140; } },
     { name: 'Reactive Armor', worth: 30, bulk: 2, from: 11, set: s => { s.armor = 80; s.maxArmor = 80; } },
     { name: 'Insulated Hull', worth: 20, bulk: 1, from: 9, set: s => s.insulated = 1 },
+    // Better Scanners: they see further (equip one Scanner: a second does nothing more).
+    { name: 'Long-range Scanner', worth: 40, bulk: 3, from: 7, weight: 0.6, set: s => s.scanRange = Math.max(s.scanRange, 9) },
+    { name: 'Deep Scanner', worth: 90, bulk: 3, from: 13, weight: 0.4, set: s => s.scanRange = Math.max(s.scanRange, 12) },
 ];
 // Devices (Milestone 4). Passive ones work while equipped; consumable and
 // active ones are used with Use(name, target). Effects are in expedition.ts.

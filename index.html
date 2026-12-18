@@ -110,10 +110,10 @@
           <h4>Actions</h4>
           <table>
             <tr><td><code>new Move(pos)</code></td><td>One step toward <code>pos</code>. Takes the robot's action time (its bulk) and as much energy.</td></tr>
-            <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items, tiles and monsters. Costs 5 extra energy. Loud.</td></tr>
+            <tr><td><code>new Scan()</code></td><td>Sees everything in range (Scanner equipped): items, tiles and monsters. Costs 5 extra energy. Loud. An equipped Scanner also senses the 8 tiles around the robot after every step; without one, the robot learns a tile only by bumping into it (a failed move). Scanners: Scanner (range 6), Long-range Scanner (9, from Depth 7), Deep Scanner (12, from Depth 13); only the best one equipped counts, and <code>gearUp</code> swaps a worse one out.</td></tr>
             <tr><td><code>new Attack(pos)</code></td><td>Fires every equipped weapon that reaches the monster (Blaster 8 tiles, Railgun 12 and pierces, Ion Gun 6 and slows). Each shot costs its weapon's energy. Shots need a clear line. Loud.</td></tr>
             <tr><td><code>new Take(name)</code>, <code>new Drop(name)</code></td><td>Picks up / puts down an item on the robot's tile.</td></tr>
-            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>A robot starts with only its Scanner, equipped. The Blaster, Armor and Kinetic Shield are in the supply cache on Depth 2: take them, then equip them. A robot can equip 4 items.</td></tr>
+            <tr><td><code>new Equip(name)</code>, <code>new Unequip(name)</code></td><td>A robot starts with only its Scanner, equipped. It can be unequipped, dropped or sold like any gear, but without one the robot is nearly blind (see Scan). The Blaster, Armor and Kinetic Shield are in the supply cache on Depth 2: take them, then equip them. A robot can equip 4 items.</td></tr>
             <tr><td><code>new Descend()</code></td><td>On the Drop Shaft <code>&gt;</code>: down to the next level. No way back up.</td></tr>
             <tr><td><code>new Send(name)</code></td><td>On a Station: sends the item up to the vault, where it's banked for good.</td></tr>
             <tr><td><code>new Wait(ticks)</code></td><td>1 to 500 ticks. 1 energy per 10 ticks; on a Station it charges 25 a tick.</td></tr>
@@ -169,7 +169,7 @@
             <tr><td><code>scanWhenUseful(myData, minUnseen)</code></td><td>Scans if there's enough new ground in range.</td></tr>
             <tr><td><code>bestItem(myData, { minWorth, maxSteps, affordable })</code></td><td>The best loot you know of: <code>{ pos, item, steps, value }</code>, or null.</td></tr>
             <tr><td><code>exploreTarget(myData)</code>, <code>unknownInRange(myData)</code></td><td>The nearest edge of your map (known floor next to a tile you know nothing about), away from monsters you can't beat when it can; how many unknown tiles a scan here would chart.</td></tr>
-            <tr><td><code>goTo(myData, pos, note)</code></td><td>One step toward <code>pos</code>, shown in the arena. It walks around monsters it has seen; when one blocks the only way, it shoots it (if it can) or waits for it to move.</td></tr>
+            <tr><td><code>goTo(myData, pos, note)</code></td><td>Always a single <code>Move</code>: one step toward <code>pos</code>, then your program runs again. Shown in the arena. It walks around monsters it has seen; when one blocks the only way, the move fails (<code>lastAction.reason</code> says <code>blocked by a Rust Mite</code>), and it's up to your program to shoot it, wait or go elsewhere.</td></tr>
             <tr><td><code>energyTo(myData, pos)</code>, <code>energyToStation(myData)</code></td><td>Energy estimates.</td></tr>
             <tr><td><code>canAfford(myData, pos, extraBulk, margin, spare)</code></td><td>Can you go there and still reach the next Station?</td></tr>
             <tr><td><code>shouldMoveOn(myData, margin, spare)</code></td><td>Time to stop exploring and head on?</td></tr>

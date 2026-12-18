@@ -20,8 +20,9 @@ from descent import *
 
 
 def run(my):
-    # 0. Pick up and equip the supply cache on Depth 2 (Blaster, Armor, Kinetic Shield).
-    gear = gear_up(my) or fetch_gear(my)
+    # 0. Pick up and equip the supply cache on Depth 2 (Blaster, Armor, Kinetic Shield),
+    #    and shoot back at monsters it would beat (they don't step aside).
+    gear = gear_up(my) or fetch_gear(my) or defend(my)
     if gear:
         return gear
 

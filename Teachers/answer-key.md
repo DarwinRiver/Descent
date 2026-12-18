@@ -13,17 +13,17 @@ How these numbers were made:
 
 | Lesson | Dungeon | Avg depth | Avg banked | Avg score | How runs end |
 |---|---|---|---|---|---|
-| 0 First steps | calm | 17.9 | 0 | 3,219 | 20 stranded (battery flat) |
-| 1 Recharger | calm | 47.0 | 0 | 22,266 | 20 stranded |
-| 2 Collector | calm | 8.6 | 0 | 842 | 20 stranded |
-| 3 Banker | calm | 21.8 | 4,023 | 8,986 | 20 stranded |
-| 4 Budgeter | calm | 25.5 | 6,581 | 13,651 | 20 stranded |
-| 5 Survivor | normal | 9.8 | 367 | 1,385 | 12 Sentry Turret, 3 The Teller, 3 Rust Hound, 2 others |
-| 6 Quartermaster | normal | 11.7 | 312 | 1,724 | 6 Sentry Turret, 3 stranded, 11 others |
-| 7 Trader | normal | 12.0 | 393 | 1,888 | 6 Sentry Turret, 6 Rust Hound, 5 stranded, 3 others |
-| 8 Warden-breaker | normal | 12.1 | 159 | 1,658 | 6 Sentry Turret, 6 Rust Hound, 5 stranded, 3 others |
+| 0 First steps | calm | 13.3 | 0 | 1,782 | 20 stranded (battery flat) |
+| 1 Recharger | calm | 29.6 | 0 | 8,875 | 20 stranded |
+| 2 Collector | calm | 6.7 | 0 | 491 | 20 stranded |
+| 3 Banker | calm | 19.4 | 2,791 | 6,744 | 20 stranded |
+| 4 Budgeter | calm | 23.2 | 5,113 | 10,998 | 20 stranded |
+| 5 Survivor | normal | 8.2 | 174 | 873 | 13 Sentry Turret, 4 stranded, 3 others |
+| 6 Quartermaster | normal | 10.5 | 210 | 1,342 | 10 Sentry Turret, 5 stranded, 5 others |
+| 7 Trader | normal | 10.8 | 264 | 1,487 | 10 Sentry Turret, 6 stranded, 4 others |
+| 8 Warden-breaker | normal | 10.8 | 181 | 1,375 | 7 Sentry Turret, 5 Rust Hound, 7 stranded, 1 other |
 
-**This table is measured on the current version**, where the Scanner weighs nothing, `goTo` shoots or waits for a monster blocking the only way, robots start with only a Scanner and arm themselves from the Depth 2 supply cache (Lessons 2 and 5–8 do; Lessons 0, 1, 3 and 4 don't, and are lighter for it, so they reach deeper than before), and Lesson 4 uses MARGIN 2.0. The TRY THIS items below were measured on the earlier version, when robots started with a Blaster and Armor equipped: their numbers are older, but the directions should still hold.
+**This table is measured on the current version**, where sensing nearby tiles needs an equipped Scanner, 100 bumps in a row into a monster stop the program, robots start with only a Scanner and arm themselves from the Depth 2 supply cache (Lessons 2 and 5–8 do; Lessons 0, 1, 3 and 4 don't, and are lighter for it, so they reach deeper than before), and Lesson 4 uses MARGIN 2.0. The TRY THIS items below were measured on the earlier version, when robots started with a Blaster and Armor equipped: their numbers are older, but the directions should still hold.
 
 Before the helpers change, Lessons 5, 6 and 7 scored 651, 1,190 and 1,212, and Sentry Turrets ended 14, 12 and 12 of their runs. Before the Teller change (and after the helpers change), Lessons 6, 7 and 8 scored 1,382, 1,225 and 1,235, and the Teller ended 6, 5 and 3 of their runs.
 
