@@ -219,7 +219,7 @@ function spawnMonsters(level, seed, depth) {
             taken.add(key(g.x, g.y));
             monsters.push(new Monster(monsters.length, turret, new Vector(g.x, g.y), depth, levelSeed(seed, depth, 2000 + monsters.length)));
         }
-    const groups = Math.min(DescentRules.monsterGroupsMax, DescentRules.monsterGroups + Math.floor(depth / DescentRules.monsterGroupEvery));
+    const groups = Math.min(DescentRules.monsterGroupsMax, DescentRules.monsterGroups + Math.floor((depth - DescentRules.monstersFrom) / DescentRules.monsterGroupEvery));
     const totalWeight = kinds.reduce((s, k) => s + k.weight, 0);
     for (let g = 0; g < groups && spots.length > 0; g++) {
         let r = random() * totalWeight, kind = kinds[0];

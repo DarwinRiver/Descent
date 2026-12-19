@@ -412,7 +412,6 @@ function drawGauge(canvas, e, colour) {
     g.fillRect(0, 0, width, height);
     const shown = Math.max(10, Math.ceil((e.depth + 2) / 5) * 5);
     const row = height / shown;
-    const every = e.rules.stationEvery;
     for (let d = 1; d <= shown; d++) {
         const y = (d - 1) * row;
         const record = e.levels.find(l => l.depth === d);
@@ -428,7 +427,7 @@ function drawGauge(canvas, e, colour) {
             g.fillRect(14, y + 1, (width - 16) * explored, row - 2);
             g.globalAlpha = 1;
         }
-        if (d % every === 0) {
+        if (isStationDepth(d)) {
             g.fillStyle = '#3cc8e6';
             const cy = y + row / 2;
             g.beginPath();

@@ -35,16 +35,16 @@ async function check(name, fn) {
             const L = new Level(hashSeed('layout'), d);
             const dist = L.distancesFrom(L.landing);
             assert.ok(dist[L.shaft.x][L.shaft.y] >= R.minShaftDistance, `depth ${d}: shaft too close`);
-            assert.strictEqual(L.hasStation, d % R.stationEvery === 0);
+            assert.strictEqual(L.hasStation, d % R.stationEvery === 0 || R.extraStations.includes(d));
             if (L.hasStation) assert.ok(Number.isFinite(dist[L.station.x][L.station.y]), `depth ${d}: Station unreachable`);
             const items = L.items.flat().reduce((n, list) => n + list.length, 0);
-            assert.ok(items >= R.itemsPerLevel + Math.floor(d / 2), `depth ${d}: too few items`);
+            assert.ok(items >= Math.min(R.itemsMax, R.itemsPerLevel + Math.floor(R.itemsPerDepth * (d - 1))), `depth ${d}: too few items`);
         }
     });
 
     await check('vaults are sealed by a Locked Door, with a Keycard the robot can reach; traps keep away from the Landing', () => {
         let vaults = 0, traps = 0, shrines = 0, turrets = 0;
-        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 30; d++) {
+        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 40; d++) {
             const L = new Level(hashSeed(seedText), d);
             const dist = L.distancesFrom(L.landing);
             for (const room of L.rooms) {
@@ -83,7 +83,7 @@ async function check(name, fn) {
                 assert.ok(L.stock.some(o => o.name === 'Repair Kit') && L.stock.length >= 4);
                 for (const o of L.stock) assert.ok(o.price > game.get('makeItem')(o.name, d).stats.worth * R.sellRate, `${o.name} is cheaper to buy than to sell`);
             }
-            // None above the Shops challenge (Depth 7); then one in each stretch of five.
+            // None above the Shops challenge (Depth 9); then one in each stretch of five.
             assert.strictEqual(depths.length, 4, `${seedText}: Shops on ${depths}`);
             assert.strictEqual(depths[0], R.shopFrom);
             depths.slice(1).forEach((d, i) => assert.ok(d > 5 * (i + 2) && d < 5 * (i + 3), `${seedText}: Shop on ${d}`));
@@ -109,7 +109,7 @@ async function check(name, fn) {
         assert.ok(f.myData().tileMap.flat().filter(t => t >= 0).length > 20);
     });
 
-    await check('robots start with only a Scanner; Depth 2 has the supply cache near the Landing', async () => {
+    await check('robots start with only a Scanner; Depth 5 and Depth 15 have supply caches near the Landing', async () => {
         const e = new Expedition('g', 'gear-1', localBot(game, 'function run(d){ return new Wait(1); }', 1));
         assert.strictEqual(e.items.map(i => i.name + (i.isEquipped ? '*' : '')).join(','), 'Scanner*');
         // Without a Scanner equipped, the robot doesn't sense the tiles around it.
@@ -126,19 +126,21 @@ async function check(name, fn) {
         assert.ok(up.items.some(i => i.name === 'Long-range Scanner' && i.isEquipped) && !up.items.some(i => i.name === 'Scanner' && i.isEquipped));
         assert.strictEqual(up.stats().scanRange, 9);
         for (const seed of ['gear-1', 'gear-2', 'gear-3', 'gear-4', 'gear-5']) {
-            const lv = new Level(hashSeed(seed), R.cacheDepth);
-            const found = [];
-            lv.items.forEach((col, x) => col.forEach((list, y) => list.forEach(it => found.push({ name: it.name, d: Math.max(Math.abs(x - lv.landing.x), Math.abs(y - lv.landing.y)) }))));
-            for (const n of R.cacheItems) {
-                const it = found.find(f => f.name === n);
-                assert.ok(it, seed + ': no ' + n);
-                assert.ok(it.d <= 8, seed + ': ' + n + ' is ' + it.d + ' from the Landing');
+            for (const [depth, names] of [[R.cacheDepth, R.cacheItems], [R.gearCacheDepth, R.gearCacheItems]]) {
+                const lv = new Level(hashSeed(seed), depth);
+                for (const n of names) {
+                    const it = lv.cache.find(c => c.item.name === n);
+                    assert.ok(it, seed + ': no ' + n);
+                    const d = Math.max(Math.abs(it.pos.x - lv.landing.x), Math.abs(it.pos.y - lv.landing.y));
+                    assert.ok(d <= 8, seed + ': ' + n + ' is ' + d + ' from the Landing');
+                }
             }
         }
-        // A robot that fetches and equips the cache is armed when it reaches Depth 3.
-        const r = await runExpedition(game, 'function run(d){ return gearUp(d) || fetchGear(d) || headDown(d); }', 'gear-1', 'g', { calm: true });
-        assert.ok(r.depth >= 3);
-        assert.ok(['Blaster', 'Armor', 'Kinetic Shield'].every(n => r.items.some(i => i.name === n && i.isEquipped)), JSON.stringify(r.items.map(i => i.name)));
+        // A robot that fetches and equips the cache carries a bigger battery below Depth 5.
+        const r = await runExpedition(game, 'function run(d){ return gearUp(d) || fetchGear(d) || (onStation(d) && d.energy < d.maxEnergy ? new Wait(100) : headDown(d)); }', 'gear-1', 'g', { calm: true });
+        assert.ok(r.depth > R.cacheDepth, `depth ${r.depth}`);
+        assert.ok(r.items.some(i => i.name === 'Capacitor' && i.isEquipped), JSON.stringify(r.items.map(i => i.name)));
+        assert.strictEqual(r.stats().maxEnergy, R.maxEnergy + 4000);
     });
 
     await check('a shared dungeon has a supply cache for every robot; Station repair adds up over short actions', async () => {
@@ -166,22 +168,9 @@ async function check(name, fn) {
         assert.strictEqual(calm.kills.length + calm.feed.filter(f => f.kind === 'trap').length, 0);
         const e = new Expedition('t', 'calm-2', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
         assert.strictEqual(e.myData().calm, true);
-        assert.ok(calm.depth > normal.depth, `calm ${calm.depth}, normal ${normal.depth}`);
-    });
-
-    await check('Lessons 0-4 reach the monsters on Depth 7, and Lessons 3 and 4 bank on the way', async () => {
-        const avg = {};
-        for (const n of ['lesson0-first-steps', 'lesson1-recharger', 'lesson3-banker', 'lesson4-budgeter']) {
-            const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons', n + '.js'), 'utf8');
-            assert.strictEqual(game.get('programField')(code, 'dungeon'), '', n);
-            let depth = 0, wealth = 0;
-            for (let k = 1; k <= 6; k++) { const e = await runExpedition(game, code, `lesson-${k}`, n); depth += e.depth / 6; wealth += e.wealth / 6; }
-            avg[n] = { depth: +depth.toFixed(1), wealth: Math.round(wealth) };
-        }
-        console.log('     ', JSON.stringify(avg));
-        for (const n in avg) assert.ok(avg[n].depth >= 6.5, `${n} should reach the monsters: ${avg[n].depth}`);
-        assert.ok(avg['lesson3-banker'].wealth > 0 && avg['lesson4-budgeter'].wealth >= avg['lesson3-banker'].wealth, 'banking');
-        assert.strictEqual(avg['lesson1-recharger'].wealth, 0, 'Lesson 1 never banks');
+        const World = game.get('World');
+        assert.ok(new World('calm-1').floor(R.monstersFrom + 2).monsters.length > 0, 'monsters in a normal dungeon');
+        assert.strictEqual(new World('calm-1', { calm: true }).floor(R.monstersFrom + 2).monsters.length, 0);
     });
 
     await check('goTo without a position fails and says why (a missing return, or a shaft not seen yet)', async () => {
@@ -253,28 +242,29 @@ async function check(name, fn) {
         assert.match(e.firstError, /nope is not defined/);
     });
 
-    await check('every lesson runs without errors, and Lessons 5 and 6 (monsters, devices) beat Lessons 0 to 4 on the same seeds', async () => {
-        const scores = {};
-        for (const file of fs.readdirSync(path.join(ROOT, 'Samples/lessons')).filter(f => f.endsWith('.js')).sort()) {
-            scores[file] = 0;
-            for (const seed of ['lesson-1', 'lesson-2', 'lesson-3', 'lesson-4', 'lesson-5']) {
-                const e = await runExpedition(game, fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8'), seed);
+    await check('the lesson ladder: every lesson runs without errors and goes deeper than the one before', async () => {
+        const files = fs.readdirSync(path.join(ROOT, 'Samples/lessons')).filter(f => f.endsWith('.js')).sort();
+        assert.strictEqual(files.length, 6);
+        const depth = {};
+        for (const file of files) {
+            const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8');
+            const depths = [];
+            for (let k = 1; k <= 6; k++) {
+                const e = await runExpedition(game, code, `lesson-${k}`, file);
                 assert.strictEqual(e.firstError || '', '', `${file}: ${e.firstError}`);
-                // Lessons 0-4 have no answer to monsters yet: from Depth 7 they may stop them.
-                if (!/lesson[0-4]-/.test(file)) assert.notStrictEqual(e.ended.reason, 'halted', file);
-                scores[file] += e.score;
+                depths.push(e.depth);
             }
+            depths.sort((a, b) => a - b);
+            depth[file] = (depths[2] + depths[3]) / 2;     // the median
         }
-        console.log('     ', JSON.stringify(scores));
-        for (const top of ['lesson5-survivor.js', 'lesson6-quartermaster.js', 'lesson7-trader.js', 'lesson8-warden-breaker.js']) {
-            for (const [file, score] of Object.entries(scores)) if (/lesson[0-4]-/.test(file)) assert.ok(scores[top] > score, `${file} ${score} >= ${top} ${scores[top]}`);
-        }
+        console.log('     ', JSON.stringify(depth));
+        for (let i = 1; i < files.length; i++) assert.ok(depth[files[i]] > depth[files[i - 1]], `${files[i]} ${depth[files[i]]} <= ${files[i - 1]} ${depth[files[i - 1]]}`);
     });
 
     await check('monsters depend only on the seed and depth, and keep away from the Landing', () => {
         const spawnMonsters = game.get('spawnMonsters');
         const seed = hashSeed('monsters');
-        for (let d = 1; d <= 12; d++) {
+        for (let d = 14; d <= 26; d++) {
             const L = new Level(seed, d);
             const a = spawnMonsters(L, seed, d).map(m => `${m.kind.name}@${m.pos.x},${m.pos.y}`).join(' ');
             const b = spawnMonsters(new Level(seed, d), seed, d).map(m => `${m.kind.name}@${m.pos.x},${m.pos.y}`).join(' ');
@@ -356,7 +346,8 @@ async function check(name, fn) {
         e.energy = 1000;
         e.items.push(make('Battery Cell'));
         e.carryOut(new Use('Battery Cell'));
-        assert.ok(e.energy > 1000 + R.batteryCharge - 500 && e.energy <= 1000 + R.batteryCharge, `energy ${e.energy}`);
+        const full = Math.min(e.stats().maxEnergy, 1000 + R.batteryCharge);
+        assert.ok(e.energy > full - 500 && e.energy <= full, `energy ${e.energy}`);
         e.items.push(make('Ruby'), make('Cargo Beacon'));
         e.time = e.robotReady;
         e.carryOut(new Use('Cargo Beacon'));
@@ -368,16 +359,16 @@ async function check(name, fn) {
         const disguise = game.get('disguise');
         const e = bench();
         e.items.push(disguise(make('Capacitor'), false));
-        const seen = JSON.stringify(e.myData());
+        const seen = JSON.stringify({ ...e.myData(), rules: null });
         assert.ok(seen.includes('Unknown Device') && !seen.includes('Capacitor'), 'the robot can see what it is');
         e.carryOut(new Equip('Unknown Device'));
-        assert.strictEqual(e.stats().maxEnergy, R.maxEnergy + 7500);
+        assert.strictEqual(e.stats().maxEnergy, R.maxEnergy + 4000);
         assert.ok(e.items.some(i => i.name === 'Capacitor' && i.isEquipped));
 
         const f = bench();
         f.items.push(disguise(make('Capacitor'), true));
         f.carryOut(new Equip('Unknown Device'));
-        assert.strictEqual(f.stats().maxEnergy, R.maxEnergy - 7500);
+        assert.strictEqual(f.stats().maxEnergy, R.maxEnergy - 4000);
         assert.ok(f.items.some(i => i.faulty));
         const before = f.energy;
         f.time = f.robotReady;
@@ -512,29 +503,29 @@ async function check(name, fn) {
     await check('each band has its own terrain, and Station levels have their Wardens', () => {
         const count = (text, ch) => text.split('').filter(c => c === ch).length;
         let sums = {};
-        for (const depth of [3, 9, 11, 14, 19, 27]) {
+        for (const depth of [3, 19, 21, 24, 29, 37]) {
             sums[depth] = { water: 0, vent: 0, pad: 0 };
             for (const seed of ['a', 'b', 'c']) {
                 const t = new Level(hashSeed(seed), depth).toText();
                 sums[depth].water += count(t, '~'); sums[depth].vent += count(t, '^'); sums[depth].pad += count(t, '=');
             }
         }
-        // Each terrain arrives with its challenge (Water at 11, Heat at 17), then stays.
+        // Each terrain arrives with its challenge (Water at 21, Heat at 27), then stays.
         assert.deepStrictEqual(sums[3], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
-        assert.deepStrictEqual(sums[9], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
-        assert.ok(sums[11].water > 10 && sums[11].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[11])}`);
-        assert.ok(sums[14].water > 0 && sums[14].vent === 0, `Flooded Vaults before the Heat challenge: ${JSON.stringify(sums[14])}`);
-        assert.ok(sums[19].water > 0 && sums[19].vent > 0 && sums[19].pad > 0, `The Foundry: ${JSON.stringify(sums[19])}`);
-        assert.ok(sums[27].water > 0 && sums[27].vent > 0 && sums[27].pad > 0, `The Deep: ${JSON.stringify(sums[27])}`);
-        assert.strictEqual(new Level(hashSeed('w'), 5).wardens.length, 0, 'the first Station is unguarded');
-        assert.deepStrictEqual([10, 15, 20, 25].map(d => new Level(hashSeed('w'), d).wardens[0]), ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']);
-        const echoes = new Level(hashSeed('w'), 30);
+        assert.deepStrictEqual(sums[19], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
+        assert.ok(sums[21].water > 10 && sums[21].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[21])}`);
+        assert.ok(sums[24].water > 0 && sums[24].vent === 0, `Flooded Vaults before the Heat challenge: ${JSON.stringify(sums[24])}`);
+        assert.ok(sums[29].water > 0 && sums[29].vent > 0 && sums[29].pad > 0, `The Foundry: ${JSON.stringify(sums[29])}`);
+        assert.ok(sums[37].water > 0 && sums[37].vent > 0 && sums[37].pad > 0, `The Deep: ${JSON.stringify(sums[37])}`);
+        for (const d of [3, 5, 10, 15]) assert.strictEqual(new Level(hashSeed('w'), d).wardens.length, 0, `the Station on Depth ${d} is unguarded`);
+        assert.deepStrictEqual([20, 25, 30, 35].map(d => new Level(hashSeed('w'), d).wardens[0]), ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']);
+        const echoes = new Level(hashSeed('w'), 40);
         assert.strictEqual(echoes.wardens.length, 2);
         assert.notStrictEqual(echoes.wardens[0], echoes.wardens[1]);
         assert.strictEqual(new Level(hashSeed('w'), 6).wardens.length, 0);
-        const L = new Level(hashSeed('w'), 10);
+        const L = new Level(hashSeed('w'), 20);
         assert.ok(L.lair.length > 3 && !L.lair.some(p => L.station && p.isEqualTo(L.station)), 'a lair, without the Station');
-        const ms = game.get('spawnMonsters')(L, hashSeed('w'), 10);
+        const ms = game.get('spawnMonsters')(L, hashSeed('w'), 20);
         const foreman = ms.find(m => m.kind.name === 'The Foreman');
         assert.ok(foreman && foreman.pos.getDistanceTo(L.shaft) < 2.5, 'the Foreman stands by the shaft');
     });
@@ -641,9 +632,9 @@ async function check(name, fn) {
         assert.ok(mites.length >= 1 && mites.length <= R.broodMax, `${mites.length} mites`);
 
         const w = kit(new Expedition('t', 'warden', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
-        w.enterLevel(15);
+        w.enterLevel(25);
         const teller = w.monsters.find(m => m.kind.name === 'The Teller');
-        assert.ok(teller, 'the Teller guards Depth 15');
+        assert.ok(teller, 'the Teller guards Depth 25');
         w.hitMonster(teller, [999, 0, 0]);
         const core = w.level.items[teller.pos.x][teller.pos.y].find(i => i.name === 'Warden Core');
         assert.ok(core && core.stats.worth === 2 * R.wardenCoreWorth, 'a Warden Core');
@@ -669,19 +660,23 @@ async function check(name, fn) {
         // Every monster arrives on a challenge depth (or a Warden's Station level), and every challenge is an odd depth.
         const challenges = SCROLLS.filter(s => s.kind === 'challenge').map(s => s.depth);
         for (const d of challenges) assert.strictEqual(d % 2, 1, `challenge on even depth ${d}`);
-        for (const k of game.get('MONSTER_KINDS')) assert.ok(challenges.includes(k.depthMin) || k.warden, `${k.name} arrives on Depth ${k.depthMin}, not a challenge depth`);
+        // Every monster arrives no shallower than the Monsters challenge, introduced by a tutorial found on or above its depth.
+        for (const k of game.get('MONSTER_KINDS')) {
+            assert.ok(k.depthMin >= R.monstersFrom, `${k.name} arrives on Depth ${k.depthMin}`);
+            assert.ok(k.warden || SCROLLS.some(s => s.depth <= k.depthMin && s.arrives.some(a => a.includes(k.name))), `${k.name} (Depth ${k.depthMin}) has no tutorial`);
+        }
         // Arriving on a depth finds its scrolls, once; calm dungeons skip monster and trap scrolls.
         const e = new Expedition('t', 'scrolls', localBot(game, 'function run(d){ return new Wait(1); }', 1));
         assert.deepStrictEqual([...e.scrolls], ['exploring']);
-        e.enterLevel(3); e.enterLevel(5); e.enterLevel(6); e.enterLevel(7); e.enterLevel(10);
-        assert.strictEqual(JSON.stringify(e.scrolls), JSON.stringify(['exploring', 'loot', 'stations', 'gear', 'monsters', 'warden-foreman']));
+        e.enterLevel(3); e.enterLevel(5); e.enterLevel(9); e.enterLevel(15); e.enterLevel(20);
+        assert.strictEqual(JSON.stringify(e.scrolls), JSON.stringify(['exploring', 'stations', 'gear', 'shops', 'monsters', 'warden-foreman']));
         assert.ok(e.feed.some(f => f.kind === 'scroll' && /Monsters/.test(f.text)));
         assert.strictEqual(JSON.stringify(e.myData().scrolls), JSON.stringify(e.scrolls));
-        e.enterLevel(11);
+        e.enterLevel(21);
         assert.strictEqual(e.myData().challenge, 'Water');
         const c = new Expedition('t', 'scrolls', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
-        c.enterLevel(3); c.enterLevel(5); c.enterLevel(7); c.enterLevel(13);
-        assert.strictEqual(JSON.stringify(c.scrolls), JSON.stringify(['exploring', 'loot', 'stations']));
+        c.enterLevel(3); c.enterLevel(5); c.enterLevel(9); c.enterLevel(15); c.enterLevel(19);
+        assert.strictEqual(JSON.stringify(c.scrolls), JSON.stringify(['exploring', 'stations', 'gear', 'shops']));
     });
 
     await check('scroll code: every JavaScript snippet parses, and every Python snippet compiles', () => {
@@ -708,7 +703,7 @@ async function check(name, fn) {
     await check('shared dungeon: one World, the same floors and monsters, one clock', async () => {
         const World = game.get('World'), Vector = game.get('Vector');
         const w = new World('shared-1', {});
-        const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons/lesson7-trader.js'), 'utf8');
+        const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons/lesson3-trader.js'), 'utf8');
         const a = kit(new Expedition('A', 'shared-1', localBot(game, code, 1), { dungeon: w }));
         const b = kit(new Expedition('B', 'shared-1', localBot(game, code, 2), { dungeon: w }));
         assert.ok(w.shared);
@@ -720,6 +715,13 @@ async function check(name, fn) {
         a.feelNearby();
         assert.strictEqual(a.myData().robots[1].name, 'B');
         assert.strictEqual(game.get('otherRobots')(a.myData())[0].name, 'B');
+        // Robots don't hear each other (they see each other instead): another robot's scan
+        // neither shows up in myData.noises nor wakes a waiting robot.
+        a.waiting = { ticks: 100 }; const readyBefore = a.robotReady = a.time + 100;
+        b.makeNoise(b.pos, 50, b.noiseSource);
+        assert.strictEqual(a.heardNoises().length, 0, 'heard the other robot');
+        assert.ok(!a.waiting.wokenBy && a.robotReady === readyBefore, 'woken by the other robot');
+        a.waiting = null; a.robotReady = a.time;
         // One clock: turns are played in order, and none is scheduled before the last one played.
         let last = 0;
         for (let i = 0; i < 4000 && !w.ended; i++) {

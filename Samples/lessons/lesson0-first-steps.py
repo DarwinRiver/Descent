@@ -7,7 +7,7 @@
 # @version 1.0
 # @colour gold
 #
-# Monsters don't arrive until Depth 7, so the first levels are quiet: you
+# Monsters don't arrive until Depth 16, so the first levels are quiet: you
 # can see what your code does.
 #
 # The game calls run(my) once a turn. my is everything your robot
@@ -27,7 +27,8 @@
 # recharges. How deep does it get before the battery runs flat?
 #
 # TRY THIS
-#   - Lesson 1 teaches it to recharge at the Stations (the ◆ on every 5th level).
+#   - Its battery is small, and it never recharges. Lesson 1 teaches it to
+#     charge at the Stations (the ◆ on Depth 3, and on every 5th level).
 #   - What does it do on a level where the shaft is close to the Landing?
 
 from descent import *

@@ -1,5 +1,5 @@
 // @name Crucible
-// @depth 20+
+// @depth 30+
 // @warden
 // @where lair
 // @bulk 6

@@ -64,7 +64,7 @@ function run(myData) {
 
 function plan(myData) {
     const shields = ['Kinetic Shield', 'Thermal Shield', 'EM Shield'];
-    const action = gearUp(myData, ['Scanner', 'Armor', 'Blaster', 'Muffler', ...shields]) || fetchGear(myData) || bank(myData) || useWhenNeeded(myData);
+    const action = gearUp(myData, ['Scanner', 'Capacitor', 'Armor', 'Blaster', 'Muffler', ...shields]) || fetchGear(myData) || bank(myData) || useWhenNeeded(myData);
     if (action) return action;
 
     const m = closest(myData);

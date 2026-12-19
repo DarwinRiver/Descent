@@ -1,0 +1,72 @@
+// Lesson 3: Trader
+//
+// @name Lesson 3: Trader
+// @description Lesson 2, and it trades: on a Shop level it collects loot,
+//   sells it, and buys Battery Cells to get past the long gaps between
+//   Stations.
+// @designer Descent lessons
+// @version 1.0
+// @colour teal
+//
+// Past Depth 10 the Stations are too far apart for one battery. The first
+// Shop is on Depth 9; after that, one level in each stretch of five
+// (Depth 12-14, 17-19, ...) has one. Like the Station, the robot has to find it:
+//   myData.hasShop               this level has a Shop
+//   myData.shop                  where it is, once seen (null until then)
+//   myData.stock                 its price list: [{ name, price, count }]
+//   myData.credits               what it has to spend
+// On the Shop:
+//   new Sell('Ruby')             sells a carried item for half its worth
+//   new Buy('Battery Cell')      buys from the price list
+//   new Use('Battery Cell')      later: adds energy, even beyond a Station
+// Loot it still carries at a Station can be sent up to base: new Send(name).
+// Banked loot is the score's wealth; credits don't count.
+//
+// New helpers:
+//   pickUpHere(myData)                the best item on this tile
+//   bestItem(myData, { maxSteps })    the best loot it knows, close by
+//   visitShop(myData, keep, wants, upTo)  sells loot (except keep), buys
+//                                     up to upTo of each of wants
+//   useWhenNeeded(myData)             uses a Battery Cell when it's low
+//   lootItems(myData)                 carried items that aren't equipped
+//
+// TRY THIS
+//   - Buy 1 Battery Cell, or 6, instead of 3: how deep does it get, and
+//     how much does it bank?
+//   - Collect on every level, not only Shop levels. Deeper, or flat sooner?
+//   - It sells all its loot, so it banks nothing: its score is depth alone.
+//     Keep its most valuable item (add it to the keep list) and bank it at
+//     the next Station: does the score go up, or does the weight cost depth?
+
+const HANDY = ['Battery Cell'];      // kept, not sold or banked
+
+// On a Station: sends its loot up to base, best first, keeping HANDY items.
+function bankLoot(myData) {
+    if (!onStation(myData)) return null;
+    const loot = lootItems(myData).filter(i => !HANDY.includes(i.name))
+        .sort((a, b) => b.stats.worth - a.stats.worth);
+    return loot.length > 0 ? new Send(loot[0].name) : null;
+}
+
+function run(myData) {
+    // 1. Gear (Lesson 2), Battery Cells when low, banking at Stations.
+    const action = gearUp(myData) || fetchGear(myData) || useWhenNeeded(myData) || bankLoot(myData);
+    if (action) return action;
+
+    // 2. Charge at Stations (Lesson 1).
+    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+
+    // 3. A Shop level: find the Shop, trade, and collect loot to sell.
+    if (myData.hasShop) {
+        if (myData.shop == null) return explore(myData);
+        const trade = visitShop(myData, HANDY, ['Battery Cell'], 3);
+        if (trade) return trade;
+        const take = pickUpHere(myData);
+        if (take) return take;
+        const best = bestItem(myData, { maxSteps: 15 });
+        if (best) return goTo(myData, best.pos, best.item.name);
+    }
+
+    // 4. Down.
+    return headDown(myData);
+}

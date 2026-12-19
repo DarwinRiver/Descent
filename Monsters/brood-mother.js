@@ -1,5 +1,5 @@
 // @name Brood Mother
-// @depth 23+
+// @depth 33+
 // @bulk 8
 // @armor 40
 // @senses sight 6, hearing 8

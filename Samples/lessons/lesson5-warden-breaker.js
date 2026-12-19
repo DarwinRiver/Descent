@@ -1,16 +1,16 @@
-// Lesson 8: Warden-breaker
+// Lesson 5: Warden-breaker
 //
-// @name Lesson 8: Warden-breaker
-// @description Lesson 7, with a plan for the Wardens that guard the Drop
-//   Shaft on Station levels: get ready at the Station, then fight only a
-//   Warden it would beat, and slip past the rest.
+// @name Lesson 5: Warden-breaker
+// @description Lesson 4, with a plan for the Wardens that guard the Drop
+//   Shaft from Depth 20: get ready at the Station, wear the right shield,
+//   fight only a Warden it would beat, and slip past the rest.
 // @designer Descent lessons
 // @version 1.0
 // @colour gold
 //
-// Every Station level from Depth 10 (10, 15, 20, ...) has a Warden by its Drop Shaft:
-// The Foreman, The Teller, Crucible, The Archivist; from Depth 30, two of
-// them. Read their programs in the Bestiary first.
+// Every Station level from Depth 20 (20, 25, 30, ...) has a Warden by its
+// Drop Shaft: The Foreman, The Teller, Crucible, The Archivist; from Depth
+// 40, two of them. Read their programs in the Bestiary first.
 //   myData.wardens               who guards this level (names), [] elsewhere
 //   monster.warden               true for a Warden you can see
 //   threat(myData, monster)      .iWin says if you'd win a straight fight
@@ -19,44 +19,34 @@
 // reach the shaft and Descend, and a Warden's hits can't follow it down.
 //
 // Each Warden hits with one kind of attack (the Bestiary lists it), and a
-// shield of that kind blocks most of it:
-//   The Foreman    kinetic 2 (next to it)    a Kinetic Shield blocks 4
-//   The Teller     EM 2, x2 in Water         an EM Shield blocks 3
-//                  (in volleys of 3, then a pause: see the Bestiary)
-//   Crucible       thermal 5 (next to it)    a Thermal Shield blocks 4
-//   The Archivist  EM 3                      an EM Shield blocks 3
-// EM hits also slow a robot down, unless it wears an EM Shield.
-// A robot can equip 4 items, so when it has found another shield it swaps:
-//   new Unequip('Kinetic Shield'), then new Equip('EM Shield')
+// shield of that kind blocks most of it: Kinetic for The Foreman, EM for
+// The Teller and The Archivist, Thermal for Crucible. A robot that finds
+// another shield swaps: new Unequip('Kinetic Shield'), then
+// new Equip('EM Shield').
+//
+// Devices: once monsters are about it also buys Repair Kits at Shops, and
+// uses one (useWhenNeeded) when its Armor is low.
 //
 // The plan, on a level with Wardens:
-//   1. Before the shaft: Station first (bank, charge to full, repair), and
-//      wear the shield for this level's Warden.
+//   1. Station first: bank, charge to full, repair; wear the right shield.
 //   2. A Warden it would beat: fight it, for the Core.
 //   3. A Warden it wouldn't beat: no trading shots. Head for the shaft and
 //      Descend; if the shaft isn't found yet, keep away from the Warden.
 //
 // TRY THIS
-//   - Add the shields to HANDY (...SHIELDS) so it fetches and keeps a spare of
-//     each. More Wardens beaten, or more runs stranded?
 //   - Never swap shields (empty SHIELD_FOR): which Warden ends the runs now?
 //   - WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores,
-//     or lose more robots? Which Wardens does it beat?
-//   - Skip the Station on Warden levels: how often does it still get past?
+//     or lose more robots?
 //   - Never fight a Warden (take out step 2 in wardenPlan): does slipping past
 //     work as well? How many Warden Cores does it give up?
+//   - Buy more Repair Kits, or none: deeper, or slower and heavier?
 
-const MARGIN = 1.3;
-const SPARE = 300;
-const WIN_MARGIN = 1.5;  // fights a Warden only if it would win in 2/3 of the time
-const READY_ARMOR = 1;   // repairs to full before facing a Warden
+// Kept, not sold or banked: Battery Cells, and Repair Kits once monsters are about.
+function handy(myData) {
+    return myData.depth >= myData.rules.monstersFrom ? ['Battery Cell', 'Repair Kit'] : ['Battery Cell'];
+}
 const SHIELDS = ['Kinetic Shield', 'Thermal Shield', 'EM Shield'];
-// Kept, not banked. Shields aren't on it: a spare of each one is heavy, and
-// carrying them all ran the battery flat between Stations.
-const HANDY = ['Repair Kit', 'Battery Cell', 'Keycard', 'EMP Charge'];
-const GEAR = ['Scanner', 'Armor', 'Blaster', 'Railgun'];
-
-// The shield to wear against each Warden (from the Bestiary).
+const WIN_MARGIN = 1.5, READY_ARMOR = 1;
 const SHIELD_FOR = {
     'The Foreman': 'Kinetic Shield',
     'The Teller': 'EM Shield',
@@ -88,46 +78,21 @@ function swapShield(myData) {
     if (wrong) return new Unequip(wrong.name);
     return new Equip(want);
 }
-
-// The nearest armed monster it has seen lately that it wouldn't beat.
+// On a Station: sends its loot up to base, best first, keeping handy items.
+function bankLoot(myData) {
+    if (!onStation(myData)) return null;
+    const loot = lootItems(myData).filter(i => !handy(myData).includes(i.name)).sort((a, b) => b.stats.worth - a.stats.worth);
+    return loot.length > 0 ? new Send(loot[0].name) : null;
+}
+// The nearest armed monster (not a Warden) it has seen lately that it wouldn't beat.
 function danger(myData) {
     for (const m of knownMonsters(myData, 40)) {
-        if (m.warden) continue;             // wardenPlan deals with Wardens
+        if (m.warden) continue;
         const t = threat(myData, m);
         if (!t.iWin && !t.harmless && t.reach < 40) return m;
     }
     return null;
 }
-
-// Shields it already carries (one of each kind is enough).
-function hasShield(myData, name) {
-    return me(myData).items.some(i => i.name == name);
-}
-
-// On a Station: banks its loot, but keeps the handy devices.
-function bankLoot(myData) {
-    if (!onStation(myData)) return null;
-    const kept = [], loot = [];
-    for (const item of lootItems(myData)) {
-        const spareShield = SHIELDS.includes(item.name) && kept.includes(item.name);
-        if (HANDY.includes(item.name) && !spareShield) kept.push(item.name);
-        else loot.push(item);
-    }
-    loot.sort((a, b) => b.stats.worth - a.stats.worth);
-    return loot.length > 0 ? new Send(loot[0].name) : null;
-}
-
-// Handy devices close by (on any level): it takes them.
-function fetchHandy(myData) {
-    const robot = me(myData);
-    if (robot.items.length >= robot.stats.maxCarry) return null;
-    const wanted = name => HANDY.includes(name) && !(SHIELDS.includes(name) && hasShield(myData, name));
-    const here = itemsHere(myData).find(i => wanted(i.name));
-    if (here) return new Take(here.name);
-    const near = findItems(myData, { maxSteps: 10, affordable: true }).find(f => wanted(f.item.name));
-    return near ? goTo(myData, near.pos, near.item.name) : null;
-}
-
 // Wardens it has seen lately on this level.
 function wardensSeen(myData) {
     return knownMonsters(myData, 60).filter(m => m.warden);
@@ -184,64 +149,46 @@ function wardenPlan(myData) {
 }
 
 function run(myData) {
-    const action = gearUp(myData, GEAR) || fetchGear(myData) || swapShield(myData) || bankLoot(myData) || useWhenNeeded(myData);
+    // 1. Gear and shields, devices when needed, banking at Stations.
+    const action = gearUp(myData) || fetchGear(myData) || swapShield(myData) || useWhenNeeded(myData) || bankLoot(myData);
     if (action) return action;
-
-    // Wardens first: on their level, charging at the Station comes first.
+    // 2. Wardens: on their level, the Station comes first; then the plan.
     if (myData.wardens.length > 0) {
         const charge = recharge(myData);
         if (charge) return charge;
     }
     const plan = wardenPlan(myData);
     if (plan) return plan;
-
+    // 3. Other monsters (Lesson 4).
     const fight = defend(myData);
     if (fight) return fight;
-
-    // Something it can't beat: get away from it, unless it's too fast to
-    // outrun (then fight anyway: running only means being hit from behind).
-    // A Sentry Turret never moves: fleeing it only walks back into its range
-    // later. Keep moving instead (goTo keeps out of its reach where it can).
     const bad = danger(myData);
     if (bad && !bad.stationary) {
-        const faster = !bad.stationary && bad.stats.bulk < me(myData).stats.bulk;
+        const faster = bad.stats.bulk < me(myData).stats.bulk;
         if (faster && canHit(myData, bad.pos)) return new Attack(bad.pos);
         const away = flee(myData, bad);
         if (away && !faster) return away;
     }
-
-    // Heard something, or just hit: look around (once).
     const hit = me(myData).lastHit;
     const justHit = hit && hit.time - myData.gameTime < 30;
     if ((heard(myData, 40).length > 0 || justHit) && myData.lastScanTime !== myData.gameTime) {
         const look = lookAround(myData, 20);
         if (look) return look;
     }
-
-    const charge = recharge(myData);
-    if (charge) return charge;
-
-    // Handy devices close by, on any level, while it can afford them.
-    if (!shouldMoveOn(myData, MARGIN, SPARE)) {
-        const handy = fetchHandy(myData);
-        if (handy) return handy;
-    }
-
-    // Trade at the Shop: sell loot, buy Repair Kits and Battery Cells.
-    const trade = visitShop(myData, HANDY, ['Repair Kit', 'Battery Cell'], 2);
-    if (trade) return trade;
-
-    // Collect on Station and Shop levels while it can afford to (Lesson 4):
-    // loot found here is banked or sold a few steps later.
-    const tradeLevel = myData.nextStation == myData.depth || myData.shop;
-    if (tradeLevel && !shouldMoveOn(myData, MARGIN, SPARE)) {
-        const minWorth = 10 * myData.drain;
-        const work = pickUpHere(myData, minWorth) || scanWhenUseful(myData) || openVault(myData);
-        if (work) return work;
-        const best = bestItem(myData, { minWorth, affordable: true });
+    // 4. Charge, trade, down (Lessons 1-3).
+    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+    if (myData.hasShop) {
+        if (myData.shop == null) return explore(myData);
+        // Battery Cells (fewer once monsters are about: weight slows it),
+        // then Repair Kits.
+        const monsters = myData.depth >= myData.rules.monstersFrom;
+        const trade = visitShop(myData, handy(myData), ['Battery Cell'], monsters ? 2 : 3)
+            || (monsters ? visitShop(myData, handy(myData), ['Repair Kit'], 2) : null);
+        if (trade) return trade;
+        const take = pickUpHere(myData);
+        if (take) return take;
+        const best = bestItem(myData, { maxSteps: 15 });
         if (best) return goTo(myData, best.pos, best.item.name);
-        const edge = exploreTarget(myData);
-        if (edge && canAfford(myData, edge, 0, MARGIN, SPARE)) return goTo(myData, edge, 'explore');
     }
     return headDown(myData);
 }

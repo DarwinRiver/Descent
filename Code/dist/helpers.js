@@ -589,9 +589,9 @@ function flee(myData, from) {
  * Goes and gets gear you don't carry yet: Take if one of `names` is on your
  * tile, else a step towards the nearest one you know of (within maxSteps).
  * Null when there's nothing to fetch, or no room to carry it. The default
- * names are the supply cache on Depth 6. gearUp then equips what it fetched.
+ * names are the supply caches on Depth 5 and Depth 15. gearUp then equips what it fetched.
  */
-function fetchGear(myData, names = ['Blaster', 'Armor', 'Kinetic Shield'], maxSteps = 20) {
+function fetchGear(myData, names = ['Capacitor', 'Blaster', 'Armor', 'Kinetic Shield'], maxSteps = 20) {
     const robot = me(myData);
     const missing = names.filter(n => !robot.items.some((i) => i.name == n));
     if (missing.length == 0 || robot.items.length >= robot.stats.maxCarry)
@@ -603,8 +603,8 @@ function fetchGear(myData, names = ['Blaster', 'Armor', 'Kinetic Shield'], maxSt
         .sort((a, b) => a.steps - b.steps)[0];
     return near ? goTo(myData, near.pos, near.item.name) : null;
 }
-/** Equips the first of these you carry but haven't equipped (a robot can equip 4 items). 'Scanner' stands for the best Scanner you carry (it swaps a worse one out). When all 4 slots are full and one of these waits unequipped, it unequips something later in the list to make room. */
-function gearUp(myData, names = ['Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
+/** Equips the first of these you carry but haven't equipped (a robot can equip 5 items). 'Scanner' stands for the best Scanner you carry (it swaps a worse one out). When all 5 slots are full and one of these waits unequipped, it unequips something later in the list to make room. */
+function gearUp(myData, names = ['Scanner', 'Capacitor', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield']) {
     const mine = me(myData);
     // 'Scanner' means the best Scanner you carry: swap a worse one out first.
     const SCANNERS = ['Deep Scanner', 'Long-range Scanner', 'Scanner'];
@@ -738,7 +738,7 @@ function useWhenNeeded(myData, options = {}) {
     const margin = options.margin ?? 1.3;
     if (has('Repair Kit') && robot.stats.maxArmor > 0 && robot.stats.armor <= repairAt * robot.stats.maxArmor)
         return new Use('Repair Kit');
-    if (has('Battery Cell') && !onStation(myData) && myData.energy + r.batteryCharge <= myData.maxEnergy + r.batteryCharge / 2
+    if (has('Battery Cell') && !onStation(myData) && myData.energy + r.batteryCharge <= myData.maxEnergy + r.batteryCharge / 5
         && myData.energy < margin * energyToStation(myData))
         return new Use('Battery Cell');
     if (has('EMP Charge')) {
@@ -805,14 +805,18 @@ function shopPick(myData, wants, upTo = 2, credits = myData.credits) {
     return null;
 }
 /**
- * Trades at this level's Shop: goes there if it can afford the walk and
+ * Trades at this level's Shop: looks for it (myData.hasShop) if there's
+ * loot to sell, goes there if it has the energy for the walk and
  * there's loot to sell or something in `wants` it could buy; on the Shop,
  * sells loot (except names in `keep`), then buys from `wants` (up to `upTo`
  * of each). Returns null when there's nothing worth doing here.
  */
 function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], upTo = 2) {
-    if (!myData.shop)
-        return null;
+    if (!myData.shop) {
+        // This level has a Shop it hasn't found yet: look for it if there's loot to sell.
+        const selling = myData.hasShop && lootItems(myData).some((i) => !keep.includes(i.name));
+        return selling && !shouldMoveOn(myData) ? explore(myData) : null;
+    }
     if (onShop(myData)) {
         const sell = sellLoot(myData, keep);
         if (sell)
@@ -825,7 +829,8 @@ function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], up
     const robot = me(myData);
     const room = robot.items.length - forSale.length < robot.stats.maxCarry;
     const worthIt = forSale.length > 0 || (room && shopPick(myData, wants, upTo, credits) !== null);
-    if (!worthIt || !canAfford(myData, myData.shop))
+    // Selling makes the robot lighter, so it goes whenever it can reach the Shop at all.
+    if (!worthIt || energyTo(myData, myData.shop) * 1.3 > myData.energy)
         return null;
     return goTo(myData, myData.shop, 'Shop');
 }

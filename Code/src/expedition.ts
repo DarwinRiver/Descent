@@ -215,8 +215,9 @@ class Expedition {
         this.seed = this.dungeon.seed;
         this.bot = bot;
         this.energy = this.rules.maxEnergy;
-        // The starting kit, equipped: just a Scanner. Its Blaster, Armor and
-        // shield are in the supply cache on Depth 6 (rules.cacheDepth; monsters arrive on Depth 7).
+        // The starting kit, equipped: just a Scanner. A Capacitor waits in the supply cache on
+        // Depth 5 (rules.cacheDepth), and a Blaster, Armor and shield in the combat cache on
+        // Depth 15 (rules.gearCacheDepth; monsters arrive on Depth 16).
         this.items = this.rules.startingKit.map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
         for (const item of this.items) this.everEquipped.add(item.name);
         this.enterLevel(1);
@@ -242,9 +243,8 @@ class Expedition {
     get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest; }
     get carriedWorth() { return this.items.filter(i => !i.isEquipped).reduce((sum, i) => sum + i.stats.worth, 0); }
     get nextStation() {
-        const every = this.rules.stationEvery;
         if (this.level.hasStation && !this.stationVisited) return this.depth;
-        return (Math.floor(this.depth / every) + 1) * every;
+        return stationDepthFrom(this.depth + 1);
     }
     /** Depth pressure: how many times as much energy each action costs on this level. */
     get drain() { return 1 + this.rules.depthDrain * (this.depth - 1); }
@@ -440,7 +440,8 @@ class Expedition {
             // seen them (by scanning, or standing on them).
             shaft: this.known(this.level.shaft),
             station: this.known(this.level.station),
-            hasStation: this.level.hasStation,      // every 5th level: that's the rule, not a secret
+            hasStation: this.level.hasStation,      // Depth 3 and every 5th level: that's the rule, not a secret
+            hasShop: this.level.hasShop,            // this level has a Shop (a sign at the Landing says so)
             band: this.level.band,                  // 1 Upper Workings, 2 Flooded Vaults, 3 The Foundry, 4 Data Crypts, 5 The Deep
             bandName: BANDS[this.level.band],
             wardens: this.level.wardens.slice(),    // who guards the Drop Shaft here (Station levels)
@@ -1276,7 +1277,7 @@ class Expedition {
         this.noises.push({ x: at.x, y: at.y, time: this.time, loudness, source });
         if (this.noises.length > 400) this.noises.splice(0, 100);
         for (const r of this.floorRobots()) {
-            if (source !== r.noiseSource && r.waiting && !r.waiting.wokenBy && r.pos.getDistanceTo(at) <= Math.min(loudness, r.rules.wakeNoiseDistance)) {
+            if (source >= 0 && r.waiting && !r.waiting.wokenBy && r.pos.getDistanceTo(at) <= Math.min(loudness, r.rules.wakeNoiseDistance)) {
                 r.waiting.wokenBy = 'a noise close by';
                 r.robotReady = Math.min(r.robotReady, Math.max(r.time, this.time) + 1);   // not before the noise: r.time can lag behind it
             }
@@ -1295,7 +1296,7 @@ class Expedition {
         for (let i = this.noises.length - 1; i >= 0; i--) {
             const n = this.noises[i];
             if (this.time - n.time > this.rules.noiseMemory) break;
-            if (n.source !== this.noiseSource && this.pos.getDistanceTo(new Vector(n.x, n.y)) <= n.loudness) out.push(this.noiseReport(n));
+            if (n.source >= 0 && this.pos.getDistanceTo(new Vector(n.x, n.y)) <= n.loudness) out.push(this.noiseReport(n));
         }
         return out;
     }
@@ -1584,14 +1585,14 @@ class Expedition {
         if (this.errors) lines.push(`Program errors: ${this.errors} (first: ${this.firstError}).`);
 
         let tip = '';
-        const stretch = this.levels.filter(l => l.depth > this.depth - (this.depth % this.rules.stationEvery || this.rules.stationEvery));
+        const stretch = this.levels.filter(l => l.depth > stationDepthBefore(this.depth));
         const thorough = stretch.length > 0 && stretch.reduce((s, l) => s + l.explored, 0) / stretch.length > 0.6;
         const carriedBulk = this.items.filter(i => !i.isEquipped).reduce((s, i) => s + i.stats.bulk, 0);
         const scansHere = this.energyUse.scan;
         const trapKill = ['Pit', 'Shock Plate'].includes(this.killer);
         if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer)) tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
         else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem') tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
-        else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0)) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth ${this.rules.cacheDepth}, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth ${this.rules.monstersFrom}.`;
+        else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0)) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth ${this.rules.gearCacheDepth}, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth ${this.rules.monstersFrom}.`;
         else if (this.ended?.reason === 'destroyed' && trapKill) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;
         else if (this.ended?.reason === 'destroyed' && !this.items.some(i => i.isEquipped && i.name === 'Armor')) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. gearUp(myData) equips it.`;
@@ -1606,7 +1607,7 @@ class Expedition {
         else if (this.errors > this.turns / 10) tip = `Many turns ended in a program error (first: ${this.firstError}). Each one wastes a tick and energy.`;
         else if (this.ended?.reason === 'stranded' && carriedBulk >= 6 && this.carriedWorth > 0) tip = `It ran flat carrying ${this.carriedWorth} worth (bulk ${carriedBulk}). Every item it carries makes each step cost more energy, until it's banked: is the loot worth carrying that far?`;
         else if (this.ended?.reason === 'stranded' && thorough) tip = 'It ran flat after exploring the last levels thoroughly. Exploring costs energy: shouldMoveOn(myData) says when to stop and head on.';
-        else if (this.wealth === 0 && this.depth > this.rules.stationEvery) tip = 'It passed a Station but banked nothing. Loot only counts once it\'s banked: bank(myData) sends it up while on a Station.';
+        else if (this.wealth === 0 && this.depth > stationDepthFrom(1)) tip = 'It passed a Station but banked nothing. Loot only counts once it\'s banked: bank(myData) sends it up while on a Station.';
         else if (this.ended?.reason === 'stranded') tip = `Depth pressure ends every expedition: on Depth ${this.depth}, each action costs ${this.drain.toFixed(1)}× as much energy as on Depth 1. To get deeper, carry less bulk and reach each Station with energy to spare.`;
         else tip = 'Try another seed, or race this robot against an earlier version of itself.';
         return { lines, tip };

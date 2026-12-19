@@ -48,7 +48,7 @@ function arm(myData) {
         if (weaker) return new Unequip(weaker.name);
         return new Equip(name);
     }
-    return gearUp(myData, ['Scanner', ...SHIELDS]);
+    return gearUp(myData, ['Scanner', 'Capacitor', ...SHIELDS]);
 }
 
 function run(myData) {

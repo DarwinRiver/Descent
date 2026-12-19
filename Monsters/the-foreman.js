@@ -1,13 +1,13 @@
 // @name The Foreman
-// @depth 10+
+// @depth 20+
 // @warden
 // @where lair
 // @bulk 7
-// @armor 30
-// @attack kinetic 2, range 1
+// @armor 60
+// @attack kinetic 4, range 1
 // @senses sight 6, hearing 8
 // @loot Warden Core, device
-// @description The Warden of Depth 10: it guards the Drop Shaft. Hit it and
+// @description The Warden of Depth 20: it guards the Drop Shaft. Hit it and
 //   it calls two Rust Mites from the walls (at most once every 80 ticks, up
 //   to 4 alive). Kill the Foreman, or the swarm? Or slip past it and down.
 //

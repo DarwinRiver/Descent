@@ -1,5 +1,5 @@
 // @name The Archivist
-// @depth 25+
+// @depth 35+
 // @warden
 // @where lair
 // @bulk 6

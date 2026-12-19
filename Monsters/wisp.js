@@ -1,5 +1,5 @@
 // @name Wisp
-// @depth 21+
+// @depth 31+
 // @bulk 5
 // @armor 8
 // @attack em 2, range 6

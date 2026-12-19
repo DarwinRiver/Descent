@@ -18,9 +18,27 @@ const TILES = [
 const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6, SHOP = 7, WATER = 8, VENT = 9, PAD = 10;
 /** The depth bands: 1 Upper Workings (1-5), 2 Flooded Vaults (6-10), 3 The Foundry (11-15), 4 Data Crypts (16-20), 5 The Deep (21+). */
 const BANDS = ['', 'Upper Workings', 'Flooded Vaults', 'The Foundry', 'Data Crypts', 'The Deep'];
-/** The band of a depth: Upper Workings 1-10, Flooded Vaults 11-15, The Foundry 16-20, Data Crypts 21-25, The Deep 26+. */
-function bandOf(depth) { return depth <= 10 ? 1 : Math.min(5, 1 + Math.ceil((depth - 10) / 5)); }
-/** The Wardens guarding the Drop Shaft on a Station level: none on Depth 5, one on Depths 10-25, two Echoes from Depth 30. */
+/** The band of a depth: Upper Workings 1-20, Flooded Vaults 21-25, The Foundry 26-30, Data Crypts 31-35, The Deep 36+. */
+function bandOf(depth) { return depth <= 20 ? 1 : Math.min(5, 1 + Math.ceil((depth - 20) / 5)); }
+/** Whether a depth has a Station: every 5th level, and the extra ones (Depth 3). */
+function isStationDepth(depth) {
+    return depth % DescentRules.stationEvery === 0 || DescentRules.extraStations.includes(depth);
+}
+/** The first Station level at or below a depth. */
+function stationDepthFrom(depth) {
+    let d = Math.max(1, depth);
+    while (!isStationDepth(d))
+        d++;
+    return d;
+}
+/** The last Station level above a depth (0 if none). */
+function stationDepthBefore(depth) {
+    let d = depth - 1;
+    while (d > 0 && !isStationDepth(d))
+        d--;
+    return d;
+}
+/** The Wardens guarding the Drop Shaft on a Station level: none above Depth 20, one on Depths 20-35, two (Echoes) from Depth 40. */
 const WARDENS = ['The Foreman', 'The Teller', 'Crucible', 'The Archivist'];
 function wardensFor(seed, depth) {
     if (depth % DescentRules.stationEvery !== 0 || depth < DescentRules.firstWardenDepth)
@@ -60,7 +78,7 @@ function shopStock(depth, random) {
     const price = (name) => Math.round(makeItem(name, depth).stats.worth * r.buyMarkup);
     const stock = [
         { name: 'Repair Kit', price: price('Repair Kit'), count: 3 },
-        { name: 'Battery Cell', price: price('Battery Cell'), count: 2 },
+        { name: 'Battery Cell', price: price('Battery Cell'), count: 4 },
     ];
     const kinds = [...GEAR, ...DEVICES].filter(k => (k.from || 1) <= depth + 2 && !stock.some(s => s.name === k.name) && k.name !== 'Keycard');
     for (let i = 0; i < r.shopRandomStock && kinds.length; i++) {
@@ -101,11 +119,11 @@ class Level {
     lair = []; // the tiles around the Drop Shaft a Warden guards
     pedestals = []; // where the Archivist moves between
     landingRoom = null;
-    cache = []; // the Depth 6 supply cache
+    cache = []; // the supply cache (Depth 5 and Depth 15)
     constructor(seed, depth) {
         this.depth = depth;
         this.size = DescentRules.mapSize;
-        this.hasStation = depth % DescentRules.stationEvery === 0;
+        this.hasStation = isStationDepth(depth);
         this.hasShop = !this.hasStation && shopDepthIn(seed, depth) === depth;
         this.band = bandOf(depth);
         this.wardens = wardensFor(seed, depth);
@@ -215,7 +233,7 @@ class Level {
         this.addHazards(rooms, random, fromLanding);
         // Loot, on open floor (never on the special tiles).
         const spots = floor.filter(p => this.tiles[p.x][p.y] === FLOOR);
-        const count = DescentRules.itemsPerLevel + Math.floor(this.depth / 2);
+        const count = Math.min(DescentRules.itemsMax, DescentRules.itemsPerLevel + Math.floor(DescentRules.itemsPerDepth * (this.depth - 1)));
         for (let i = 0; i < count && spots.length > 0; i++) {
             const k = Math.floor(random() * spots.length);
             const spot = spots.splice(k, 1)[0];
@@ -224,7 +242,9 @@ class Level {
         this.addRooms(rooms, random);
         this.addTraps(random);
         if (this.depth === DescentRules.cacheDepth)
-            this.addCache(seed);
+            this.addCache(seed, DescentRules.cacheItems);
+        if (this.depth === DescentRules.gearCacheDepth)
+            this.addCache(seed, DescentRules.gearCacheItems);
         this.mask = this.tiles.map(col => col.map(t => TILES[t].transparent));
         return true;
     }
@@ -423,7 +443,7 @@ class Level {
      * tile in the Landing's room, so a scan from the Landing shows them. It
      * has its own random numbers, so the rest of the level is as it was.
      */
-    addCache(seed) {
+    addCache(seed, names) {
         const random = mulberry32(levelSeed(seed, this.depth, 9000));
         const r = this.landingRoom;
         const spots = [];
@@ -434,8 +454,8 @@ class Level {
             }
         // Away from the Landing where the room allows: a few steps to walk.
         spots.sort((a, b) => b.getDistanceTo(this.landing) - a.getDistanceTo(this.landing));
-        const far = spots.slice(0, Math.max(DescentRules.cacheItems.length, Math.ceil(spots.length / 2)));
-        for (const name of DescentRules.cacheItems) {
+        const far = spots.slice(0, Math.max(names.length, Math.ceil(spots.length / 2)));
+        for (const name of names) {
             if (far.length === 0)
                 break;
             const p = far.splice(Math.floor(random() * far.length), 1)[0];

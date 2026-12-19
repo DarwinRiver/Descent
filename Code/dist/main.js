@@ -7,13 +7,10 @@
 const LESSONS = [
     ['lesson0-first-steps', 'Lesson 0: First steps'],
     ['lesson1-recharger', 'Lesson 1: Recharger'],
-    ['lesson2-collector', 'Lesson 2: Collector'],
-    ['lesson3-banker', 'Lesson 3: Banker'],
-    ['lesson4-budgeter', 'Lesson 4: Budgeter'],
-    ['lesson5-survivor', 'Lesson 5: Survivor'],
-    ['lesson6-quartermaster', 'Lesson 6: Quartermaster'],
-    ['lesson7-trader', 'Lesson 7: Trader'],
-    ['lesson8-warden-breaker', 'Lesson 8: Warden-breaker'],
+    ['lesson2-outfitter', 'Lesson 2: Outfitter'],
+    ['lesson3-trader', 'Lesson 3: Trader'],
+    ['lesson4-survivor', 'Lesson 4: Survivor'],
+    ['lesson5-warden-breaker', 'Lesson 5: Warden-breaker'],
 ];
 const SAMPLES = [
     ...['js', 'py'].flatMap(ext => [

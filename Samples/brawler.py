@@ -53,7 +53,7 @@ def arm(my):
             if i.isEquipped and i.name in sort:
                 return Unequip(i.name)
         return Equip(name)
-    return gear_up(my, ['Scanner'] + SHIELDS)
+    return gear_up(my, ['Scanner', 'Capacitor'] + SHIELDS)
 
 
 def run(my):

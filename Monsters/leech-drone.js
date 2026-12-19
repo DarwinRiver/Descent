@@ -1,5 +1,5 @@
 // @name Leech Drone
-// @depth 11+
+// @depth 21+
 // @bulk 6
 // @armor 12
 // @attack em 1, range 5

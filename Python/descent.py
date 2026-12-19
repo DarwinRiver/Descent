@@ -854,15 +854,15 @@ def flee(my, away_from):
     return _call('flee', js.flee, my, away_from)
 
 
-def fetch_gear(my, names=('Blaster', 'Armor', 'Kinetic Shield'), max_steps=20):
+def fetch_gear(my, names=('Capacitor', 'Blaster', 'Armor', 'Kinetic Shield'), max_steps=20):
     """Go and get gear you don't carry yet: Take it if it's on your tile, else a step towards the
     nearest one you know of (within max_steps). None when there's nothing to fetch, or no room.
-    The default names are the supply cache on Depth 2; gear_up then equips what it fetched."""
+    The default names are the supply caches on Depth 5 and Depth 15; gear_up then equips what it fetched."""
     return _call('fetch_gear', js.fetchGear, my, to_js(list(names)), max_steps)
 
 
-def gear_up(my, names=('Scanner', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield')):
-    """Equip the first of these items that you carry but haven't equipped yet (a robot can equip 4)."""
+def gear_up(my, names=('Scanner', 'Capacitor', 'Armor', 'Blaster', 'Railgun', 'Kinetic Shield')):
+    """Equip the first of these items that you carry but haven't equipped yet (a robot can equip 5)."""
     return _call('gear_up', js.gearUp, my, to_js(list(names)))
 
 
