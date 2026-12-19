@@ -36,3 +36,7 @@ function randomSeedText(random = Math.random) {
     const b = SEED_WORDS_B[Math.floor(random() * SEED_WORDS_B.length)];
     return `${a}-${b}-${100 + Math.floor(random() * 900)}`;
 }
+/** A short hash of a program's text, to tell versions apart. */
+function codeHash(code) {
+    return hashSeed(code.replace(/\s+/g, ' '));
+}

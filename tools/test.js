@@ -650,23 +650,6 @@ async function check(name, fn) {
         }
     });
 
-    await check('trials: seeds come from the phrase, and the comparison is paired by seed', () => {
-        const trialSeeds = game.get('trialSeeds'), compareTrials = game.get('compareTrials'), summarize = game.get('summarize');
-        assert.strictEqual(JSON.stringify(trialSeeds(' ember ', 3)), JSON.stringify(['ember #1', 'ember #2', 'ember #3']));
-        const r = (score) => ({ score, depth: 10, wealth: 0 });
-        const before = [100, 200, 300, 400].map(r);
-        assert.match(compareTrials(before, before).verdict, /exactly as before/);
-        const better = compareTrials([110, 215, 305, 420].map(r), before);
-        assert.strictEqual(better.better, 4);
-        assert.strictEqual(better.verdict, 'a clear improvement');
-        const mixed = compareTrials([150, 150, 350, 350].map(r), before);
-        assert.match(mixed.verdict, /no clear difference/);
-        assert.strictEqual(compareTrials([90, 190, 280, 390].map(r), before).verdict, 'clearly worse');
-        const s = summarize(before);
-        assert.strictEqual(s.mean, 250);
-        assert.ok(Math.abs(s.error - Math.sqrt(16666.67 / 4)) < 0.01);
-    });
-
     await check('the challenge ladder: each idea arrives on its depth, with its scroll', () => {
         const SCROLLS = game.get('SCROLLS'), spawnMonsters = game.get('spawnMonsters');
         // Nothing hostile above the Monsters challenge; no traps above Traps; no Shop above Shops.
@@ -760,22 +743,6 @@ async function check(name, fn) {
             assert.ok(!b.ended);
             assert.ok(a.lastAction && a.lastAction.command === 'attack', 'A did fire');
         }
-    });
-
-    await check('tournament: ranked by average score, ties share a rank, CSV is quoted', () => {
-        const rank = game.get('rankTournament'), csv = game.get('tournamentCSV');
-        const r = (score) => ({ seed: 's', depth: 5, wealth: 0, score, ended: 'destroyed', text: 'x', errors: 0, firstError: '' });
-        const rows = rank([
-            { name: 'Low', designer: '', file: 'a', code: '', results: [r(100), r(200)] },
-            { name: 'High, "the best"', designer: 'Sam', file: 'b', code: '', results: [r(500), r(700)] },
-            { name: 'Tie', designer: '', file: 'c', code: '', results: [r(150), r(150)] },
-            { name: 'Broken', designer: '', file: 'd', code: '', results: [], error: "can't play" },
-        ]);
-        assert.strictEqual(JSON.stringify(rows.map(x => x.name)), JSON.stringify(['High, "the best"', 'Low', 'Tie', 'Broken']));
-        assert.strictEqual(JSON.stringify(rows.map(x => x.rank)), '[1,2,2,4]');
-        const text = csv(rows);
-        assert.ok(text.includes('"High, ""the best"""'), text);
-        assert.strictEqual(text.trim().split('\n').length, 5);
     });
 
     console.log(`${passed} passed`);

@@ -38,3 +38,8 @@ function randomSeedText(random: () => number = Math.random): string {
     const b = SEED_WORDS_B[Math.floor(random() * SEED_WORDS_B.length)];
     return `${a}-${b}-${100 + Math.floor(random() * 900)}`;
 }
+
+/** A short hash of a program's text, to tell versions apart. */
+function codeHash(code: string): number {
+    return hashSeed(code.replace(/\s+/g, ' '));
+}

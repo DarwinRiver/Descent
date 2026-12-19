@@ -67,7 +67,7 @@ const write = process.argv.includes('--write');
     console.log(`blank image: ${blank}`);
     if (!/No Descent code strip/.test(blank)) failed++;
 
-    // The workshop: Save card downloads a card, Load file reads it back into a slot.
+    // The workshop: Save card downloads a card, Load card reads it back into a slot.
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await page.waitForSelector('.slot .card');

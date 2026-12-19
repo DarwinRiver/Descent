@@ -328,7 +328,7 @@ class Expedition {
         for (const scroll of scrollsAt(depth, this.calm)) {
             if (this.scrolls.includes(scroll.id)) continue;
             this.scrolls.push(scroll.id);
-            this.addFeed(`Found a scroll: ${scroll.title}`, 'scroll');
+            this.addFeed(`Unlocked a tutorial: ${scroll.title}`, 'scroll');
         }
     }
 
