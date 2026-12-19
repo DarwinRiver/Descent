@@ -19,7 +19,7 @@
 #     my.drain). Watch the Station levels: how much does it need to charge
 #     each time?
 #   - Its battery holds 4500, and the Stations on Depth 5 and 10 are five
-#     levels apart: where does it run flat? (my.max_energy)
+#     levels apart: where does it run flat? (my.maxEnergy)
 #   - It walks past the Capacitor lying on Depth 5. Lesson 2 takes it.
 
 from descent import *

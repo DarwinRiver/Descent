@@ -1,9 +1,9 @@
 "use strict";
 // Tutorials: the dungeon teaches as it goes.
 //
-// Every other level brings one new challenge (the ladder below), and it stays
-// in the dungeon from then on; the level after it is a chance to practise. A
-// robot arriving on a challenge's depth unlocks its tutorial, which explains
+// Each challenge arrives on its own depth (the ladder below) and stays in the
+// dungeon from then on. The first ones match the lessons: each lesson gets a
+// robot past one more of them. A robot arriving on a challenge's depth unlocks its tutorial, which explains
 // what is new and the coding techniques that handle it, in JavaScript and
 // Python. Station levels with a new Warden have a briefing tutorial too.
 // (In the code they are still called scrolls.)
@@ -231,7 +231,6 @@ const SCROLLS = [
             },
         ],
         tryThis: 'Count myData.traps on each level with and without a Sensor equipped.',
-        lesson: 'Lesson 5: Warden-breaker',
     },
     {
         id: 'heat', depth: 27, title: 'Heat', kind: 'challenge', calm: true,

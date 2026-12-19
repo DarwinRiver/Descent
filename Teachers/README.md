@@ -21,41 +21,46 @@ This folder has what you need to teach a unit with it:
 |---|---|
 | A program as a loop: the game calls `run(my)` every turn; read the situation, return one action | Lesson 0 |
 | Conditions; `None` for "not found yet"; exploring with incomplete information | Lesson 0 |
-| State in the world, not in the program: the battery, the next Station | Lesson 1 |
-| Using a library of helper functions (an API); trade-offs (loot costs energy) | Lesson 2 |
-| Priorities with `or`: each helper returns an action or `None` | Lesson 3 |
-| Arithmetic models and safety margins: "only start what you can finish" | Lesson 4 |
-| Deciding with a simulation (`duel`, `threat`); sensing (scans, noise) | Lesson 5 |
-| Resources and when to spend them; writing your own small functions | Lesson 6 |
-| Economics: selling, buying, prices; lists of wants | Lesson 7 |
-| Planning for a known opponent: reading the monster's code in the Bestiary; data in a dictionary; margins of safety | Lesson 8 |
+| State in the world, not in the program: the battery, the next Station; combining conditions with `and` | Lesson 1 |
+| Using a library of helper functions (an API); priorities with `or`: each helper returns an action or `None`; gear does nothing until it's equipped | Lesson 2 |
+| Writing your own small function; lists, a list comprehension and sorting; trade-offs (loot weighs, credits buy energy) | Lesson 3 |
+| Deciding with a simulation (`threat`); a `for` loop over what the robot has seen; sensing (scans, noise) | Lesson 4 |
+| Planning for a known opponent: reading the monster's code in the Bestiary; data in a dictionary; margins of safety | Lesson 5 |
 | Debugging from error messages, the robot's log and watching the arena | Every lesson |
 | Iterative development: predict, test, compare, keep or undo | Every lesson: the old and new versions side by side on the same seed |
 | Reading results with uncertainty (better on 3 seeds, worse on 1; one seed is only one dungeon) | Comparing versions, and the class competition |
 
-The dungeon also teaches as it goes: each time a robot first reaches a depth with something new (loot, Stations, the gear cache, monsters, Shops, Wardens, traps…), it unlocks that part of the **Tutorials** page, which explains what is new, with code in the robot's own language. The arena's feed notes each one ("Unlocked a tutorial: …"), and the Tutorials page keeps every tutorial a student's robots have unlocked.
+The lessons are a ladder. Each one is the lesson before it plus one new skill, and that skill gets the robot past exactly one gate that stops the lesson before:
+
+| Lesson | New skill | Average depth (20 seeds) | What usually ends it |
+|---|---|---|---|
+| 0 First steps | explore, find the shaft, descend | 4.8 | battery flat around Depth 4–5: it never recharges |
+| 1 Recharger | charge at Stations (Depth 3, then every 5th level) | 8.8 | flat between the Stations on 5 and 10 |
+| 2 Outfitter | find, take and equip the Capacitor (Depth 5) | 13.5 | flat between the Stations on 10 and 15 |
+| 3 Trader | Shops: sell loot, buy and use Battery Cells | 15.7 | the first monsters, on Depth 16: it doesn't fight |
+| 4 Survivor | fight or flee; the combat cache on Depth 15 | 18.6 | The Foreman, the Warden on Depth 20 |
+| 5 Warden-breaker | Wardens, shields, Repair Kits | 19.9 | past the Foreman in 14 of 20 runs; then mostly stranded on Depth 21–24 |
+
+The dungeon also teaches as it goes: each time a robot first reaches a depth with something new (Stations on 3, the Capacitor on 5, Shops on 9, the combat cache on 15, Rust Hounds on 19, the Foreman on 20, Water on 21…), it unlocks that part of the **Tutorials** page, which explains what is new, with code in the robot's own language. So each lesson unlocks the tutorial for the next gate. Tutorials unlock quietly: the arena's feed notes each one ("Unlocked a tutorial: …"), and the Tutorials page keeps every tutorial a student's robots have unlocked.
 
 Pathfinding is used (`go_to`, `find_path`) but not taught; a strong class could study `distanceMap` in `Code/src/helpers.ts` as an extension.
 
-## Pacing: about 16 periods of 50 minutes
-The lessons are in each robot slot's **Load sample…** menu, under **Lessons (Python)** and **Lessons (JavaScript)**. Every dungeon has monsters, but they don't arrive until Depth 7: the levels above are quiet, so Lessons 0–4 have room to show what their code does (loot from Depth 3, the first Station on Depth 5, the gear cache on Depth 6) before monsters end their expeditions. Lesson 5 is the first that fights back.
+## Pacing: about 12 periods of 50 minutes
+The lessons are in each robot slot's **Load sample…** menu, under **Lessons (Python)** and **Lessons (JavaScript)**. Every lesson plays the same dungeon with the same starting kit (a Scanner and a 4,500 battery); only the code differs. Monsters don't arrive until Depth 16, so the first lessons play a quiet dungeon where the battery is the challenge.
 
 | Period | Topic | Students do |
 |---|---|---|
-| 1 | The game and Lesson 0 | Launch Lesson 0 and watch it explore; read its notes. Slow the speed slider down to follow it. Note the depth where it ends, and what ends it. |
-| 2 | Lesson 1 | Recharging at Stations: watch it charge at the Depth 5 Station. TRY THIS: `Wait(10)` and `Wait(500)`. Launch Lesson 0 and Lesson 1 together on the same seed (**Add robot**): why do they end in the same place? |
-| 3 | Lesson 2 | Gear and loot: find, take and equip the Depth 6 supply cache; why carrying loot (and scanning every step) costs depth. TRY THIS: `maxSteps`. Fill in the [worksheet](worksheet.md). |
-| 4 | Lesson 3 | Banking at Stations; priorities with `or`. TRY THIS: collect on every level. |
-| 5–6 | Lesson 4 | Energy budgets and margins. TRY THIS: `MARGIN` and `COLLECT_BEFORE`, old and new side by side; then add `defend(my) or` in front of `gear_up` and watch it get past the first monsters. |
-| 7–8 | Lesson 5 | Monsters: fight or flee with `threat`; noise. Read a Sentry Turret's code in the **Bestiary**. TRY THIS: scanning less often; fetching a Railgun. |
-| 9 | Lesson 6 | Devices: Repair Kits, Battery Cells, shields. TRY THIS: Heavy Plating; using vs banking Repair Kits. |
-| 10 | Lesson 7 | Shops: selling, buying, credits. |
-| 11 | Lesson 8 | Wardens: read The Foreman's code in the Bestiary first (it guards Depth 10); shields for each Warden; a margin of safety. |
-| 12–14 | Project | Each student starts from Lesson 8 (or any lesson, or a sample such as Sneak or Brawler), sets its `@name`, makes changes and tests each one against the saved old version, and writes down why on the worksheet. |
-| 15 | Competition | Students hand in their robot cards; run the [class competition](#running-a-class-competition) on seeds they haven't seen. |
-| 16 | Final (optional) | Launch the class's top four robots together on a few new seeds, on the projector. |
+| 1 | The game and Lesson 0 | Launch Lesson 0 and watch it explore; read its notes. Slow the speed slider down to follow it. Note the depth where it ends (around 4–5), and what ends it (the battery). |
+| 2 | Lesson 1 | Recharging at Stations: watch it find and charge at the Stations on Depth 3 and 5. Launch Lesson 0 and Lesson 1 side by side on the same seed (**Add robot**). TRY THIS: `Wait(10)` and `Wait(500)`; where does it run flat now, and why? |
+| 3 | Lesson 2 | Gear: find, take and equip the Capacitor on Depth 5. TRY THIS: delete `gear_up` and watch it carry the Capacitor without using it. Fill in the [worksheet](worksheet.md). |
+| 4–5 | Lesson 3 | Shops: sell loot, buy Battery Cells, use them when low; writing a small function (`bank_loot`), lists and sorting. TRY THIS: how many Battery Cells to buy; collecting on every level; keeping the best item to bank. |
+| 6–7 | Lesson 4 | Monsters: take the combat cache on Depth 15, fight or flee with `threat`; noise. Read a Sentry Turret's code in the **Bestiary**. TRY THIS: fleeing turrets; scanning less often. Then read The Foreman's code: why does it stop this robot? |
+| 8 | Lesson 5 | Wardens: the plan for a Warden level; shields for each Warden; a margin of safety; Repair Kits. |
+| 9–11 | Project | Each student starts from Lesson 5 (or any lesson, or a sample such as Sneak or Brawler), sets its `@name`, makes changes and tests each one against the saved old version, and writes down why on the worksheet. |
+| 12 | Competition | Students hand in their robot cards; run the [class competition](#running-a-class-competition) on seeds they haven't seen. |
+| 13 | Final (optional) | Launch the class's top four robots together on a few new seeds, on the projector. |
 
-**A shorter unit (8 periods)**, for students new to programming: Lessons 0, 1, 3 and 4 (one period each), Lesson 5 (two periods), a two-period project starting from Lesson 5, then a class competition.
+**A shorter unit (7 periods)**, for students new to programming: Lessons 0, 1, 2, 3 and 4 (one period each), a one-period project starting from Lesson 4, then a class competition.
 
 ## Teaching with JavaScript instead
 Every lesson and sample comes in JavaScript too: the same robots, under **Lessons (JavaScript)** and **Samples (JavaScript)**. Each plays exactly the same moves and scores as the Python version of the same name, so the pacing and the [answer key](answer-key.md) numbers apply. The JavaScript versions call `myData` what Python calls `my`, use camelCase helper names (`goTo` for `go_to`) and write actions with `new` (`new Scan()`). The **Reference** page covers both. Python and JavaScript robots can launch side by side, or share one dungeon.
@@ -68,7 +73,7 @@ Every period has the same shape:
 3. **Predict, change, test (25 min).** For each TRY THIS: write a prediction on the worksheet, press **Save card**, then change the code. **Load card** the saved card into a second slot (**Add robot**) and **Launch** both on the same seed: the old and new versions go down identical copies of the dungeon side by side, and the results rank them by score. Any difference comes from the code, but one seed is only one dungeon: try a few seeds (any word: the same seed always makes the same dungeon) before trusting a small difference.
 4. **Exit ticket (10 min).** One sentence: what did you change, what happened (with numbers), and why do you think it happened?
 
-The [answer key](answer-key.md) gives the expected result of every TRY THIS, averaged over 20 seeds. Students try only a few seeds, so their numbers will differ; the direction (better or worse) should match where the key calls a result clear. Each robot has its own copy of the dungeon (unless **Share one dungeon** is ticked), so it plays exactly as it would alone.
+The [answer key](answer-key.md) gives the expected result of every TRY THIS, measured over 20 seeds where it can be, and says what to watch for where it can't. Students try only a few seeds, so their numbers will differ; the direction (better or worse) should match where the key calls a result clear. Each robot has its own copy of the dungeon (unless **Share one dungeon** is ticked), so it plays exactly as it would alone.
 
 ## Setting up
 - **Nothing to install.** The game runs in any up-to-date browser, including managed Chrome on Chromebooks, at https://ludocia.github.io/Descent/ .
@@ -85,7 +90,7 @@ Students hand in a **robot card** (**Save card**): a PNG trading card with the r
 ## Running a class competition
 1. Put up to four robots in the workshop: **Load card** in each slot (**Add robot** for more slots), from the students' cards.
 2. Leave **Share one dungeon** unticked, type a **Seed** students haven't seen, and **Launch**. Each robot goes down its own copy of the dungeon, side by side, so the slot order doesn't matter and the scores compare the programs alone. The results rank them by score.
-3. Run several seeds and add up each robot's scores: the same robot can reach Depth 7 on one seed and Depth 14 on the next.
+3. Run several seeds and add up each robot's scores: the same robot can reach Depth 9 on one seed and Depth 20 on the next.
 
 For a larger class, run heats of four and put the winners into a final. The same robots on the same seed always play out the same way, so you can re-run a heat to check it.
 
@@ -112,8 +117,9 @@ Descent is a modify-and-extend project, so it doesn't fit the AP CSP Create perf
 - **An error with a line number:** the code has a mistake there; the message says what, often with a hint. Common ones: a misspelled name (names are case-sensitive), wrong indenting, a missing `:` after `if` or `def`, `new Scan()` in Python (Python has no `new`).
 - **`'NoneType' object has no attribute 'x'`:** a helper found nothing and returned `None` (such as `best_item` with no item known, or `my.shaft` before the robot has seen the shaft). Check with `if best is not None:` first.
 - **The robot stands still and scans:** it has charted everything it can reach and can't find the way down, or it's waiting at a Station to charge. Watch the feed, or slow the speed down.
-- **"Stranded":** the battery ran flat between Stations. Lesson 2 strands on Depth 3–5 in about half its runs, from carrying too much and scanning every step; Lessons 3 and 4 are about putting it off.
-- **Lessons 0–4 never get much past Depth 7:** expected. Monsters arrive on Depth 7, and these lessons don't fight back. Lessons 3 and 4 carry a Blaster but never fire it, so they bump into the first monster 100 times and their program is stopped. Adding `defend(my) or` (Lesson 4's TRY THIS), or Lesson 5, fixes that.
+- **"Stranded":** the battery ran flat between Stations. That's how Lessons 0, 1 and 2 are meant to end: each runs flat at its own gate (around Depth 4–5, between 5 and 10, between 10 and 15), and the next lesson gets past it.
+- **Lesson 3 is "stopped" around Depth 16:** expected. Monsters arrive on Depth 16 and Lesson 3 doesn't fight, so it bumps into the first monster 100 times and the game stops its program. Lesson 4 fixes that.
+- **A run ends on Depth 9 or 10 whatever the lesson:** on about 3 of the 20 test seeds, those levels take unusually long to explore, and every lesson from 2 up runs flat there. Try another seed.
 - **The old and new versions swap places from seed to seed:** one seed is only one dungeon. Try more seeds before deciding.
 - **Python takes a while to start:** the first Python robot downloads the Python interpreter. Wait, or try again once the network is less busy; after that it comes from the browser's cache.
 - **The tab crashes or the page goes blank:** the computer ran out of memory. Launch fewer Python robots at once (see Setting up).

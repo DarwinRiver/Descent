@@ -8,7 +8,7 @@ Use one row per change, and change one thing at a time. Before you change anythi
 
 | # | What I changed (line and old → new) | My prediction: better, worse or the same? Why? | Depth on each seed | Score on each seed | Better on / worse on (seeds) | Keep or undo? |
 |---|---|---|---|---|---|---|
-| e.g. | *`MARGIN = 2.0` → `2.5`* | *Worse: it leaves loot behind* | *7, 9, 12* | *480, 610, 1,020* | *1 / 2* | *undo* |
+| e.g. | *Battery Cells bought: `3` → `6`* | *Better: more energy for the way down* | *16, 18, 9* | *1,024, 1,296, 324* | *1 / 0* | *try more seeds* |
 | 0 | *Nothing: the robot as it was* | | | | | |
 | 1 | | | | | | |
 | 2 | | | | | | |

@@ -2,7 +2,7 @@
 
 **The goal:** go as deep as you can and bank as much as you can. **Score = banked wealth + 4 × depth².** The expedition ends when the robot is destroyed or its battery runs flat. Loot only counts once it's sent up from a Station.
 
-**The dungeon:** each level has a **Landing** (where you arrive), a **Drop Shaft** `>` (down, never up), and every 5th level a **Station** ◆ (charge, repair, bank). From Depth 9 some levels have a **Shop** `$`. From Depth 10, each Station level has a **Warden** guarding its shaft. Monsters arrive on Depth 7; the gear cache (Blaster, Armor, Kinetic Shield) waits in the Landing room of Depth 6. You start each level knowing nothing: scan and explore to find the way.
+**The dungeon:** each level has a **Landing** (where you arrive) and a **Drop Shaft** `>` (down, never up). Depth 3 and every 5th level (5, 10, 15…) have a **Station** ◆ (charge, repair, bank). You start with a Scanner and a battery of 4,500, and every step costs more the deeper you are. A **Capacitor** (+4,000 battery) waits in the Landing room of Depth 5. From Depth 9 some levels have a **Shop** `$` (Battery Cells: +6,000 energy). A Blaster, Armor and a Kinetic Shield wait in the Landing room of Depth 15, and monsters arrive on Depth 16. From Depth 20, each Station level has a **Warden** guarding its shaft. You start each level knowing nothing: scan and explore to find the way.
 
 ## Your program
 ```python
@@ -23,7 +23,7 @@ Helpers return an action, or `None` (JavaScript: `null`) when they don't apply, 
 | `Scan()` | Charts everything in range (6 tiles). Loud |
 | `Attack(pos)` | Fires every equipped weapon that reaches. Loud |
 | `Take(name)`, `Drop(name)` | Pick up / put down an item here |
-| `Equip(name)`, `Unequip(name)` | Up to 4 items equipped |
+| `Equip(name)`, `Unequip(name)` | Up to 5 items equipped (and 8 carried) |
 | `Descend()` | On the shaft: down a level |
 | `Send(name)` | On a Station: bank an item for good |
 | `Wait(ticks)` | 1 to 500 ticks; on a Station, charges |
@@ -38,6 +38,7 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `my.depth`, `my.energy`, `my.maxEnergy` | Where you are; your battery |
 | `my.shaft`, `my.station`, `my.shop` | Where they are, or `None` until seen |
 | `my.nextStation` | Depth of the next Station to visit |
+| `my.hasStation`, `my.hasShop` | This level has a Station / a Shop |
 | `my.monsters`, `my.noises`, `my.wardens` | What you've seen and heard |
 | `my.credits`, `my.stock` | Shop money and price list |
 | `me(my).items`, `me(my).stats` | What you carry; armor, bulk… |
@@ -48,7 +49,7 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `head_down(my)` | `headDown(myData)` | Station, then shaft (explores to find them) |
 | `explore(my)` | `explore(myData)` | Scan or walk to the edge of the map |
 | `go_to(my, pos, note)` | `goTo(myData, pos, note)` | One step towards pos |
-| `fetch_gear(my)` | `fetchGear(myData)` | Walk to the Depth 6 supply cache and take it |
+| `fetch_gear(my)` | `fetchGear(myData)` | Walk to the supply cache gear you've seen (Depth 5 and 15) and take it |
 | `gear_up(my)` | `gearUp(myData)` | Equip the gear you carry |
 | `bank(my)`, `recharge(my)` | `bank`, `recharge` | On a Station: send loot; charge |
 | `best_item(my, max_steps=12)` | `bestItem(myData, { maxSteps: 12 })` | The best loot you know of, or `None` |

@@ -1,6 +1,6 @@
 # Rubric: the robot project
 
-For the project at the end of the unit (periods 12–14 in the [guide](README.md)): each student starts from a lesson (usually Lesson 8) or a sample, improves it, and hands in the robot as a robot card (**Save card**) with their [worksheets](worksheet.md).
+For the project at the end of the unit (periods 9–11 in the [guide](README.md)): each student starts from a lesson (usually Lesson 5) or a sample, improves it, and hands in the robot as a robot card (**Save card**) with their [worksheets](worksheet.md).
 
 The competition place is **not** part of the grade. One seed is only one dungeon, and even several seeds can only separate robots that differ a lot. Grade what the student controls: how they tested, what they concluded, and their code.
 
@@ -14,7 +14,7 @@ The competition place is **not** part of the grade. One seed is only one dungeon
 
 ## Notes for marking
 - **What counts as an improvement.** Better on most of several seeds, with a reason the student can point to in the arena, is strong evidence. "Better on some seeds, worse on others" is a fine, honest result: the student should say so rather than claim a win.
-- **Depth and wealth.** The score is banked wealth + 4 × depth², so depth and banked loot both count: a deep run with nothing banked and a shallower one that banks well can score about the same. A student who trades depth for wealth (or the other way) and explains the trade with numbers is reasoning well, even if the score barely moves.
+- **Depth and wealth.** The score is banked wealth + 4 × depth², so depth and banked loot both count: a deep run with nothing banked and a shallower one that banks well can score about the same. The lessons bank nothing (Lesson 3 and the lessons after it sell all their loot at Shops), so their scores are depth alone: a student who keeps and banks loot is trading depth for wealth. One who explains that trade with numbers is reasoning well, even if the score barely moves.
 - **Quick check of a robot.** Load its card in a workshop slot and launch it on a few seeds. The recap says how each expedition ended (destroyed by what, stranded where) and gives a tip, which shows at a glance what the robot gets wrong.
 - **Comparing robots fairly.** Put up to four robots in the workshop (**Load card**) and launch them side by side on several seeds the students haven't seen, adding up the scores. Robots that swap places from seed to seed are about equally good.
 - **Copied code.** The card shows the code and keeps the `@designer` field. Robots that are exact copies get exactly the same result when each is launched alone on the same seed.
