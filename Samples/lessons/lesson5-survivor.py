@@ -8,8 +8,8 @@
 # @version 1.0
 # @colour teal
 #
-# From this lesson on, robots play in a normal dungeon, with monsters and
-# traps (loading it switches the Dungeon setting back to Normal).
+# Monsters arrive on Depth 7. This lesson is the first that deals with
+# them: it fights what it can beat and runs from the rest.
 #
 # Monsters are programs too: read them in the Bestiary. Your robot only
 # knows about a monster once it has seen it (by scanning, by being hit, or

@@ -2,7 +2,7 @@
 
 **The goal:** go as deep as you can and bank as much as you can. **Score = banked wealth + 4 × depth².** The expedition ends when the robot is destroyed or its battery runs flat. Loot only counts once it's sent up from a Station.
 
-**The dungeon:** each level has a **Landing** (where you arrive), a **Drop Shaft** `>` (down, never up), and every 5th level a **Station** ◆ (charge, repair, bank). From Depth 7 some levels have a **Shop** `$`. Each Station level has a **Warden** guarding its shaft. You start each level knowing nothing: scan and explore to find the way.
+**The dungeon:** each level has a **Landing** (where you arrive), a **Drop Shaft** `>` (down, never up), and every 5th level a **Station** ◆ (charge, repair, bank). From Depth 9 some levels have a **Shop** `$`. From Depth 10, each Station level has a **Warden** guarding its shaft. Monsters arrive on Depth 7; the gear cache (Blaster, Armor, Kinetic Shield) waits in the Landing room of Depth 6. You start each level knowing nothing: scan and explore to find the way.
 
 ## Your program
 ```python
@@ -48,7 +48,7 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `head_down(my)` | `headDown(myData)` | Station, then shaft (explores to find them) |
 | `explore(my)` | `explore(myData)` | Scan or walk to the edge of the map |
 | `go_to(my, pos, note)` | `goTo(myData, pos, note)` | One step towards pos |
-| `fetch_gear(my)` | `fetchGear(myData)` | Walk to the Depth 2 supply cache and take it |
+| `fetch_gear(my)` | `fetchGear(myData)` | Walk to the Depth 6 supply cache and take it |
 | `gear_up(my)` | `gearUp(myData)` | Equip the gear you carry |
 | `bank(my)`, `recharge(my)` | `bank`, `recharge` | On a Station: send loot; charge |
 | `best_item(my, max_steps=12)` | `bestItem(myData, { maxSteps: 12 })` | The best loot you know of, or `None` |
@@ -61,10 +61,11 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `use_when_needed(my)` | `useWhenNeeded(myData)` | Repair Kit, Battery Cell, EMP when worth it |
 | `visit_shop(my, keep, wants)` | `visitShop(...)` | Sell and buy at a Shop |
 
-The full list is in the workshop: **Writing a robot: actions and helpers**. Monsters' programs are in the **Bestiary**, and every scroll your robot has found is in **Scrolls**.
+The full list is on the **Reference** page. Monsters' programs are on the **Bestiary** page, and every tutorial your robots have unlocked is on the **Tutorials** page.
 
 ## Testing a change
-1. **Run trials** on your robot before changing it.
+1. **Save card** before you change your robot.
 2. Change **one** thing.
-3. **Run trials** again on the same trial seeds: *a clear improvement*, *clearly worse*, or *no clear difference yet* (try **50 trials**).
-4. Keep it or undo it. Write it on your worksheet.
+3. **Load card** into a second slot (**Add robot**), so the old version plays beside the new one.
+4. Type a **Seed** (any word) and **Launch**: both go down the same dungeon side by side. Try a few seeds: one dungeon is mostly luck.
+5. Keep it or undo it. Write it on your worksheet.

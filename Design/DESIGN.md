@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 7 (updated with what Milestones 1–4, Shops, calm dungeons and exploring measured). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 7 (updated with what Milestones 1–4, Shops, calm dungeons and exploring measured, and with the simpler workshop that replaced trials, the class tournament and calm dungeons). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
 
 ## 1. The pitch
 
@@ -18,7 +18,7 @@ Two numbers measure an expedition, and both go on the robot's card:
 
 Both come from going deeper. Loot is worth more the deeper it's found, and there's no going back for what was left behind. The challenge is to **improve your robot's code** until it goes deeper than it did before: exploring enough to find what it needs, but not so much that the battery dies before the next Station; fighting what it can beat, and slipping past what it can't.
 
-Robots can also run **side by side**: two to four robots, each with its own copy of the same dungeon, racing to see whose code goes deepest.
+Robots can also go down **together**: two to four robots in the same dungeon, on one clock, ranked by score at the end.
 
 ## 2. Design goals
 
@@ -26,9 +26,9 @@ Robots can also run **side by side**: two to four robots, each with its own copy
 2. **Deeper is the goal, and the reward.** Depth is the score, and wealth comes from depth. Nothing pays the robot to stay where it is or to go back: explored levels are never restocked, and the shafts only go down.
 3. **Every level is a budget.** The robot has one battery charge to get from one Station to the next. How much of each level to explore, which loot is worth its weight, and when to head for the shaft are the decisions that separate good code from great code.
 4. **Monsters are programs, not dice.** Monster behaviour is deterministic code you can read. Monsters obey the same information rules as robots: they only know what they've sensed.
-5. **Seeds you can share.** Every dungeon comes from a seed: random, or typed in by the player. The same code on the same seed always plays out the same way, so a player can replay a run, share a tough seed with a friend, or race a friend's robot on it.
+5. **Seeds you can share.** Every dungeon comes from a seed: random, or typed in by the player. The same code on the same seed always plays out the same way, so a player can replay a run, share a tough seed with a friend, or launch a friend's robot beside their own on it.
 6. **Watchable.** A run should be fun to watch at 1× and quick to skip at Max. The depth gauge and the energy bar tell a spectator at a glance how much trouble the robot is in.
-7. **Teachable.** Lessons build one idea at a time, as Advolition's do, and the same Python/JavaScript parity, cards and tournament tools apply.
+7. **Teachable.** Lessons build one idea at a time, as Advolition's do, and the same Python/JavaScript parity and cards apply.
 
 ## 3. The expedition
 
@@ -40,21 +40,21 @@ A run is called an **expedition**.
           BASE  ── the vault (where banked loot is kept)
             │  Drop Shaft (down only)
             ▼
-        Depth 1 ─▶ 2 ─▶ 3 ─▶ 4 ─▶ 5 ◆   Upper Workings      ◆ Station (+ Warden)
-        Depth 6 ─▶ … ─▶ 10 ◆             Flooded Vaults
-        Depth 11 ─▶ … ─▶ 15 ◆            The Foundry
-        Depth 16 ─▶ … ─▶ 20 ◆            Data Crypts
-        Depth 21 ─▶ …  (every 5th ◆)     The Deep (endless)
+        Depth 1 ─▶ … ─▶ 5 ◆ ─▶ … ─▶ 10 ◆   Upper Workings      ◆ Station (+ Warden from 10)
+        Depth 11 ─▶ … ─▶ 15 ◆               Flooded Vaults
+        Depth 16 ─▶ … ─▶ 20 ◆               The Foundry
+        Depth 21 ─▶ … ─▶ 25 ◆               Data Crypts
+        Depth 26 ─▶ …  (every 5th ◆)        The Deep (endless)
 ```
 
-- The robot starts on the **Landing** of Depth 1, with only a Scanner (the rest of its gear waits in the Depth 2 supply cache) and a full battery (20,000 energy).
+- The robot starts on the **Landing** of Depth 1, with only a Scanner (the rest of its gear waits in the Depth 6 supply cache) and a full battery (20,000 energy).
 - Each level has one **Drop Shaft** (`>`). Standing on it, `Descend()` takes the robot to the Landing (`<`) of the next level down. **There is no way back up**: the level above is sealed.
 - Every 5th level (5, 10, 15, …) has a **Station** (`◆`).
 - The expedition ends when:
   - the robot is **destroyed** (death stops the game),
   - the robot is **stranded**: its battery hits 0 (same outcome),
   - its program stops working for good (it fails 100 turns in a row), or
-  - the **expedition clock** runs out (200,000 ticks). The clock exists so that runs, races and tournaments always finish; a robot that keeps going deeper never comes near it.
+  - the **expedition clock** runs out (200,000 ticks). The clock exists so that every launch finishes; a robot that keeps going deeper never comes near it.
 - When it ends, items in the vault are kept, and anything the robot was carrying is lost.
 
 ### 3.2 Stations
@@ -68,7 +68,7 @@ Stations are what make depth possible. The battery holds enough for one stretch 
 
 ### 3.3 Shops
 
-One level in each stretch of five has a **Shop** `$`: Depth 2, 3 or 4, then 7, 8 or 9, and so on, picked by the seed and never on a Station level. It stands in the middle of a room of its own, at least 6 steps from the Landing, and, like the Station, the robot has to find it; once seen, its price list is in `my.stock`. Standing on it:
+From Depth 9, one level in each stretch of five has a **Shop** `$`: Depth 9, then 12, 13 or 14, then 17, 18 or 19, and so on, picked by the seed and never on a Station level. It stands in the middle of a room of its own, at least 6 steps from the Landing, and, like the Station, the robot has to find it; once seen, its price list is in `my.stock`. Standing on it:
 - `Sell(item)` turns a carried item into **credits**, at half its worth;
 - `Buy(item)` buys from its price list with credits. A Shop always stocks 3 Repair Kits and 2 Battery Cells, and 4 other kinds of gear and devices (one or two of each, up to two depths deeper than it is). It charges 1.6 times an item's worth at that depth, and what it sells is never faulty or unknown.
 
@@ -128,7 +128,7 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 | Charging Pad | `=` | Yes | Yes | Recharges 2 energy per tick; holds 1,500 before it's drained |
 | Trap (hidden) | (shows as Floor) | Yes | Yes | See §5.4. Shows as `!` once detected |
 
-*As built (Milestone 5):* Water `~`, Vent `^` and Charging Pad `=` are built; the Locked Door's key is `%`. Each tile in `myData.tiles` has a `stepCost` (Water: 2), and `findPath` counts it, plus `rules.ventStepCost` (6) extra for a step onto a Vent, so routes go around Vents and through Water only when it saves time. A Vent fires every 50 ticks for 6 thermal on whatever stands on it (monsters too: a Slag Golem shrugs it off); Vents don't fire in a calm dungeon. A Charging Pad gives 2 energy a tick to a robot on it, like a small Station, until its 1,500 is used up; `myData.pads` lists the ones the robot has seen and their charge. Rubble and the Drill are not built yet.
+*As built (Milestone 5):* Water `~`, Vent `^` and Charging Pad `=` are built; the Locked Door's key is `%`. Each tile in `myData.tiles` has a `stepCost` (Water: 2), and `findPath` counts it, plus `rules.ventStepCost` (6) extra for a step onto a Vent, so routes go around Vents and through Water only when it saves time. A Vent fires every 50 ticks for 6 thermal on whatever stands on it (monsters too: a Slag Golem shrugs it off). A Charging Pad gives 2 energy a tick to a robot on it, like a small Station, until its 1,500 is used up; `myData.pads` lists the ones the robot has seen and their charge. Rubble and the Drill are not built yet.
 
 ### 4.3 Depth bands
 
@@ -142,32 +142,36 @@ Advolition's tiles all stay: Floor `.`, Wall `#`, Door `+` (walk through, can't 
 
 *As built (Milestone 5):* `myData.band` (1–5) and `myData.bandName` say which band a level is in. Flooded Vaults: three rooms a level are mostly Water (pools). The Foundry: 3 Vents plus one per 4 levels of depth, and 2 Charging Pads. Data Crypts: a vault on 90% of levels (50% above), and 2 more traps. The Deep: pools, Vents and Pads together, and every monster kind, whatever its `@depth` range says. A monster's `@depth` range now ends where it says (Rust Mites stop at Depth 6, Rust Hounds at 12, Leech Drones at 14, Slag Golems at 18), except in The Deep.
 
-*As built (challenge ladder):* the bands still set each level's treasure and how much terrain it has, but every hazard and monster now arrives with its challenge (§4.4) and stays from then on: no monster `@depth` range has an end any more. Water starts at Depth 9 (one pool a level outside the Flooded Vaults and The Deep), Vents and Pads at 15 (two Vents outside the Foundry and The Deep).
+*As built (challenge ladder):* the bands still set each level's treasure and how much terrain it has, but every hazard and monster now arrives with its challenge (§4.4) and stays from then on: no monster `@depth` range has an end any more. When monsters moved down to Depth 7, the bands moved with them: the **Upper Workings** are Depth 1–10, the **Flooded Vaults** 11–15, **The Foundry** 16–20, the **Data Crypts** 21–25 and **The Deep** 26+ (`bandOf` in `level.ts`). Water starts at Depth 11, Vents and Pads at 17 (two Vents a level outside the Foundry and The Deep).
 
-### 4.4 The challenge ladder and scrolls
+### 4.4 The challenge ladder and tutorials
 
-Every other level brings one new complexity and the coding idea that handles it; the level after it is a chance to practise. Each challenge stays in the dungeon from then on. Arriving on a challenge's depth, the robot finds a **scroll**: a short, player-readable page on what is new and the techniques that master it, with code in the robot's own language. Scrolls replace a manual read all at once.
+Every other level brings one new complexity and the coding idea that handles it; the level after it is a chance to practise. Each challenge stays in the dungeon from then on. Reaching a challenge's depth unlocks a **tutorial** (called a scroll in earlier drafts): a short, player-readable page on what is new and the techniques that master it, with code in the robot's own language. Tutorials replace a manual read all at once.
 
-| Depth | Challenge | What arrives | Techniques on the scroll |
+| Depth | Challenge | What arrives | Techniques in the tutorial |
 |---|---|---|---|
 | 1 | Exploring | Unknown levels, the Shaft | `run(myData)` and actions, `explore`, `headDown`, `goTo` |
-| 2 | Supplies (not a challenge) | The gear cache: Blaster, Armor, Kinetic Shield | `Take`, `Equip`, `fetchGear`, `gearUp` |
-| 3 | Monsters | Rust Mites, Sentry Turrets | `knownMonsters`, `threat`, `defend`/`Attack`, `gearUp` |
-| 5 | Stations | Stations, Battery Cells, Repair Kits | `bank`, `recharge`, `energyToStation`/`canAfford`, `useWhenNeeded` |
-| 5 | *Briefing:* The Foreman | The first Warden | `myData.wardens`, `m.warden`, slipping past |
-| 7 | Shops and thieves | The first Shop, Scavengers | `visitShop`, `Sell`/`Buy`, credits |
-| 9 | Water | Pools, Leech Drones, Insulated Hull, EMP | `stepCost`, `m.drain`, the Hull and EMP |
-| 10 | *Briefing:* The Teller | | counting the cost of a fight |
-| 11 | Sound | Rust Hounds, Muffler, Decoy, Mine, Sonar | `heard`, silent `Wait`, `Use` |
-| 13 | Traps | Traps, shrines, Sensor | `trapMap`/`isTrap`, the Sensor |
-| 15 | Heat | Vents, Charging Pads, Slag Golems; Crucible | `myData.pads`, `m.immune` |
-| 17 | Secrets | Vaults and Keycards, Unknown Devices, Analyzer, Mimics | `openVault`, Unknown Devices |
-| 19 | Shadows | Wisps, Archive Spiders | `lastHit`, `m.cloaked` |
-| 20 | *Briefing:* The Archivist | | patience: `Wait` |
-| 21 | Swarms | Brood Mothers, turret rooms, The Deep | priorities, `shouldMoveOn` |
-| 25 | *Briefing:* Echoes | Two Wardens a Station level | `myData.wardens` |
+| 3 | Loot | Items worth scanning for and taking | `scanWhenUseful`, `bestItem`, `pickUpHere` |
+| 5 | Stations | The first Station (unguarded), Battery Cells, Repair Kits | `bank`, `recharge`, `energyToStation`/`canAfford`, `useWhenNeeded` |
+| 6 | Supplies (not a challenge) | The gear cache in the Landing room: Blaster, Armor, Kinetic Shield | `Take`, `Equip`, `fetchGear`, `gearUp` |
+| 7 | Monsters | Rust Mites, Sentry Turrets | `knownMonsters`, `threat`, `defend`/`Attack` |
+| 9 | Shops and Scavengers | The first Shop, Scavengers, the Long-range Scanner | `visitShop`, `Sell`/`Buy`, credits |
+| 10 | *Briefing:* The Foreman | The first Warden | `myData.wardens`, `m.warden`, slipping past |
+| 11 | Water | Pools, Leech Drones, Insulated Hull, EMP | `stepCost`, `m.drain`, the Hull and EMP |
+| 13 | Sound | Rust Hounds, Muffler, Decoy, Mine, Sonar | `heard`, silent `Wait`, `Use` |
+| 15 | Traps | Hidden traps, shrines, Sensor | `trapMap`/`isTrap`, the Sensor |
+| 15 | *Briefing:* The Teller | | counting the cost of a fight; timing a dash |
+| 17 | Heat | Vents, Charging Pads, Slag Golems, the Deep Scanner | `myData.pads`, `m.immune` |
+| 19 | Secrets | Vaults and Keycards, Unknown Devices, Analyzer, Mimics | `openVault`, Unknown Devices |
+| 20 | *Briefing:* Crucible | | reading a pattern |
+| 21 | Shadows | Wisps, Archive Spiders | `lastHit`, `m.cloaked` |
+| 23 | Swarms | Brood Mothers and nests, turret rooms | priorities, `shouldMoveOn` |
+| 25 | *Briefing:* The Archivist | | patience: `Wait` |
+| 30 | *Briefing:* Echoes | Two Wardens on every Station level | `myData.wardens` |
 
-*As built:* `Code/src/scrolls.ts` holds the scrolls; the gates live in `rules.ts` (`monstersFrom`, `shopFrom`, `waterFrom`, `trapsFrom`, `shrineFrom`, `ventsFrom`, `vaultFrom`, `unknownFrom`, `turretRoomFrom`, `nestFrom`), the monsters' `@depth` lines and the items' `from` depths, and a test checks that every monster arrives on a challenge depth. `myData.scrolls` lists the ids found and `myData.challenge` names the challenge that starts on this depth. In the arena a found scroll pauses the race (untick *Pause for scrolls* to keep going, and it never pauses at Max speed or while skipping); each scroll shows once a race. The workshop's **Scrolls** section keeps every scroll your robots have found (in the browser), with the rest locked until a robot reaches their depth, in Python or JavaScript. Calm dungeons skip the monster and trap challenges and the Warden briefings.
+*As built:* `Code/src/scrolls.ts` holds the tutorials; the gates live in `rules.ts` (`monstersFrom`, `cacheDepth`, `shopFrom`, `firstWardenDepth`, `waterFrom`, `trapsFrom`, `shrineFrom`, `ventsFrom`, `vaultFrom`, `unknownFrom`, `turretRoomFrom`, `nestFrom`), the monsters' `@depth` lines and the items' `from` depths, and a test checks that every monster arrives on a challenge depth. `myData.scrolls` lists the ids of the tutorials unlocked so far and `myData.challenge` names the challenge that starts on this depth. A tutorial unlocks when one of the player's robots reaches its depth: the arena's feed notes it ("Unlocked a tutorial: …") and the arena carries on. The **Tutorials** page keeps every tutorial unlocked so far (in the browser), with the rest locked, in Python or JavaScript. (Scrolls used to pop up and pause the race the first time; tutorials don't.)
+
+*History:* the first ladder put the gear cache on Depth 2, monsters on Depth 3, Stations and the Foreman on Depth 5, Shops on 7 and Water on 9, so the lessons without monsters had to play in calm dungeons (§11). Moving monsters to Depth 7, after a Loot challenge, the first Station (now unguarded) and the gear cache, gave the early lessons a quiet stretch of their own in the normal dungeon, and calm dungeons were removed.
 
 ### 4.5 Loot by depth
 
@@ -206,7 +210,7 @@ The engine runs monster programs for every monster on the robot's current level 
 
 *As built (Milestone 3):* monster programs are trusted code from this repository, so they run in the page rather than in a worker: each monster gets its own copy of its program (its own variables) and its own seeded `Math.random`. Monsters and the robot share one clock: before each robot turn, every monster whose turn comes first plays. A library of monster helpers (`goTo`, `wander`, `fleeFrom`, `canShoot`, `friends`, `loudestNoise`, …) keeps the programs short enough to read in the Bestiary. Header fields also include `@pack` (how many appear together), `@weight` (how often the kind is picked) and `@moves never` (shown to robots as `stationary`). Each level has 1 + depth ÷ 3 groups of monsters (at most 8), none within 8 steps of the Landing.
 
-The **Bestiary** (a workshop panel) lists every monster the robot has met on any of your expeditions, with its stats, the depths it appears at, and **its full source code**. Reading the Rust Hound's code and noticing that it gives up after losing the trail for 200 ticks is exactly the kind of insight Descent rewards.
+The **Bestiary** (a page of its own, in the header menu) lists every monster the robot has met on any of your expeditions, with its stats, the depths it appears at, and **its full source code**. Reading the Rust Hound's code and noticing that it gives up after losing the trail for 200 ticks is exactly the kind of insight Descent rewards.
 
 ### 5.2 The roster
 
@@ -295,13 +299,13 @@ A Warden always drops a **Warden Core** (treasure, worth 150 × the depth band) 
 
 | Warden | Depth | Bulk | Armor | Attack | What it does |
 |---|---|---|---|---|---|
-| The Foreman | 5 | 7 | 30 | Kinetic 2 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights within 5 steps of the shaft |
-| The Teller | 10 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Fires in volleys of 3, then counts for 4 turns (about 32 ticks) without shooting. Never leaves its vault |
-| Crucible | 15 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn |
-| The Archivist | 20 | 6 | 60 | EM 3, range 6 | Cloaked. Teleports between three pedestals every 4 turns, and when hit |
-| Echoes | 25, 30, … | | | | Two of the four, picked by the seed, 5% stronger per level below their first depth |
+| The Foreman | 10 | 7 | 30 | Kinetic 2 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights within 5 steps of the shaft |
+| The Teller | 15 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Fires in volleys of 3, then counts for 4 turns (about 32 ticks) without shooting. Never leaves its vault |
+| Crucible | 20 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn |
+| The Archivist | 25 | 6 | 60 | EM 3, range 6 | Cloaked. Teleports between three pedestals every 4 turns, and when hit |
+| Echoes | 30, 35, … | | | | Two of the four, picked by the seed, 5% stronger per level below their first depth |
 
-The first version of the Foreman (bulk 6, armor 45, Kinetic 3, calls every 60 ticks) ended a third of the lesson robots' runs on Depth 5, so it was made slower and weaker. Robots learn who guards a level from `myData.wardens`, and each Warden's `myData.monsters` entry has `warden: true`. Beaten Wardens are listed in the recap.
+Since the challenge ladder moved monsters to Depth 7, the first Station (Depth 5) is unguarded and each Warden guards the Station level after the one it was first built for: the Foreman Depth 10, the Teller 15, Crucible 20, the Archivist 25, and two Echoes on every Station level from 30 (`firstWardenDepth`). The first version of the Foreman (bulk 6, armor 45, Kinetic 3, calls every 60 ticks) ended a third of the lesson robots' runs on Depth 5, so it was made slower and weaker. Robots learn who guards a level from `myData.wardens`, and each Warden's `myData.monsters` entry has `warden: true`. Beaten Wardens are listed in the recap.
 
 ### 5.6 Dungeon Master mode (later)
 
@@ -395,8 +399,8 @@ Combat uses Advolition's rules unchanged (§ "Fighting" in its README): per-elem
 
 - **Range and energy.** Each weapon has a range (Blaster 8, Railgun 12, Ion Gun 6; distances are straight-line) and an energy cost per shot (2, 4, 1). `Attack(target)` fires every equipped weapon that reaches the target, and only those cost energy; beyond every weapon's range it fails with `out of range`. A shot needs a clear line. A Railgun shot goes on through its target to the next monster in line.
 - **Being shot reveals the shooter.** A robot always learns where a shot came from (`my.lastHit`), and the shooter appears in `my.monsters`. Monsters learn the same.
-- **Robots start with only a Scanner** (equipped). *As built (gear):* the Blaster, Armor and Kinetic Shield lie in a supply cache in the Landing room of Depth 2, a level before monsters arrive. A robot must find (Scan), take and equip them (`fetch_gear`, `gear_up`); one that skips the cache meets monsters unarmed, and its end-of-run tip says so. The Depth 2 Supplies scroll teaches this, and so does Lesson 2. Lessons 3 and 4 leave the gear in calm dungeons, where it is only weight.
-- *As built (playtest fixes, after the gear change):* robots that dropped their Scanner went 0.5–1.4 levels deeper, because a robot without one still felt the 8 tiles around it after every step, and the helpers path through unknown tiles: it groped its way down without paying for scans or the Scanner's 3 bulk. Sensing the tiles around the robot is now the Scanner's job: without one equipped, the robot learns a tile only by bumping into it. The Scanner can still be unequipped, dropped or sold, and two better ones (Long-range Scanner, range 9, from Depth 7; Deep Scanner, range 12, from Depth 13) are found as loot and in Shops; `gear_up` equips the best one carried. `goTo` only ever returns one `Move` (one step; the program decides again every turn). Robots used to walk into a Rust Mite thousands of times until the battery ran flat: now 100 bumps into monsters in a row stop the program, like 100 failed actions, and the tip names the monster and suggests `defend` or `Attack`. `canHit` counts unseen tiles as possible walls. Station repair carries leftover ticks over, so short actions repair too. A shared dungeon has a supply cache for every robot. `gear_up` unequips a lower-priority item to make room. Python players see Python names in scrolls and end-of-run tips.
+- **Robots start with only a Scanner** (equipped). *As built (gear):* the Blaster, Armor and Kinetic Shield lie in a supply cache in the Landing room of Depth 6, a level before monsters arrive (it was on Depth 2 until the ladder moved). A robot must find (Scan), take and equip them (`fetch_gear`, `gear_up`); one that skips the cache meets monsters unarmed, and its end-of-run tip says so. The Depth 6 Supplies tutorial teaches this, and so does Lesson 2; Lessons 3 and 4 fetch the gear too.
+- *As built (playtest fixes, after the gear change):* robots that dropped their Scanner went 0.5–1.4 levels deeper, because a robot without one still felt the 8 tiles around it after every step, and the helpers path through unknown tiles: it groped its way down without paying for scans or the Scanner's 3 bulk. Sensing the tiles around the robot is now the Scanner's job: without one equipped, the robot learns a tile only by bumping into it. The Scanner can still be unequipped, dropped or sold, and two better ones (Long-range Scanner, range 9, from Depth 9; Deep Scanner, range 12, from Depth 17) are found as loot and in Shops; `gear_up` equips the best one carried. `goTo` only ever returns one `Move` (one step; the program decides again every turn). Robots used to walk into a Rust Mite thousands of times until the battery ran flat: now 100 bumps into monsters in a row stop the program, like 100 failed actions, and the tip names the monster and suggests `defend` or `Attack`. `canHit` counts unseen tiles as possible walls. Station repair carries leftover ticks over, so short actions repair too. A shared dungeon has a supply cache for every robot. `gear_up` unequips a lower-priority item to make room. Python players see Python names in tutorials and end-of-run tips.
 - **Destroyed means destroyed.** When the robot's armor runs out and damage gets through, the expedition ends. There is no respawn.
 - **Monster drops.** A destroyed monster drops what it carried plus its `@loot`.
 - **Repair** happens on Stations and with Repair Kits, and nowhere else.
@@ -473,7 +477,7 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | Step | What it does |
 |---|---|
 | `gear_up(my)` | Equips the Scanner, Armor, Blaster, Railgun and Kinetic Shield, if carried and not equipped |
-| `fetch_gear(my)` | Goes to and takes the Depth 2 cache gear it has seen and doesn't carry yet |
+| `fetch_gear(my)` | Goes to and takes the Depth 6 cache gear it has seen and doesn't carry yet |
 | `scan_when_useful(my, min_unseen=4)` | Scans if the robot hasn't scanned from here and enough unseen ground is in range |
 | `bank(my)` | On a Station with loot: `Send`s it, one item a turn |
 | `recharge(my, up_to=None)` | On a Station below `up_to` energy (default: full): `Wait`s to charge |
@@ -567,7 +571,7 @@ The **expedition recap** after every run tells the story, in the spirit of Advol
 Every expedition is generated from a **seed**.
 - **Random** is the default: every launch is a new dungeon.
 - **Typed in**: any word, phrase or number, such as `ember-falls` or `42`. The same seed always makes the same dungeon, on any computer.
-- The arena and the recap always show the seed, with a **Copy link** button (the page address with `?seed=ember-falls`), so a player can share a dungeon, replay a run, or race a friend on it.
+- The arena and the recap always show the seed, with a **Copy link** button (the page address with `?seed=ember-falls`), so a player can share a dungeon, replay a run, or go down it with a friend's robot.
 
 Each level is generated from the seed and its depth alone, so it doesn't change when the robot's code does. That's what makes comparing two versions of a robot on the same seed fair.
 
@@ -576,32 +580,25 @@ Each level is generated from the seed and its depth alone, so it doesn't change 
 | Mode | Robots | Dungeon | Use |
 |---|---|---|---|
 | **Expedition** | 1 | One seed | The main game |
-| **Race** | 2–4 | Each robot gets **its own copy** of the same seed's dungeon, side by side. They can't meet or interfere; the race is purely whose code goes deeper and banks more | Comparing robots, playing with friends, comparing two versions of your own robot |
-| **Shared dungeon** | 2–4 | All robots in **one** dungeon at once: they compete for the same loot and shafts, and can fight each other with Advolition's rules (bounty, no friendly-fire setting for a team variant) | Advolition-style head-to-head play, deeper |
-| **Trials** | 1 | 10 (or 50) seeds made from one seed phrase (random unless you type one), kept fixed while you compare versions | Testing a change fairly; the classroom |
-| **Class tournament** | Many | Every robot on the same seed set | Ranking a class |
+| **Together** | 2–4 | All robots in **one** dungeon at once, on one clock: they compete for the same loot, Shops and shafts, and the results rank them by score | Comparing two versions of your own robot, playing with friends, a class competition |
 
-Any of these can be played in a **calm dungeon**: the same levels and loot, with no monsters and no traps. It's for the first lessons, whose ideas (Stations, loot, banking, budgeting energy) only show when nothing attacks the robot. It's a setting beside the seed (`?dungeon=calm` in a link, `myData.calm` for the robot), a lesson's `@dungeon calm` line picks it when the lesson is loaded, and trial results are kept apart for calm and normal dungeons.
+There's no setting to choose between them: one robot plays alone, and two or more always go down the same dungeon together. Every dungeon has its monsters and traps at their depths.
 
 There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
 
-*As built (Milestone 6):* **Play: Race or Shared** sits under the robots (`?mode=shared` in a link). A `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots; a solo expedition or a robot in a race has a World of its own, so they play exactly as before. In a shared World the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`), and hear each other's noises. For now robots can't shoot each other: their shots pass over other robots. A destroyed or stranded robot's carried loot stays on its tile, for anyone to take.
+*As built (Milestone 6):* a `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots. In a World with several robots, the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`, `myData.shared`), and hear each other's noises. Robots can't shoot each other: their shots pass over other robots. A destroyed or stranded robot's carried loot stays on its tile, for anyone to take.
 
-### 11.1 Race view
+*History:* until the workshop was simplified, there were more modes. **Race** gave each robot its own copy of the seed's dungeon, side by side, and **Play: Race or Shared** chose between that and a shared dungeon. **Trials** (Advolition's Test against) ran a robot on 10 or 50 seeds made from a trial phrase and compared it seed by seed with its previous version ("a clear improvement", "clearly worse", "no clear difference yet"), with **Watch** to replay a seed. The **Class tournament** ran every robot loaded from files or cards on 10, 25 or 50 seeds and ranked them by average score ± its uncertainty, with CSV downloads. And any of these could be played in a **calm dungeon**, with no monsters or traps, for Lessons 0–4. All of them were removed to keep the workshop small: the challenge ladder (§4.4) gives the early lessons a quiet stretch in the normal dungeon, and a robot is compared with its old version, or with classmates' robots, by launching them together on the same seed (§11.2).
 
-The arena shows each robot's dungeon side by side, each with its own depth gauge and energy bar, and a shared leaderboard above (depth, wealth, score, status). Robots that are destroyed or stranded stay on screen, greyed, with how they ended. The race finishes when the last robot's expedition ends, or the clock runs out.
+### 11.1 The arena
 
-### 11.2 Trials
+The arena shows the dungeon as the robots know it, with a depth gauge and energy bar for each, and a leaderboard above (depth, wealth, score, status). Robots that are destroyed or stranded stay on the leaderboard with how they ended. The launch finishes when the last robot's expedition ends, or the clock runs out, and the results rank the robots by score, with a recap and a tip for each.
 
-Advolition's **Test against** becomes **Run trials**: 10 expeditions on the trial seeds, with the average score ± its uncertainty, average depth and wealth, how each one ended, and the seed-by-seed comparison with your previous version ("better on 7 of 10 seeds, a clear improvement"). **Run 50 trials** settles small differences.
+### 11.2 Comparing versions, and class competitions
 
-*As built (Milestone 2):* the trial seeds are made from a **trial phrase** (`phrase #1` to `phrase #10`), chosen at random the first time and kept until the player changes it, so every version of a robot is compared on the same dungeons. Each robot's latest run and the version before it are kept in the browser for each phrase. The verdict is paired by seed: "a clear improvement" when the average change is more than twice its standard error, "clearly worse" the other way, otherwise "no clear difference yet: run 50 trials". **Watch** on any row replays that seed in the arena. Ten trials take about 10 seconds, three expeditions at a time; a Python robot keeps Python loaded between them.
+To test a change, a player presses **Save card** before changing the robot, loads that card into a second slot (**Load card**), and launches both on the same seed: the old and new versions go down the same dungeon side by side. A seed is any word, and the same seed always makes the same dungeon, so trying a few seeds is the way to tell a real improvement from luck. (Two robots in one dungeon compete for its loot, so each plays a little differently than it would alone.)
 
-### 11.3 Class tournament
-
-The tournament page runs every loaded robot on the same seed set (a teacher types the seed phrase, so it can be re-run) and ranks them by average Descent score, with depth and wealth columns, how expeditions ended, and program errors, with the same CSV exports.
-
-*As built (Milestone 6):* the **Class tournament** section of the workshop. Robots come from files (`.py`, `.js`) or robot cards, many at once, or from the workshop's slots; duplicates (the same code) are skipped, and the list is kept in the browser. 10, 25 or 50 seeds from the phrase, in normal or calm dungeons (the Dungeon setting); each robot plays them as a trial does (three at a time), one robot after another. The ranking shows the average score ± its uncertainty (robots with the same average share a rank), depth, banked wealth, endings and program errors with the first one, and exports as CSV (the ranking, or every expedition).
+For a class competition, a teacher puts up to four students' robots in the workshop (**Load card**) and launches them together on a seed the students haven't seen, then runs several seeds and adds up the scores, since one dungeon is mostly luck.
 
 ## 12. Watching an expedition
 
@@ -609,13 +606,13 @@ The tournament page runs every loaded robot on the same seed set (a teacher type
 - **The depth gauge**, down the side: every level reached, with Stations marked, and the robot's position.
 - **The robot panel**: energy bar with a marker for `energy_to_station` (when the bar's end gets close to the marker, the robot is cutting it fine), armor, load and speed, carried worth, vault, equipment, and its log.
 - **The feed**: new depths, banks, finds over 100 worth, kills, near misses ("Reached the Station with 140 energy to spare"), and how it ended.
-- **Pause**, **Speed** (1× to Max) and **Skip to next level**.
+- **Pause**, **Speed** (0.05× to 200×, and Max) and **Skip to next level**.
 
 ## 13. Cards
 
-Robot cards work as in Advolition (same format, so the same encoder and decoder): the back carries the complete code. Descent cards add a **record line** on the front: the robot's best result and the seed it was on, such as `Depth 14 · 3,120 banked · seed ember-falls`. Because the seed and the code are both on the card, anyone can load it and replay the exact run, or race it.
+Robot cards work as in Advolition (same format, so the same encoder and decoder): the back carries the complete code. Descent cards add a **record line** on the front: the robot's best result and the seed it was on, such as `Depth 14 · 3,120 banked · seed ember-falls`. Because the seed and the code are both on the card, anyone can load it and replay the exact run, or launch their own robot beside it.
 
-*As built (Cards):* `cards.ts` is Advolition's, with Descent's own header in the strip (`DSC` instead of `ADV`), so each game recognises the other's cards: an Advolition card loaded in Descent is refused with a message saying where it plays. Each slot in the workshop has **Save card**, which downloads the card as a PNG, and **Load file** reads card images (PNG or JPEG, resized, or the back alone) as well as `.py` and `.js` files. The front shows the robot's `@name`, its portrait, traits (its `@traits`, or guessed from the helpers it uses: Trader, Vault Breaker, Quartermaster, Fighter, Banker, Collector, Recharger, Explorer, Delver), its `@description`, `@designer` and `@version`, and the record line: the best expedition, by score, this exact code has played in the arena or in Trials in this browser (editing the code starts a new record). The record line says *(calm)* for a calm dungeon. Sample cards for the lessons and sample robots are in `Samples/cards`; they have no record line, since they haven't played yet. `node tools/cards-test.js` checks every sample round trip (PNG, JPEG, half size, back only) and Save card / Load file in the workshop.
+*As built (Cards):* `cards.ts` is Advolition's, with Descent's own header in the strip (`DSC` instead of `ADV`), so each game recognises the other's cards: an Advolition card loaded in Descent is refused with a message saying where it plays. Each slot in the workshop has **Save card**, which downloads the card as a PNG, and **Load card**, which reads card images (PNG or JPEG, resized, or the back alone). Cards are how students hand in work (the **Save file** and **Load file** buttons for `.py` and `.js` files were removed with the workshop's other extras). The front shows the robot's `@name`, its portrait, traits (its `@traits`, or guessed from the helpers it uses: Trader, Vault Breaker, Quartermaster, Fighter, Banker, Collector, Recharger, Explorer, Delver), its `@description`, `@designer` and `@version`, and the record line: the best expedition, by score, this exact code has played in the arena in this browser (editing the code starts a new record). Cards saved when calm dungeons existed may say *(calm)* on the record line. Sample cards for the lessons and sample robots are in `Samples/cards`; they have no record line, since they haven't played yet. `node tools/cards-test.js` checks every sample round trip (PNG, JPEG, half size, back only) and Save card / Load card in the workshop.
 
 ## 14. Lessons
 
@@ -645,7 +642,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack follows Advolition's
 | 3. Banker | 21.0 (15–25) | 1,633 | 6,158 |
 | 4. Budgeter | 30.1 (24–35) | 3,611 | 12,801 |
 
-*As built (calm dungeons, after the first playtest):* with monsters, Lessons 0–4 were all destroyed within a few levels, so none of their ideas showed in the results (Lesson 1 matched Lesson 0 seed for seed, and Lesson 4 almost never banked anything). They now play in a calm dungeon (§11), which brings back the progression of the table above. On the same 20 seeds, calm: Lesson 0 Depth 12.3 (score 1,518), Lesson 1 30.1 (9,191), Lesson 2 8.0 (679), Lesson 3 20.1 with 1,538 banked (5,756), Lesson 4 27.9 with 3,168 banked (11,160). Lesson 4's TRY THIS ends by switching to a normal dungeon, which leads into Lesson 5.
+*As built (calm dungeons, after the first playtest):* with monsters, Lessons 0–4 were all destroyed within a few levels, so none of their ideas showed in the results (Lesson 1 matched Lesson 0 seed for seed, and Lesson 4 almost never banked anything). They now play in a calm dungeon (§11), which brings back the progression of the table above. On the same 20 seeds, calm: Lesson 0 Depth 12.3 (score 1,518), Lesson 1 30.1 (9,191), Lesson 2 8.0 (679), Lesson 3 20.1 with 1,538 banked (5,756), Lesson 4 27.9 with 3,168 banked (11,160). Lesson 4's TRY THIS ended by switching to a normal dungeon, which led into Lesson 5. (Calm dungeons were removed later, when monsters moved to Depth 7: see *As built (the quiet stretch)* below.)
 
 *As built (exploring):* with no survey plate, Lessons 0 and 1 explore (`explore(my)`) until they've seen the shaft or the Station, and every other lesson does through `head_down`. On 20 seeds, Lessons 0–4 in a calm dungeon: Lesson 0 Depth 9.9 (999), Lesson 1 19.9 (4,036), Lesson 2 6.3 (437), Lesson 3 16.4 with 1,079 banked (3,861), Lesson 4 18.6 with 1,837 banked (5,407). In a normal dungeon: Lesson 5 6.3 (550), Lesson 6 7.1 (626), Lesson 7 8.2 (844).
 
@@ -714,6 +711,22 @@ The Teller was the hardest wall: without an EM Shield its bolts in Water slow a 
 | Sneak | 10.1 | 1,318 | 8 of 14 | 3 |
 | Brawler | 9.0 | 1,102 | 6 of 9 | 0 |
 
+*As built (the quiet stretch):* when the challenge ladder moved monsters to Depth 7 (§4.4) and calm dungeons were removed, Lessons 0–4 began playing the normal dungeon, which is quiet until Depth 7, and Lessons 3 and 4 began fetching the gear cache (`fetchGear`). On 20 seeds (`trial-1` to `trial-20`), score = banked + 4 × depth²:
+
+| Lesson | Average depth | Average banked | Average score | How runs end |
+|---|---|---|---|---|
+| 0. First steps | 7.1 | 0 | 202 | All on Depth 7–8, destroyed by Sentry Turrets or Rust Mites |
+| 1. Recharger | 7.1 | 0 | 202 | The same as Lesson 0: monsters end it before energy matters (it charges at the Depth 5 Station) |
+| 2. Collector | 6.2 | 0 | 162 | Half stranded on Depth 3–5, carrying too much and scanning every step; the rest at the first monsters |
+| 3. Banker | 7.3 | 284 | 496 | All 20 "program stopped": it carries gear but never shoots, so it bumps into the first monster 100 times |
+| 4. Budgeter | 7.3 | 313 | 525 | The same as Lesson 3; its TRY THIS adds `defend(my) or` in front of `gear_up` |
+| 5. Survivor | 12.6 | 687 | 1,340 | |
+| 6. Quartermaster | 12.5 | 286 | 951 | |
+| 7. Trader | 12.1 | 289 | 910 | |
+| 8. Warden-breaker | 11.8 | 261 | 863 | |
+
+Lessons 0–4 no longer show depth pressure on their own (they all meet the monsters on Depth 7 before the battery matters), but each shows its idea on the way down: Lesson 1 charges at the Depth 5 Station, Lesson 2 strands from carrying, Lessons 3 and 4 bank. With `defend(my) or` added, Lesson 4 reaches Depth 12.9 and scores 1,478, which leads into Lesson 5.
+
 ## 15. Building it from Advolition
 
 | Advolition | In Descent |
@@ -725,7 +738,7 @@ The Teller was the hardest wall: without an EM Shield its bolts in Water slow a 
 | `helpers.ts`, `Python/advolition.py` | Become the `descent` helpers: the path and map helpers carry over, plus §8.4 and §8.5. `Python/descent.py` keeps Advolition's data wrappers and `Pos`, and calls the JavaScript helpers for everything else, so a Python robot plays exactly as its JavaScript twin (`node tools/pyparity.js` checks that, turn by turn) |
 | `sandbox.ts` | The same worker sandbox (locked down, seeded `Math.random`, time limit) for robots. Monsters run in one trusted worker |
 | `cards.ts` | Carried over, with Descent's strip header, fields, traits and the record line |
-| `tournament.ts`, `workshop.ts` | Carried over in later milestones |
+| `tournament.ts`, `workshop.ts` | The workshop was carried over in later milestones; the tournament was too, then removed (§11) |
 
 ### 15.1 Milestones
 
@@ -738,11 +751,12 @@ The Teller was the hardest wall: without an EM Shield its bolts in Water slow a 
    **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena pauses to show them; the workshop's Scrolls library.
 6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see and hear each other, loot left where a robot falls; robots can't shoot each other), `otherRobots`; the class tournament with CSV exports. (*Cards with records: done early.*)
 7. **Teaching.** *(Done.)* Lesson 8 (Warden-breaker), two samples (Sneak, which avoids fights, and Brawler, which hunts monsters), a **Save file** button, and the teacher pack in `Teachers/` (guide, rubric, answer key with measured results for every TRY THIS, worksheet, reference card, Python primer), modelled on Advolition's. Measuring the answer key showed several TRY THIS items that couldn't be seen with the lesson as written (Rust Hounds, Sensors, Decoys and vaults lie deeper than Lessons 5–7 usually go; `maxSteps: 30` never changes anything, because a robot only knows the loot it has scanned): those items were rewritten.
+   **A simpler workshop.** *(Done, after 7.)* Removed the Dungeon setting and calm dungeons, Play: Race or Shared, Run trials, the class tournament, New seed, Load file, Save file and Remove. Each slot has **Load sample…**, **Load card**, **Save card** and a code editor with line numbers and syntax colours; below the slots, **Add robot** (up to 4), **Seed** and **Launch**. Two or more robots always share one dungeon. Monsters moved to Depth 7 (§4.4), Scrolls became Tutorials, and the Tutorials, Bestiary and Reference became pages of their own in the header menu.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
 ## 16. Balance targets
 
-*As built (balance pass, after the playtests):* the score is **banked wealth + 4 × depth²** (it was 10 × depth², and banked wealth was only 10–15% of a strong robot's score, so diving and dying always won); loot gains worth faster with depth (0.5 per level, was 0.3); depth pressure is 0.05 a level (was 0.1); the Sentry Turret takes a turn every 10 ticks (was 7), so a robot that steps aside between its look and its shot is missed, as its description says (turrets had done 46% of all armor damage); Lessons 6–8 and Delver no longer flee a turret, which only walked them back into its range. The race pauses only for scrolls the player hasn't read before, and the tournament ranking updates as each expedition ends.
+*As built (balance pass, after the playtests):* the score is **banked wealth + 4 × depth²** (it was 10 × depth², and banked wealth was only 10–15% of a strong robot's score, so diving and dying always won); loot gains worth faster with depth (0.5 per level, was 0.3); depth pressure is 0.05 a level (was 0.1); the Sentry Turret takes a turn every 10 ticks (was 7), so a robot that steps aside between its look and its shot is missed, as its description says (turrets had done 46% of all armor damage); Lessons 6–8 and Delver no longer flee a turret, which only walked them back into its range. The race pauses only for scrolls the player hasn't read before, and the tournament ranking updates as each expedition ends (the tournament was later removed, §11).
 
 Measured in Milestone 1 (no monsters), on 20 seeds (`node tools/run.js Samples/delver.js`):
 

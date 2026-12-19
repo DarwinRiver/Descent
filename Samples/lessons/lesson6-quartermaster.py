@@ -11,7 +11,7 @@
 # Devices are items too. Passive ones (Sensor, Capacitor, Cargo Rack, Servo
 # Pack, Muffler, Analyzer) work while equipped. The rest are used:
 #   Use('Repair Kit')            60 armor back, anywhere
-#   Use('Battery Cell')          2,500 energy, anywhere
+#   Use('Battery Cell')          6,000 energy, anywhere
 #   Use('Keycard', door)         opens a Locked Door: a vault is behind it
 #   Use('Decoy', pos)            a loud noise over there (monsters go to look)
 #   Use('Mine'), Use('Sonar'), Use('EMP Charge'), Use('Grapple', pos)
