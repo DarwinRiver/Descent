@@ -6,9 +6,6 @@
 # @designer Descent lessons
 # @version 1.0
 # @colour vermilion
-# @dungeon calm
-#
-# It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 #
 # The robot can estimate its energy before it spends it:
 #   energy_to_station(my)  about how much it takes to reach the next Station
@@ -26,16 +23,12 @@
 # it heads straight down.
 #
 # TRY THIS
-#   - MARGIN = 1.5 or 2.5: braver, or more careful? Run trials for each and
+#   - MARGIN = 1.5 or 2.5: braver, or more careful? Race each version and
 #     compare.
 #   - COLLECT_BEFORE = 1 also collects on the level above each Station.
-#   - Switch the Dungeon to Normal and race it again: monsters end most
-#     of its expeditions within a few levels. Add fetch_gear(my) after
-#     gear_up(my) (Lesson 2) so it arms itself on Depth 2, and defend(my) or
-#     in front so it shoots back: how much deeper now? (Armed but never
-#     shooting, it walks into the first monster in its way until its
-#     program is stopped.) Lesson 5 deals with monsters properly. (In a calm dungeon the
-#     gear is just weight, so this lesson leaves it.)
+#   - Monsters end most of its expeditions a few levels after Depth 7.
+#     Add defend(my) or in front of gear_up (Lesson 5) so it shoots
+#     back: how much deeper now?
 
 from descent import *
 
@@ -45,7 +38,7 @@ COLLECT_BEFORE = 0   # also collect this many levels above a Station
 
 
 def run(my):
-    action = gear_up(my) or bank(my) or recharge(my)
+    action = gear_up(my) or fetch_gear(my) or bank(my) or recharge(my)
     if action:
         return action
 

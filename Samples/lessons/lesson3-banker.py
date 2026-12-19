@@ -6,9 +6,6 @@
 # @designer Descent lessons
 # @version 1.0
 # @colour violet
-# @dungeon calm
-#
-# It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 #
 # Standing on a Station, Send(name) sends an item up the cargo lift to the
 # robot's vault. Banked loot counts for the score even if the robot is lost
@@ -37,7 +34,7 @@ from descent import *
 
 
 def run(my):
-    action = gear_up(my) or bank(my) or recharge(my)
+    action = gear_up(my) or fetch_gear(my) or bank(my) or recharge(my)
     if action:
         return action
 

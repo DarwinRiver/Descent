@@ -1,5 +1,5 @@
 // @name Mimic
-// @depth 17+
+// @depth 19+
 // @bulk 5
 // @armor 30
 // @attack kinetic 4, range 1

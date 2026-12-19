@@ -1,5 +1,5 @@
 // @name The Foreman
-// @depth 5+
+// @depth 10+
 // @warden
 // @where lair
 // @bulk 7

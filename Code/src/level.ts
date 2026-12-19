@@ -26,13 +26,14 @@ const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED
 
 /** The depth bands: 1 Upper Workings (1-5), 2 Flooded Vaults (6-10), 3 The Foundry (11-15), 4 Data Crypts (16-20), 5 The Deep (21+). */
 const BANDS = ['', 'Upper Workings', 'Flooded Vaults', 'The Foundry', 'Data Crypts', 'The Deep'];
-function bandOf(depth: number): number { return Math.min(5, Math.max(1, Math.ceil(depth / 5))); }
+/** The band of a depth: Upper Workings 1-10, Flooded Vaults 11-15, The Foundry 16-20, Data Crypts 21-25, The Deep 26+. */
+function bandOf(depth: number): number { return depth <= 10 ? 1 : Math.min(5, 1 + Math.ceil((depth - 10) / 5)); }
 
-/** The Wardens guarding the Drop Shaft on a Station level: one on Depths 5-20, two Echoes from Depth 25. */
+/** The Wardens guarding the Drop Shaft on a Station level: none on Depth 5, one on Depths 10-25, two Echoes from Depth 30. */
 const WARDENS = ['The Foreman', 'The Teller', 'Crucible', 'The Archivist'];
 function wardensFor(seed: number, depth: number): string[] {
-    if (depth % DescentRules.stationEvery !== 0) return [];
-    const k = depth / DescentRules.stationEvery;
+    if (depth % DescentRules.stationEvery !== 0 || depth < DescentRules.firstWardenDepth) return [];
+    const k = (depth - DescentRules.firstWardenDepth) / DescentRules.stationEvery + 1;
     if (k <= WARDENS.length) return [WARDENS[k - 1]];
     const random = mulberry32(levelSeed(seed, depth, 8000));
     const first = Math.floor(random() * WARDENS.length);
@@ -114,7 +115,7 @@ class Level {
     lair: Vector[] = [];            // the tiles around the Drop Shaft a Warden guards
     pedestals: Vector[] = [];       // where the Archivist moves between
     landingRoom: { left: number, right: number, top: number, bottom: number } | null = null;
-    cache: { pos: Vector, item: Item }[] = [];   // the Depth 2 supply cache
+    cache: { pos: Vector, item: Item }[] = [];   // the Depth 6 supply cache
 
     constructor(seed: number, depth: number) {
         this.depth = depth;
@@ -368,7 +369,7 @@ class Level {
         }
     }
 
-    /** A nest: a Brood Mother's room, from Depth 8. */
+    /** A nest: a Brood Mother's room (from rules.nestFrom). */
     private addNest(free: any[], random: () => number, tilesOf: (room: any) => Vector[], record: (kind: SpecialRoom['kind'], room: any) => void) {
         const r = DescentRules;
         if (this.depth < r.nestFrom || random() >= r.nestChance || free.length === 0) return;

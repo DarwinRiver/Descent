@@ -60,11 +60,20 @@ class World {
         const alive = this.robots.filter(r => !r.ended);
         if (!alive.length)
             return;
-        let next = alive[0];
-        for (const r of alive)
-            if (r.robotReady < next.robotReady)
-                next = r;
+        const pick = () => {
+            let first = null;
+            for (const r of this.robots)
+                if (!r.ended && (!first || r.robotReady < first.robotReady))
+                    first = r;
+            return first;
+        };
+        let next = pick();
         for (;;) {
+            // A monster's hit can delay a robot (EM slows it): pick again, so no robot's turn falls behind the clock.
+            const first = pick();
+            if (!first)
+                return;
+            next = first;
             let m = null, host = null;
             for (const f of this.floors.values()) {
                 const here = this.robotsOn(f.depth);
@@ -85,8 +94,6 @@ class World {
                 if (!r.ended)
                     r.time = t;
             host.monsterTurn(m);
-            if (next.ended)
-                return;
         }
         this.now = Math.max(this.now, next.robotReady);
         for (const r of this.robots)

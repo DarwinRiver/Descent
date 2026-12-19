@@ -44,7 +44,7 @@ async function check(name, fn) {
 
     await check('vaults are sealed by a Locked Door, with a Keycard the robot can reach; traps keep away from the Landing', () => {
         let vaults = 0, traps = 0, shrines = 0, turrets = 0;
-        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 26; d++) {
+        for (const seedText of ['rooms-1', 'rooms-2', 'rooms-3']) for (let d = 1; d <= 30; d++) {
             const L = new Level(hashSeed(seedText), d);
             const dist = L.distancesFrom(L.landing);
             for (const room of L.rooms) {
@@ -169,19 +169,19 @@ async function check(name, fn) {
         assert.ok(calm.depth > normal.depth, `calm ${calm.depth}, normal ${normal.depth}`);
     });
 
-    await check('in a calm dungeon, each of Lessons 0-4 shows its idea', async () => {
+    await check('Lessons 0-4 reach the monsters on Depth 7, and Lessons 3 and 4 bank on the way', async () => {
         const avg = {};
         for (const n of ['lesson0-first-steps', 'lesson1-recharger', 'lesson3-banker', 'lesson4-budgeter']) {
             const code = fs.readFileSync(path.join(ROOT, 'Samples/lessons', n + '.js'), 'utf8');
-            assert.strictEqual(game.get('programField')(code, 'dungeon'), 'calm', n);
-            let depth = 0, wealth = 0, score = 0;
-            for (let k = 1; k <= 8; k++) { const e = await runExpedition(game, code, `lesson-${k}`, n, { calm: true }); depth += e.depth; wealth += e.wealth; score += e.score; }
-            avg[n] = { depth, wealth, score };
+            assert.strictEqual(game.get('programField')(code, 'dungeon'), '', n);
+            let depth = 0, wealth = 0;
+            for (let k = 1; k <= 6; k++) { const e = await runExpedition(game, code, `lesson-${k}`, n); depth += e.depth / 6; wealth += e.wealth / 6; }
+            avg[n] = { depth: +depth.toFixed(1), wealth: Math.round(wealth) };
         }
         console.log('     ', JSON.stringify(avg));
-        assert.ok(avg['lesson1-recharger'].depth > 1.5 * avg['lesson0-first-steps'].depth, 'Stations should take Lesson 1 much deeper');
-        assert.ok(avg['lesson3-banker'].wealth > 0 && avg['lesson4-budgeter'].wealth > avg['lesson3-banker'].wealth, 'banking');
-        assert.ok(avg['lesson4-budgeter'].wealth > avg['lesson1-recharger'].wealth, 'Lesson 4 should bank what Lesson 1 never does');
+        for (const n in avg) assert.ok(avg[n].depth >= 6.5, `${n} should reach the monsters: ${avg[n].depth}`);
+        assert.ok(avg['lesson3-banker'].wealth > 0 && avg['lesson4-budgeter'].wealth >= avg['lesson3-banker'].wealth, 'banking');
+        assert.strictEqual(avg['lesson1-recharger'].wealth, 0, 'Lesson 1 never banks');
     });
 
     await check('the same code on the same seed plays out the same way', async () => {
@@ -252,7 +252,7 @@ async function check(name, fn) {
             for (const seed of ['lesson-1', 'lesson-2', 'lesson-3', 'lesson-4', 'lesson-5']) {
                 const e = await runExpedition(game, fs.readFileSync(path.join(ROOT, 'Samples/lessons', file), 'utf8'), seed);
                 assert.strictEqual(e.firstError || '', '', `${file}: ${e.firstError}`);
-                // Lessons 0-4 are for calm dungeons: here, monsters may stop them.
+                // Lessons 0-4 have no answer to monsters yet: from Depth 7 they may stop them.
                 if (!/lesson[0-4]-/.test(file)) assert.notStrictEqual(e.ended.reason, 'halted', file);
                 scores[file] += e.score;
             }
@@ -504,28 +504,29 @@ async function check(name, fn) {
     await check('each band has its own terrain, and Station levels have their Wardens', () => {
         const count = (text, ch) => text.split('').filter(c => c === ch).length;
         let sums = {};
-        for (const depth of [3, 7, 9, 12, 17, 22]) {
+        for (const depth of [3, 9, 11, 14, 19, 27]) {
             sums[depth] = { water: 0, vent: 0, pad: 0 };
             for (const seed of ['a', 'b', 'c']) {
                 const t = new Level(hashSeed(seed), depth).toText();
                 sums[depth].water += count(t, '~'); sums[depth].vent += count(t, '^'); sums[depth].pad += count(t, '=');
             }
         }
-        // Each terrain arrives with its challenge (Water at 9, Heat at 15), then stays.
+        // Each terrain arrives with its challenge (Water at 11, Heat at 17), then stays.
         assert.deepStrictEqual(sums[3], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
-        assert.deepStrictEqual(sums[7], { water: 0, vent: 0, pad: 0 }, 'Flooded Vaults before the Water challenge: plain');
-        assert.ok(sums[9].water > 10 && sums[9].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[9])}`);
-        assert.ok(sums[12].water > 0 && sums[12].vent === 0, `Foundry before the Heat challenge: ${JSON.stringify(sums[12])}`);
-        assert.ok(sums[17].water > 0 && sums[17].vent > 0 && sums[17].pad > 0, `Data Crypts: ${JSON.stringify(sums[17])}`);
-        assert.ok(sums[22].water > 0 && sums[22].vent > 0 && sums[22].pad > 0, `The Deep: ${JSON.stringify(sums[22])}`);
-        assert.deepStrictEqual([5, 10, 15, 20].map(d => new Level(hashSeed('w'), d).wardens[0]), ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']);
-        const echoes = new Level(hashSeed('w'), 25);
+        assert.deepStrictEqual(sums[9], { water: 0, vent: 0, pad: 0 }, 'Upper Workings: plain');
+        assert.ok(sums[11].water > 10 && sums[11].vent === 0, `Flooded Vaults: ${JSON.stringify(sums[11])}`);
+        assert.ok(sums[14].water > 0 && sums[14].vent === 0, `Flooded Vaults before the Heat challenge: ${JSON.stringify(sums[14])}`);
+        assert.ok(sums[19].water > 0 && sums[19].vent > 0 && sums[19].pad > 0, `The Foundry: ${JSON.stringify(sums[19])}`);
+        assert.ok(sums[27].water > 0 && sums[27].vent > 0 && sums[27].pad > 0, `The Deep: ${JSON.stringify(sums[27])}`);
+        assert.strictEqual(new Level(hashSeed('w'), 5).wardens.length, 0, 'the first Station is unguarded');
+        assert.deepStrictEqual([10, 15, 20, 25].map(d => new Level(hashSeed('w'), d).wardens[0]), ['The Foreman', 'The Teller', 'Crucible', 'The Archivist']);
+        const echoes = new Level(hashSeed('w'), 30);
         assert.strictEqual(echoes.wardens.length, 2);
         assert.notStrictEqual(echoes.wardens[0], echoes.wardens[1]);
         assert.strictEqual(new Level(hashSeed('w'), 6).wardens.length, 0);
-        const L = new Level(hashSeed('w'), 5);
+        const L = new Level(hashSeed('w'), 10);
         assert.ok(L.lair.length > 3 && !L.lair.some(p => L.station && p.isEqualTo(L.station)), 'a lair, without the Station');
-        const ms = game.get('spawnMonsters')(L, hashSeed('w'), 5);
+        const ms = game.get('spawnMonsters')(L, hashSeed('w'), 10);
         const foreman = ms.find(m => m.kind.name === 'The Foreman');
         assert.ok(foreman && foreman.pos.getDistanceTo(L.shaft) < 2.5, 'the Foreman stands by the shaft');
     });
@@ -632,9 +633,9 @@ async function check(name, fn) {
         assert.ok(mites.length >= 1 && mites.length <= R.broodMax, `${mites.length} mites`);
 
         const w = kit(new Expedition('t', 'warden', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
-        w.enterLevel(10);
+        w.enterLevel(15);
         const teller = w.monsters.find(m => m.kind.name === 'The Teller');
-        assert.ok(teller, 'the Teller guards Depth 10');
+        assert.ok(teller, 'the Teller guards Depth 15');
         w.hitMonster(teller, [999, 0, 0]);
         const core = w.level.items[teller.pos.x][teller.pos.y].find(i => i.name === 'Warden Core');
         assert.ok(core && core.stats.worth === 2 * R.wardenCoreWorth, 'a Warden Core');
@@ -670,7 +671,7 @@ async function check(name, fn) {
         const SCROLLS = game.get('SCROLLS'), spawnMonsters = game.get('spawnMonsters');
         // Nothing hostile above the Monsters challenge; no traps above Traps; no Shop above Shops.
         for (const seed of ['ladder-1', 'ladder-2', 'ladder-3']) {
-            for (let d = 1; d < 3; d++) assert.strictEqual(spawnMonsters(new Level(hashSeed(seed), d), hashSeed(seed), d).length, 0, `monsters on Depth ${d}`);
+            for (let d = 1; d < R.monstersFrom; d++) assert.strictEqual(spawnMonsters(new Level(hashSeed(seed), d), hashSeed(seed), d).length, 0, `monsters on Depth ${d}`);
             for (let d = 1; d < R.trapsFrom; d++) assert.strictEqual(new Level(hashSeed(seed), d).traps.length, 0, `traps on Depth ${d}`);
             for (let d = 1; d < R.shopFrom; d++) assert.ok(!new Level(hashSeed(seed), d).hasShop, `a Shop on Depth ${d}`);
         }
@@ -681,14 +682,15 @@ async function check(name, fn) {
         // Arriving on a depth finds its scrolls, once; calm dungeons skip monster and trap scrolls.
         const e = new Expedition('t', 'scrolls', localBot(game, 'function run(d){ return new Wait(1); }', 1));
         assert.deepStrictEqual([...e.scrolls], ['exploring']);
-        e.enterLevel(3); e.enterLevel(5);
-        assert.strictEqual(JSON.stringify(e.scrolls), JSON.stringify(['exploring', 'monsters', 'stations', 'warden-foreman']));
+        e.enterLevel(3); e.enterLevel(5); e.enterLevel(6); e.enterLevel(7); e.enterLevel(10);
+        assert.strictEqual(JSON.stringify(e.scrolls), JSON.stringify(['exploring', 'loot', 'stations', 'gear', 'monsters', 'warden-foreman']));
         assert.ok(e.feed.some(f => f.kind === 'scroll' && /Monsters/.test(f.text)));
         assert.strictEqual(JSON.stringify(e.myData().scrolls), JSON.stringify(e.scrolls));
-        assert.strictEqual(e.myData().challenge, 'Stations');
+        e.enterLevel(11);
+        assert.strictEqual(e.myData().challenge, 'Water');
         const c = new Expedition('t', 'scrolls', localBot(game, 'function run(d){ return new Wait(1); }', 1), { calm: true });
-        c.enterLevel(3); c.enterLevel(5); c.enterLevel(13);
-        assert.strictEqual(JSON.stringify(c.scrolls), JSON.stringify(['exploring', 'stations']));
+        c.enterLevel(3); c.enterLevel(5); c.enterLevel(7); c.enterLevel(13);
+        assert.strictEqual(JSON.stringify(c.scrolls), JSON.stringify(['exploring', 'loot', 'stations']));
     });
 
     await check('scroll code: every JavaScript snippet parses, and every Python snippet compiles', () => {

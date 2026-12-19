@@ -1,5 +1,5 @@
 // @name The Teller
-// @depth 10+
+// @depth 15+
 // @warden
 // @where lair
 // @bulk 7

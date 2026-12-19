@@ -1,5 +1,5 @@
 // @name Archive Spider
-// @depth 19+
+// @depth 21+
 // @bulk 4
 // @armor 25
 // @attack kinetic 3, em 3, range 1

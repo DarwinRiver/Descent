@@ -18,7 +18,7 @@
 //   - Bank what it carries at each Station: new Send(name) while on one.
 
 function run(myData) {
-    // 0. Pick up and equip the supply cache on Depth 2 (Blaster, Armor, Kinetic Shield),
+    // 0. Pick up and equip the supply cache on Depth 6 (Blaster, Armor, Kinetic Shield),
     //    and shoot back at monsters it would beat (they don't step aside).
     const gear = gearUp(myData) || fetchGear(myData) || defend(myData);
     if (gear) return gear;

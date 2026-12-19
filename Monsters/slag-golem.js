@@ -1,5 +1,5 @@
 // @name Slag Golem
-// @depth 15+
+// @depth 17+
 // @bulk 9
 // @armor 60
 // @attack thermal 4, range 1

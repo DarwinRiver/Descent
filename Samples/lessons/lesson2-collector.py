@@ -6,19 +6,16 @@
 # @designer Descent lessons
 # @version 1.0
 # @colour gold
-# @dungeon calm
-#
-# It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 #
 # Exploring charts each level's layout and shows its loot: the robot scans
 # with its Scanner (Scan(), 5 extra energy) to see what's in range. What it has
 # seen is in my.itemMap[x][y].
 #
-# Gear. The robot starts with only a Scanner. On Depth 2 a supply cache
+# Gear. The robot starts with only a Scanner. On Depth 6 a supply cache
 # (Blaster, Armor, Kinetic Shield) lies in the Landing room. Getting gear
 # takes three steps: find it (Scan), take it (Take(name) on its tile) and
 # equip it (Equip(name)). Carried gear does nothing until it's equipped.
-# Monsters arrive on Depth 3 in a normal dungeon, so a robot that skips the
+# Monsters arrive on Depth 7, so a robot that skips the
 # cache meets them unarmed.
 #
 # New helpers:
@@ -38,7 +35,7 @@
 # Station (lesson 3), and every item makes each step slower and costlier.
 #
 # TRY THIS
-#   - Switch the Dungeon to Normal (monsters arrive on Depth 3) and race it.
+#   - Race it and watch Depth 7, where monsters arrive.
 #     Then delete gear_up(my) so it carries its gear without equipping it:
 #     what ends every run now, and where? Put it back, and add defend(my) or
 #     in front of it (Lesson 5) so it shoots back: how deep now? (It also

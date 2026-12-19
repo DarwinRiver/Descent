@@ -8,8 +8,8 @@
 // @version 1.0
 // @colour gold
 //
-// Every Station level (Depth 5, 10, 15, ...) has a Warden by its Drop Shaft:
-// The Foreman, The Teller, Crucible, The Archivist; from Depth 25, two of
+// Every Station level from Depth 10 (10, 15, 20, ...) has a Warden by its Drop Shaft:
+// The Foreman, The Teller, Crucible, The Archivist; from Depth 30, two of
 // them. Read their programs in the Bestiary first.
 //   myData.wardens               who guards this level (names), [] elsewhere
 //   monster.warden               true for a Warden you can see

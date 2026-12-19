@@ -6,10 +6,9 @@
 // @designer Descent lessons
 // @version 1.0
 // @colour gold
-// @dungeon calm
 //
-// This lesson plays in a calm dungeon: no monsters and no traps, so you can
-// see what your code does. Loading it switches the Dungeon setting to Calm.
+// Monsters don't arrive until Depth 7, so the first levels are quiet: you
+// can see what your code does.
 //
 // The game calls run(myData) once a turn. myData is everything your robot
 // knows, and run returns ONE action: what the robot does next.

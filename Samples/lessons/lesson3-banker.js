@@ -6,9 +6,6 @@
 // @designer Descent lessons
 // @version 1.0
 // @colour violet
-// @dungeon calm
-//
-// It plays in a calm dungeon (no monsters or traps), like Lessons 0-4.
 //
 // Standing on a Station, new Send(name) sends an item up the cargo lift to
 // the robot's vault. Banked loot counts for the score even if the robot is
@@ -35,7 +32,7 @@
 //     it collects anyway, and runs flat. Lesson 4 fixes that.
 
 function run(myData) {
-    const action = gearUp(myData) || bank(myData) || recharge(myData);
+    const action = gearUp(myData) || fetchGear(myData) || bank(myData) || recharge(myData);
     if (action) return action;
 
     // A Station level whose Station we haven't reached yet: collect on the way.

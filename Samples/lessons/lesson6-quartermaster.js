@@ -22,7 +22,7 @@
 //   myData.traps, isTrap(myData, x, y)   traps you've found (with a Sensor's
 //                                    scans, or the hard way); paths avoid them
 //
-// From Depth 17, some devices are Unknown Devices. Equipping or using one
+// From Depth 19, some devices are Unknown Devices. Equipping or using one
 // says what it is (about 1 in 6 is faulty and works in reverse); so does an
 // Analyzer's scan, or standing on a Station.
 //
@@ -31,7 +31,7 @@
 //     Kinetic Shield (put it first in gearUp's list): what kills it now?
 //   - Heavy Plating has 140 armor: is it worth its bulk (4)?
 //   - Repair Kits are worth 12 each banked. When is one worth more used?
-//   - Deeper down (from Depth 11) there are Decoys and Sensors: when would
+//   - Deeper down (from Depth 13) there are Decoys and Sensors: when would
 //     it be worth using one? Use('Decoy', pos) makes a noise far away.
 
 const MARGIN = 1.3;

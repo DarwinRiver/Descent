@@ -32,7 +32,7 @@
 //   - Sentry Turrets never move (monster.stationary): out of range, they
 //     can't touch you. Watch one: why does the robot keep walking back into
 //     its range?
-//   - Scans are loud, and Rust Hounds (from Depth 11) hunt by sound. What
+//   - Scans are loud, and Rust Hounds (from Depth 13) hunt by sound. What
 //     if it scanned less often?
 //   - It only picks up loot on Station levels, so it rarely has a Railgun.
 //     Make it fetch any Railgun it has seen (findItems, then goTo and Take):

@@ -8,7 +8,7 @@
 # @version 1.0
 # @colour teal
 #
-# The first Shop is on Depth 7; after that, one level in each stretch of five
+# The first Shop is on Depth 9; after that, one level in each stretch of five
 # (Depth 12-14, 17-19, ...) has a Shop.
 # Like the Station, the robot has to find it. Once it has seen it:
 #   my.shop                      where it is (None until then, and on other levels)
