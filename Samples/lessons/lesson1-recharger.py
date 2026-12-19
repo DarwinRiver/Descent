@@ -13,11 +13,14 @@
 # my.nextStation is the depth of the next Station the robot hasn't visited
 # yet: when it equals my.depth, this level's Station is still to visit.
 #
+# A Station holds 10,000 energy for your robot on each level (my.stationCharge),
+# plenty for one full charge, but not for coming back again and again.
+#
 # TRY THIS
-#   - Wait(100) waits 100 ticks. What happens with Wait(10), or Wait(500)?
-#   - The deeper it goes, the faster its battery drains (depth pressure:
-#     my.drain). Watch the Station levels: how much does it need to charge
-#     each time?
+#   - Delete step 1 (the Wait) so it never charges. Where does it run flat now?
+#     Compare with Lesson 0.
+#   - Charge only to half: my.energy < my.maxEnergy / 2. On which seeds does
+#     that cost it a level, and why only on some?
 #   - Its battery holds 4500, and the Stations on Depth 5 and 10 are five
 #     levels apart: where does it run flat? (my.maxEnergy)
 #   - It walks past the Capacitor lying on Depth 5. Lesson 2 takes it.

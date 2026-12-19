@@ -8,7 +8,7 @@
 // @drain 200
 // @senses sight 6, hearing 8
 // @loot Warden Core, device
-// @description The Warden of Depth 10, in a flooded vault around the Drop
+// @description The Warden of Depth 25, in a flooded vault around the Drop
 //   Shaft. Its EM bolts drain 200 energy a hit, and do double damage to a
 //   robot standing in Water (unless it has an Insulated Hull). It fires in
 //   volleys of 3, then stops to count what it took: read its code to time a

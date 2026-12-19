@@ -8,7 +8,7 @@
 // @cloaked
 // @senses sight 7, hearing 10
 // @loot Warden Core, device
-// @description The Warden of Depth 20. Cloaked (a scan shows it only within
+// @description The Warden of Depth 35. Cloaked (a scan shows it only within
 //   2 tiles, unless the robot has a Sensor), it teleports between three
 //   pedestals near the Drop Shaft: every 4 turns, and whenever it's hit.
 //   Remember where it was; my.lastHit says where shots came from.

@@ -13,6 +13,8 @@ const DescentRules = {
     stationEvery: 5,            // a Station on every 5th level
     extraStations: [3],         // ... and on these depths too (the first Station)
     stationCharge: 25,          // energy per tick while on a Station
+    stationReserve: 10000,      // energy a Station holds for each robot on each level (repairs draw on it too)
+    stationRepairCost: 20,      // reserve used per armor point repaired
     stationRepairInterval: 5,   // ticks per armor point repaired on a Station, per Armor
     descendFactor: 3,           // Descend takes this × the robot's action time
     depthDrain: 0.03,           // depth pressure: on Depth d, actions cost 1 + depthDrain × (d - 1) times as much energy

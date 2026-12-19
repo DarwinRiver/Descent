@@ -465,7 +465,7 @@ function render() {
 }
 function statusOf(e) {
     if (e.ended)
-        return { stranded: 'Stranded', destroyed: 'Destroyed', halted: 'Program stopped', time: 'Out of time' }[e.ended.reason];
+        return { stranded: 'Stranded', destroyed: 'Destroyed', halted: 'Program stopped', stuck: 'Stuck', time: 'Out of time' }[e.ended.reason];
     if (e.onStation)
         return 'On a Station';
     return `Depth ${e.depth}`;

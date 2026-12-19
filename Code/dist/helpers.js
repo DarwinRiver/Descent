@@ -648,9 +648,9 @@ function bank(myData) {
 }
 /** On a Station below `upTo` energy (default: full): waits there to charge. */
 function recharge(myData, upTo = null) {
-    if (!onStation(myData))
+    if (!onStation(myData) || myData.stationCharge <= 0)
         return null;
-    const goal = Math.min(upTo ?? myData.maxEnergy, myData.maxEnergy);
+    const goal = Math.min(upTo ?? myData.maxEnergy, myData.maxEnergy, myData.energy + myData.stationCharge);
     if (myData.energy >= goal)
         return null;
     const ticks = Math.ceil((goal - myData.energy) / myData.rules.stationCharge);
@@ -738,7 +738,8 @@ function useWhenNeeded(myData, options = {}) {
     const margin = options.margin ?? 1.3;
     if (has('Repair Kit') && robot.stats.maxArmor > 0 && robot.stats.armor <= repairAt * robot.stats.maxArmor)
         return new Use('Repair Kit');
-    if (has('Battery Cell') && !onStation(myData) && myData.energy + r.batteryCharge <= myData.maxEnergy + r.batteryCharge / 5
+    // Most of the cell must fit: at least 80% of its charge (or of the whole battery, if that's smaller).
+    if (has('Battery Cell') && !onStation(myData) && myData.maxEnergy - myData.energy >= 0.8 * Math.min(r.batteryCharge, myData.maxEnergy)
         && myData.energy < margin * energyToStation(myData))
         return new Use('Battery Cell');
     if (has('EMP Charge')) {

@@ -30,11 +30,10 @@
 # something until the next one.
 #
 # TRY THIS
-#   - Sentry Turrets never move (monster.stationary): fleeing one only walks
-#     back into its range later, so it keeps moving instead. Make it flee
-#     turrets too: what happens?
-#   - Scans are loud, and Rust Hounds (from Depth 19) hunt by sound. What
-#     if it scanned less often (look_around's 20)?
+#   - Take defend(my) out of step 1, so it only shoots at monsters too fast
+#     to outrun. How much sooner does it stop, and what ends the runs now?
+#   - Is running away worth it? Delete step 2 (fleeing) and race the two
+#     versions on a few seeds. Which monsters end the runs in each?
 #   - The Foreman guards the shaft on Depth 20. Read it in the Bestiary:
 #     why does this robot so often stop there? Lesson 5 has a plan for it.
 

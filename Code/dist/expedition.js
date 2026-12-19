@@ -125,6 +125,7 @@ class Expedition {
     energy;
     vault = [];
     stationVisited = false; // stood on this level's Station yet
+    stationLeft = 0; // charge this level's Station still holds for this robot
     credits = 0; // from selling at Shops, to spend at Shops (not part of the score)
     trade = { sold: 0, earned: 0, bought: 0, spent: 0 };
     // What the robot knows about the current level.
@@ -265,6 +266,7 @@ class Expedition {
         const empty = this.dungeon.robotsOn(depth).length === 0;
         this.depth = depth;
         this.stationVisited = false;
+        this.stationLeft = this.rules.stationReserve;
         const n = this.level.size;
         this.tileMap = Array.from({ length: n }, () => new Array(n).fill(-1));
         this.itemMap = Array.from({ length: n }, () => Array.from({ length: n }, () => []));
@@ -419,6 +421,7 @@ class Expedition {
             shaft: this.known(this.level.shaft),
             station: this.known(this.level.station),
             hasStation: this.level.hasStation, // Depth 3 and every 5th level: that's the rule, not a secret
+            stationCharge: this.level.hasStation ? Math.round(this.stationLeft) : 0, // what this level's Station still holds for this robot
             hasShop: this.level.hasShop, // this level has a Shop (a sign at the Landing says so)
             band: this.level.band, // 1 Upper Workings, 2 Flooded Vaults, 3 The Foundry, 4 Data Crypts, 5 The Deep
             bandName: BANDS[this.level.band],
@@ -586,15 +589,28 @@ class Expedition {
             if (pad - gain <= 0)
                 this.addLog('The Charging Pad is drained');
         }
-        if (charging) {
-            this.energy = Math.min(maxEnergy, this.energy + this.rules.stationCharge * ticks);
+        if (charging && this.stationLeft > 0) {
+            // A Station holds stationReserve for each robot on each level: one full charge and
+            // repair, not a level's worth of round trips.
+            const gain = Math.max(0, Math.min(this.rules.stationCharge * ticks, maxEnergy - this.energy, this.stationLeft));
+            this.energy += gain;
+            this.stationLeft -= gain;
             // Repair builds up over short actions too: leftover ticks carry over.
             this.repairTicks += ticks;
             const points = Math.floor(this.repairTicks / this.rules.stationRepairInterval);
             this.repairTicks -= points * this.rules.stationRepairInterval;
             for (const item of this.items) {
-                if (item.isEquipped && item.stats.maxArmor > 0)
-                    item.stats.armor = Math.min(item.stats.maxArmor, item.stats.armor + points);
+                if (!item.isEquipped || item.stats.maxArmor <= 0)
+                    continue;
+                const fix = Math.min(points, item.stats.maxArmor - item.stats.armor, Math.floor(this.stationLeft / this.rules.stationRepairCost));
+                if (fix <= 0)
+                    continue;
+                item.stats.armor += fix;
+                this.stationLeft -= fix * this.rules.stationRepairCost;
+            }
+            if (this.stationLeft <= 0) {
+                this.stationLeft = 0;
+                this.addLog('The Station has no charge left for this robot on this level');
             }
         }
         if (this.energy > maxEnergy)
@@ -643,7 +659,7 @@ class Expedition {
             this.bumpStreak++;
             // Walking into a monster turn after turn is a program stuck in a loop.
             if (this.bumpStreak >= this.rules.failLimit && !this.ended)
-                this.end('halted');
+                this.end('stuck');
             return;
         }
         const diagonal = next.x !== this.pos.x && next.y !== this.pos.y;
@@ -940,6 +956,8 @@ class Expedition {
         const ticks = Math.round(Number(action.ticks));
         if (!(ticks >= 1 && ticks <= this.rules.maxWait))
             return this.fail('wait', `Wait takes a number of ticks from 1 to ${this.rules.maxWait}`);
+        if (this.onStation && this.stationLeft <= 0 && this.energy < this.stats().maxEnergy)
+            return this.fail('wait', 'this Station has no charge left for this robot on this level (myData.stationCharge is 0): move on');
         // The energy is settled when it wakes: at the end, or early if it's
         // hit or hears a noise close by.
         this.waiting = { start: this.time, ticks, wokenBy: '' };
@@ -1694,6 +1712,10 @@ class Expedition {
             const where = short > 0 ? `${short} level${short > 1 ? 's' : ''} above the next Station` : 'before reaching the Station';
             text = `Stranded on Depth ${this.depth}: the battery ran flat ${where}${carrying}.`;
         }
+        else if (reason === 'stuck') {
+            const kind = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0]?.[0] || 'a monster';
+            text = `Stuck on Depth ${this.depth}: ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} blocked its way for ${this.rules.failLimit} turns in a row${carrying}.`;
+        }
         else if (reason === 'halted') {
             text = `Stopped on Depth ${this.depth}: its program failed ${this.rules.failLimit} turns in a row (${this.lastFailure})${carrying}.`;
         }
@@ -1782,9 +1804,9 @@ class Expedition {
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed')
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
-        else if ((this.ended?.reason === 'stranded' || this.ended?.reason === 'halted') && this.bumpStreak >= 50) {
+        else if ((this.ended?.reason === 'stranded' || this.ended?.reason === 'stuck') && this.bumpStreak >= 50) {
             const [kind, n] = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0];
-            tip = `It spent its last ${this.bumpStreak} turns walking into ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} that blocked its way (${n} bumps in all)${this.ended?.reason === 'halted' ? ', so its program was stopped' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
+            tip = `It spent its last ${this.bumpStreak} turns walking into ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} that blocked its way (${n} bumps in all)${this.ended?.reason === 'stuck' ? ', so the expedition ended there' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
         }
         else if (this.ended?.reason === 'stranded' && this.energyUse.move === 0)
             tip = `It never moved: every turn it ${this.energyUse.scan > 0 ? 'scanned' : 'acted'} where it stood until the battery ran flat. Does run return a Move (or a helper like headDown(myData)) when there's nothing else to do? Check that every path through run ends in a return.`;

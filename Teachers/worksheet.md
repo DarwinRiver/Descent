@@ -23,7 +23,7 @@ Use one row per change, and change one thing at a time. Before you change anythi
 
    ______________________________________________________________________
 
-2. Look at how your best version's expeditions end (destroyed by what? stranded where?). What ends most of them? What could you change to fix that?
+2. Look at how your best version's expeditions end (destroyed by what? stranded where? stuck behind what?). What ends most of them? What could you change to fix that?
 
    ______________________________________________________________________
 

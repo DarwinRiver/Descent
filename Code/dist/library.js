@@ -39,7 +39,9 @@ function noteMet(kinds) {
     writeSet(BESTIARY_STORE, met);
 }
 function renderBestiary(box) {
-    const met = metKinds();
+    // Met, or close: a robot that has reached the level above a monster's first depth can read up on it first.
+    const seen = metKinds(), deepest = deepestDepth();
+    const met = { has: (name) => seen.has(name) || MONSTER_KINDS.some(k => k.name === name && deepest >= k.depthMin - 1) };
     if (MONSTER_KINDS.length === 0) {
         box.innerHTML = '<p class="muted">Loading the monsters…</p>';
         return;
@@ -56,11 +58,11 @@ function renderBestiary(box) {
         k.where === 'nest' ? '<td>Only in nests</td>' : '',
     ].join('');
     const order = [...MONSTER_KINDS].sort((a, b) => a.depthMin - b.depthMin);
-    box.innerHTML = `<p class="muted">${known.length} of ${MONSTER_KINDS.length} met. A monster's entry and its code appear once one of your robots has met it.</p>` +
+    box.innerHTML = `<p class="muted">${known.length} of ${MONSTER_KINDS.length} known. A monster's entry and its code appear once one of your robots has met it, or has reached the level above where it first lives.</p>` +
         order.map(k => {
             const look = monsterLook(k.name);
             if (!met.has(k.name))
-                return `<div class="beast unknown"><span class="beast-glyph" style="background:#444">?</span> <strong>Not met yet</strong> <span class="muted">(${depths(k)})</span></div>`;
+                return `<div class="beast unknown"><span class="beast-glyph" style="background:#444">?</span> <strong>Not known yet</strong> <span class="muted">(${depths(k)})</span></div>`;
             return `<div class="beast"><span class="beast-glyph" style="background:${look.colour}">${escapeHTML(look.letter)}</span> <strong>${escapeHTML(k.name)}</strong>
                 <span class="muted">${depths(k)}${k.pack[1] > 1 ? ` · packs of ${k.pack[0]}–${k.pack[1]}` : ''}</span>
                 <p>${escapeHTML(k.description)}</p>

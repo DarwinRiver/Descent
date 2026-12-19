@@ -25,6 +25,7 @@ if on_station(my) and my.energy < my.maxEnergy:
 ```
 - `and`, `or`, `not` combine conditions. `<`, `>`, `<=`, `>=`, `==` (equal), `!=` (not equal) compare.
 - Names are case-sensitive: `my.maxEnergy` is not `my.maxenergy`.
+- `my.stationCharge` is a number too: what this level's Station still holds for the robot (10,000 when it arrives). Charging uses it up, so a Station gives one full charge per level.
 
 ## Lesson 2: `or` chains
 ```python
@@ -63,6 +64,13 @@ def danger(my):
     return None
 ```
 - A `for` loop runs its block once for each item of a list. `return` inside it stops the loop and the function.
+
+```python
+hit = me(my).lastHit
+just_hit = hit is not None and hit.time - my.gameTime < 30
+```
+- `my.gameTime` is the time *left*: it counts down. So the ticks since something happened are `thing.time - my.gameTime` (the bigger number first), as for `lastHit.time` and each noise's `time`.
+- `x is not None and ...`: Python stops at the first false part, so `hit.time` is only read when there was a hit.
 
 ## Lesson 5: dictionaries and `any`
 ```python

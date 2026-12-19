@@ -231,6 +231,30 @@ async function check(name, fn) {
         assert.strictEqual(e.energy, 0);
     });
 
+    await check('a Station holds stationReserve for each robot on each level, repairs included; then Wait there fails', async () => {
+        const e = kit(new Expedition('s', 'reserve-1', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
+        const Vector = game.get('Vector');
+        e.level.station = new Vector(e.pos.x, e.pos.y);
+        e.energy = 0.5 * e.stats().maxEnergy;
+        assert.strictEqual(e.myData().stationCharge, R.stationReserve * (e.level.hasStation ? 1 : 0));
+        const before = e.energy;
+        e.account(0, 100, 'wait');
+        assert.strictEqual(e.energy, Math.min(e.stats().maxEnergy, before + 100 * R.stationCharge));
+        assert.strictEqual(e.stationLeft, R.stationReserve - (e.energy - before));
+        e.stationLeft = 30; e.energy = 100;
+        e.account(0, 100, 'wait');
+        assert.strictEqual(e.energy, 130, 'only what was left');
+        assert.strictEqual(e.stationLeft, 0);
+        e.time = e.robotReady; e.carryOut(new (game.get('Wait'))(10));
+        assert.strictEqual(e.lastAction.status, 'failed');
+        assert.match(e.lastAction.reason, /no charge left/);
+        const useWhenNeeded = game.get('useWhenNeeded');
+        const f = new Expedition('c', 'cell-1', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        f.items.push(game.get('makeItem')('Battery Cell', 9)); f.energy = 300;
+        const act = useWhenNeeded(f.myData());
+        assert.ok(act && act.command === 'use', 'a Battery Cell is used with a 4500 battery: ' + JSON.stringify(act));
+    });
+
     await check('a program that keeps failing is stopped', async () => {
         const e = await runExpedition(game, 'function run(d){ return new Descend(); }', 'fail');
         assert.strictEqual(e.ended.reason, 'halted');

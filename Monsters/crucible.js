@@ -8,7 +8,7 @@
 // @immune thermal
 // @senses sight 6, hearing 8
 // @loot Warden Core, device
-// @description The Warden of Depth 15, immune to Thermal. Each turn it
+// @description The Warden of Depth 30, immune to Thermal. Each turn it
 //   flares heat over a 3 × 3 patch two tiles from the Drop Shaft, in turn
 //   north, east, south and west of it, and burns what stands there. Read the
 //   pattern and time your moves; and it bites what comes next to it.

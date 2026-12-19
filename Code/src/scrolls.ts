@@ -100,13 +100,13 @@ const SCROLLS: Scroll[] = [
                 py: 'action = gear_up(my) or defend(my)\nif action:\n    return action',
             },
         ],
-        tryThis: 'Remove the flee() line and count how often a Sentry Turret ends the run.',
+        tryThis: 'Take defend() out, so the robot never shoots back. How much sooner does it stop?',
         lesson: 'Lesson 4: Survivor',
     },
     {
         id: 'stations', depth: 3, title: 'Stations', kind: 'challenge', calm: true,
         arrives: ['A Station on Depth 3, then on every 5th level'],
-        intro: 'Each level drains more energy than the one above it, and a robot that runs flat is stranded. This level has a Station, and so does every fifth level after it (5, 10, 15...). Like the Shaft, the robot has to find it. Stand on it to recharge. Loot sent up to base from a Station is banked: it counts in your score.',
+        intro: 'Each level drains more energy than the one above it, and a robot that runs flat is stranded. This level has a Station, and so does every fifth level after it (5, 10, 15...). Like the Shaft, the robot has to find it. Stand on it to recharge: it holds 10,000 energy for your robot on this level (myData.stationCharge), enough for one full charge and repair. Loot sent up to base from a Station is banked: it counts in your score.',
         techniques: [
             {
                 name: 'myData.nextStation and myData.station', text: 'nextStation is the depth of the next Station you have not visited: when it equals myData.depth, this level\'s Station is still to visit. station is where it is, once seen.',
@@ -167,7 +167,7 @@ const SCROLLS: Scroll[] = [
                 py: 'use = use_when_needed(my)\nif use:\n    return use',
             },
         ],
-        tryThis: 'Buy 1 Battery Cell, or 6, instead of 3. Which gets the robot deeper?',
+        tryThis: 'Keep your most valuable piece of loot instead of selling it, and send it up from the next Station. Does the score go up?',
         lesson: 'Lesson 3: Trader',
     },
     {
@@ -232,7 +232,7 @@ const SCROLLS: Scroll[] = [
                 py: 'if item_named(my, \'Decoy\'):\n    return Use(\'Decoy\')',
             },
         ],
-        tryThis: 'Scan less often (lookAround every 120 ticks instead of 80). Do fewer Hounds find you?',
+        tryThis: 'Change how often lookAround scans (20 in the lessons): try 80. Do Hounds find the robot more or less often?',
     },
     {
         id: 'traps', depth: 25, title: 'Traps', kind: 'challenge', calm: false,
@@ -395,6 +395,10 @@ function pythonize(text: string): string {
         .replace(/\b([a-z]+[A-Z]\w*)\(/g, (_m, name) => snake(name) + '(')
         .replace(/\b([a-z]+[A-Z]\w*)\b/g, (word, name, at, all) => all[at - 1] !== '.' && helperNames().has(name) ? snake(name) : word)
         .replace(/\{ (\w+): ([^{}]+?) \}/g, (_m, key, value) => `${snake(key)}=${value}`)
+        // Option names in a signature, { minWorth, maxSteps } → min_worth=…, max_steps=…
+        .replace(/\{ (\w+(?:, \w+)*) \}/g, (_m, keys) => keys.split(', ').map((k: string) => `${snake(k)}=…`).join(', '))
+        // camelCase arguments inside a helper's parentheses: upTo → up_to (fields after a dot keep their names).
+        .replace(/\b([a-z][a-z_]*)\(([^()]*)\)/g, (m, name, args) => !helperNames().has(name.replace(/_([a-z])/g, (_u: string, c: string) => c.toUpperCase())) ? m : `${name}(${args.replace(/(^|[^.\w])([a-z]+[A-Z]\w*)/g, (_w: string, pre: string, word: string) => pre + snake(word))})`)
         .replace(/ \|\| /g, ' or ')
         .replace(/ && /g, ' and ')
         .replace(/\bnull\b/g, 'None');

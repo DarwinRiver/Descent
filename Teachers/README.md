@@ -41,7 +41,7 @@ The lessons are a ladder. Each one is the lesson before it plus one new skill, a
 | 4 Survivor | fight or flee; the combat cache on Depth 15 | 18.6 | The Foreman, the Warden on Depth 20 |
 | 5 Warden-breaker | Wardens, shields, Repair Kits | 19.9 | past the Foreman in 14 of 20 runs; then mostly stranded on Depth 21–24 |
 
-The dungeon also teaches as it goes: each time a robot first reaches a depth with something new (Stations on 3, the Capacitor on 5, Shops on 9, the combat cache on 15, Rust Hounds on 19, the Foreman on 20, Water on 21…), it unlocks that part of the **Tutorials** page, which explains what is new, with code in the robot's own language. So each lesson unlocks the tutorial for the next gate. Tutorials unlock quietly: the arena's feed notes each one ("Unlocked a tutorial: …"), and the Tutorials page keeps every tutorial a student's robots have unlocked.
+The dungeon also teaches as it goes: each time a robot first reaches a depth with something new (Stations on 3, the Capacitor on 5, Shops on 9, the combat cache on 15, Rust Hounds on 19, the Foreman on 20, Water on 21…), it unlocks that part of the **Tutorials** page, which explains what is new, with code in the robot's own language. So each lesson unlocks the tutorial for the next gate. Tutorials unlock quietly: the arena's feed notes each one ("Unlocked a tutorial: …"), and the Tutorials page keeps every tutorial a student's robots have unlocked. The **Bestiary** works the same way: a monster's entry and its code appear once one of the student's robots has met it, or has reached the level above where it first lives (Depth 15 for Rust Mites and Sentry Turrets, Depth 19 for The Foreman), so students can read up on a monster before they meet it.
 
 Pathfinding is used (`go_to`, `find_path`) but not taught; a strong class could study `distanceMap` in `Code/src/helpers.ts` as an extension.
 
@@ -51,11 +51,11 @@ The lessons are in each robot slot's **Load sample…** menu, under **Lessons (P
 | Period | Topic | Students do |
 |---|---|---|
 | 1 | The game and Lesson 0 | Launch Lesson 0 and watch it explore; read its notes. Slow the speed slider down to follow it. Note the depth where it ends (around 4–5), and what ends it (the battery). |
-| 2 | Lesson 1 | Recharging at Stations: watch it find and charge at the Stations on Depth 3 and 5. Launch Lesson 0 and Lesson 1 side by side on the same seed (**Add robot**). TRY THIS: `Wait(10)` and `Wait(500)`; where does it run flat now, and why? |
+| 2 | Lesson 1 | Recharging at Stations: watch it find and charge at the Stations on Depth 3 and 5. Launch Lesson 0 and Lesson 1 side by side on the same seed (**Add robot**). TRY THIS: delete the Wait and compare with Lesson 0; charge only to half (why does that cost a level on only some seeds?); where does it run flat now, and why? |
 | 3 | Lesson 2 | Gear: find, take and equip the Capacitor on Depth 5. TRY THIS: delete `gear_up` and watch it carry the Capacitor without using it. Fill in the [worksheet](worksheet.md). |
 | 4–5 | Lesson 3 | Shops: sell loot, buy Battery Cells, use them when low; writing a small function (`bank_loot`), lists and sorting. TRY THIS: how many Battery Cells to buy; collecting on every level; keeping the best item to bank. |
-| 6–7 | Lesson 4 | Monsters: take the combat cache on Depth 15, fight or flee with `threat`; noise. Read a Sentry Turret's code in the **Bestiary**. TRY THIS: fleeing turrets; scanning less often. Then read The Foreman's code: why does it stop this robot? |
-| 8 | Lesson 5 | Wardens: the plan for a Warden level; shields for each Warden; a margin of safety; Repair Kits. |
+| 6–7 | Lesson 4 | Monsters: take the combat cache on Depth 15, fight or flee with `threat`; noise. Read a Sentry Turret's code in the **Bestiary**. TRY THIS: take `defend` out; delete fleeing and race the two versions (is running away worth it?). Then read The Foreman's code: why does it stop this robot? |
+| 8 | Lesson 5 | Wardens: read The Foreman in the **Bestiary** first; the plan for a Warden level; shields for each Warden; a margin of safety; Repair Kits. TRY THIS: take the plan out; buy 4 Battery Cells; keep and bank the best item; where does the energy go? |
 | 9–11 | Project | Each student starts from Lesson 5 (or any lesson, or a sample such as Sneak or Brawler), sets its `@name`, makes changes and tests each one against the saved old version, and writes down why on the worksheet. |
 | 12 | Competition | Students hand in their robot cards; run the [class competition](#running-a-class-competition) on seeds they haven't seen. |
 | 13 | Final (optional) | Launch the class's top four robots together on a few new seeds, on the projector. |
@@ -94,7 +94,7 @@ Students hand in a **robot card** (**Save card**): a PNG trading card with the r
 
 For a larger class, run heats of four and put the winners into a final. The same robots on the same seed always play out the same way, so you can re-run a heat to check it.
 
-For a fun round, tick **Share one dungeon**: the robots go down one dungeon together, on one clock, competing for the same loot, Shops and shafts (they can't shoot each other). Who went where first counts too, so don't use it for the ranking: in a playtest, two identical copies of one robot didn't tie, and changing the slot order changed a heat's winner.
+For a fun round, tick **Share one dungeon**: the robots go down one dungeon together, on one clock, competing for the same loot, Shops and shafts (they can't shoot or hear each other). Who went where first counts too, so don't use it for the ranking: in a playtest, two identical copies of one robot didn't tie, and changing the slot order changed a heat's winner.
 
 ## Grading
 Use the [rubric](rubric.md). Grade the process (predictions, tests, explanations) and the code, not the competition place: one seed is only one dungeon. Results added up over several seeds are fair to compare; single runs aren't.
@@ -118,7 +118,8 @@ Descent is a modify-and-extend project, so it doesn't fit the AP CSP Create perf
 - **`'NoneType' object has no attribute 'x'`:** a helper found nothing and returned `None` (such as `best_item` with no item known, or `my.shaft` before the robot has seen the shaft). Check with `if best is not None:` first.
 - **The robot stands still and scans:** it has charted everything it can reach and can't find the way down, or it's waiting at a Station to charge. Watch the feed, or slow the speed down.
 - **"Stranded":** the battery ran flat between Stations. That's how Lessons 0, 1 and 2 are meant to end: each runs flat at its own gate (around Depth 4–5, between 5 and 10, between 10 and 15), and the next lesson gets past it.
-- **Lesson 3 is "stopped" around Depth 16:** expected. Monsters arrive on Depth 16 and Lesson 3 doesn't fight, so it bumps into the first monster 100 times and the game stops its program. Lesson 4 fixes that.
+- **Lesson 3 ends "Stuck" around Depth 16:** expected. Monsters arrive on Depth 16 and Lesson 3 doesn't fight, so it walks into the first Rust Mite or Sentry Turret in its way 100 turns in a row, and the expedition ends "Stuck on Depth 16: a Rust Mite blocked its way for 100 turns in a row". Lesson 4 fixes that.
+- **"Stopped: its program failed 100 turns in a row":** the robot tried the same thing that can't work 100 times (the reason is in brackets). A common one: "this Station has no charge left for this robot on this level". A Station holds 10,000 energy for each robot on each level (`my.stationCharge` shows what's left), enough for one full charge and repairs; a robot that keeps coming back to wait there is stopped. Charge once, then move on (`recharge(my)` stops when the Station is empty).
 - **A run ends on Depth 9 or 10 whatever the lesson:** on about 3 of the 20 test seeds, those levels take unusually long to explore, and every lesson from 2 up runs flat there. Try another seed.
 - **The old and new versions swap places from seed to seed:** one seed is only one dungeon. Try more seeds before deciding.
 - **Python takes a while to start:** the first Python robot downloads the Python interpreter. Wait, or try again once the network is less busy; after that it comes from the browser's cache.

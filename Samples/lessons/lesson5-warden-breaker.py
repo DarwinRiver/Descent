@@ -34,12 +34,15 @@
 #      Descend; if the shaft isn't found yet, keep away from the Warden.
 #
 # TRY THIS
-#   - Never swap shields (empty SHIELD_FOR): which Warden ends the runs now?
-#   - WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores,
-#     or lose more robots?
-#   - Never fight a Warden (take out step 2 in warden_plan): does slipping past
-#     work as well? How many Warden Cores does it give up?
-#   - Buy more Repair Kits, or none: deeper, or slower and heavier?
+#   - Take the plan out (plan = None): it then treats The Foreman like any
+#     other monster. How often does The Foreman end the run now?
+#   - Buy 4 Battery Cells on every Shop level instead of 2 once monsters are
+#     about. Deeper, or slower and easier to catch?
+#   - It sells all its loot, so it banks nothing. Keep its most valuable
+#     item and send it up at the next Station (Lesson 3's TRY THIS): what
+#     does that do to the score?
+#   - Its runs mostly end with a flat battery on Depth 21-24. Watch one: where
+#     does the energy go? (The results show it.)
 
 from descent import *
 
