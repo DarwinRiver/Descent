@@ -38,7 +38,8 @@ async function check(name, fn) {
             assert.strictEqual(L.hasStation, d % R.stationEvery === 0 || R.extraStations.includes(d));
             if (L.hasStation) assert.ok(Number.isFinite(dist[L.station.x][L.station.y]), `depth ${d}: Station unreachable`);
             const items = L.items.flat().reduce((n, list) => n + list.length, 0);
-            assert.ok(items >= Math.min(R.itemsMax, R.itemsPerLevel + Math.floor(R.itemsPerDepth * (d - 1))), `depth ${d}: too few items`);
+            const usual = Math.min(R.itemsMax, R.itemsPerLevel + Math.floor(R.itemsPerDepth * (d - 1)));
+            assert.ok(items >= (L.hasStation ? Math.round(usual * R.stationLoot) : usual), `depth ${d}: too few items`);
         }
     });
 
@@ -149,6 +150,21 @@ async function check(name, fn) {
         for (const n of ['A', 'B', 'C']) new Expedition(n, 'cache-share', localBot(game, 'function run(d){ return new Wait(1); }', 1), { dungeon: w });
         const lv = w.floor(R.cacheDepth).level;
         assert.strictEqual(lv.cache.length, 3 * R.cacheItems.length);
+        // ... and each robot takes one copy of each item: the others are left for the other robots.
+        const a = w.robots[0], name = R.cacheItems[0];
+        a.enterLevel(R.cacheDepth);
+        a.pos = lv.cache[0].pos;
+        a.seeOwnTile();
+        const copies = () => lv.items[a.pos.x][a.pos.y].filter(i => i.name === name).length;
+        assert.strictEqual(copies(), 3);
+        a.time = a.robotReady; a.carryOut(new (game.get('Take'))(name));
+        assert.strictEqual(a.lastAction.status, 'done', a.lastAction.reason);
+        assert.strictEqual(copies(), 2);
+        assert.ok(!a.itemMap[a.pos.x][a.pos.y].some(i => i.name === name), 'it no longer sees the other copies');
+        a.time = a.robotReady; a.carryOut(new (game.get('Take'))(name));
+        assert.strictEqual(a.lastAction.status, 'failed');
+        assert.match(a.lastAction.reason, /one Capacitor for each robot/);
+        assert.strictEqual(copies(), 2);
         // Repair: 50 one-tick waits on a Station repair as much as one 50-tick wait would.
         const e = kit(new Expedition('r', 'repair-1', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
         e.level.station = new Vector(e.pos.x, e.pos.y);
@@ -231,17 +247,17 @@ async function check(name, fn) {
         assert.strictEqual(e.energy, 0);
     });
 
-    await check('a Station holds stationReserve for each robot on each level, repairs included; then Wait there fails', async () => {
+    await check('a Station holds stationFills batteries for each robot on each level, repairs included; then Wait there fails', async () => {
         const e = kit(new Expedition('s', 'reserve-1', localBot(game, 'function run(d){ return new Wait(1); }', 1)));
         const Vector = game.get('Vector');
         e.level.station = new Vector(e.pos.x, e.pos.y);
         e.energy = 0.5 * e.stats().maxEnergy;
-        assert.strictEqual(e.myData().stationCharge, R.stationReserve * (e.level.hasStation ? 1 : 0));
+        assert.strictEqual(e.myData().stationCharge, R.stationFills * e.stats().maxEnergy * (e.level.hasStation ? 1 : 0));
         const before = e.energy;
         e.account(0, 100, 'wait');
         assert.strictEqual(e.energy, Math.min(e.stats().maxEnergy, before + 100 * R.stationCharge));
-        assert.strictEqual(e.stationLeft, R.stationReserve - (e.energy - before));
-        e.stationLeft = 30; e.energy = 100;
+        assert.strictEqual(e.stationLeft, R.stationFills * e.stats().maxEnergy - (e.energy - before));
+        e.stationUsed = R.stationFills * e.stats().maxEnergy - 30; e.energy = 100;
         e.account(0, 100, 'wait');
         assert.strictEqual(e.energy, 130, 'only what was left');
         assert.strictEqual(e.stationLeft, 0);

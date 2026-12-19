@@ -233,11 +233,15 @@ class Level {
         this.addHazards(rooms, random, fromLanding);
         // Loot, on open floor (never on the special tiles).
         const spots = floor.filter(p => this.tiles[p.x][p.y] === FLOOR);
-        const count = Math.min(DescentRules.itemsMax, DescentRules.itemsPerLevel + Math.floor(DescentRules.itemsPerDepth * (this.depth - 1)));
-        for (let i = 0; i < count && spots.length > 0; i++) {
+        const usual = Math.min(DescentRules.itemsMax, DescentRules.itemsPerLevel + Math.floor(DescentRules.itemsPerDepth * (this.depth - 1)));
+        const count = this.hasStation ? Math.round(usual * DescentRules.stationLoot) : usual;
+        // (All of the usual loot is drawn, so the rest of the level is the same however much of it is placed.)
+        for (let i = 0; i < usual && spots.length > 0; i++) {
             const k = Math.floor(random() * spots.length);
             const spot = spots.splice(k, 1)[0];
-            this.items[spot.x][spot.y].push(randomItem(this.depth, random));
+            const item = randomItem(this.depth, random);
+            if (i < count)
+                this.items[spot.x][spot.y].push(item);
         }
         this.addRooms(rooms, random);
         this.addTraps(random);

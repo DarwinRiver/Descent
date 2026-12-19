@@ -158,7 +158,8 @@ class Expedition {
     energy: number;
     vault: Item[] = [];
     stationVisited = false;   // stood on this level's Station yet
-    stationLeft = 0;          // charge this level's Station still holds for this robot
+    stationUsed = 0;          // charge this robot has drawn from this level's Station, repairs included
+    cacheTaken = new Map<string, Item>();   // in a shared dungeon: the copy of each supply-cache item this robot took (depth:name)
     credits = 0;              // from selling at Shops, to spend at Shops (not part of the score)
     trade = { sold: 0, earned: 0, bought: 0, spent: 0 };
 
@@ -304,7 +305,7 @@ class Expedition {
         const empty = this.dungeon.robotsOn(depth).length === 0;
         this.depth = depth;
         this.stationVisited = false;
-        this.stationLeft = this.rules.stationReserve;
+        this.stationUsed = 0;
         const n = this.level.size;
         this.tileMap = Array.from({ length: n }, () => new Array(n).fill(-1));
         this.itemMap = Array.from({ length: n }, () => Array.from({ length: n }, () => [] as Item[]));
@@ -369,7 +370,7 @@ class Expedition {
             if (nx >= 0 && ny >= 0 && nx < this.level.size && ny < this.level.size && this.tileMap[nx][ny] < 0) this.tileMap[nx][ny] = this.level.tiles[nx][ny];
         }
         this.tileMap[x][y] = this.level.tiles[x][y];
-        this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
+        this.itemMap[x][y] = structuredClone(this.groundItems(x, y));
         this.scanTime[x][y] = this.gameTime;
         this.noticeFinds();
         if (this.level.station && this.pos.isEqualTo(this.level.station)) {
@@ -588,11 +589,11 @@ class Expedition {
             if (pad - gain <= 0) this.addLog('The Charging Pad is drained');
         }
         if (charging && this.stationLeft > 0) {
-            // A Station holds stationReserve for each robot on each level: one full charge and
-            // repair, not a level's worth of round trips.
+            // A Station holds stationFills full batteries for each robot on each level: one
+            // charge and repair, not a level's worth of round trips.
             const gain = Math.max(0, Math.min(this.rules.stationCharge * ticks, maxEnergy - this.energy, this.stationLeft));
             this.energy += gain;
-            this.stationLeft -= gain;
+            this.stationUsed += gain;
             // Repair builds up over short actions too: leftover ticks carry over.
             this.repairTicks += ticks;
             const points = Math.floor(this.repairTicks / this.rules.stationRepairInterval);
@@ -602,9 +603,9 @@ class Expedition {
                 const fix = Math.min(points, item.stats.maxArmor - item.stats.armor, Math.floor(this.stationLeft / this.rules.stationRepairCost));
                 if (fix <= 0) continue;
                 item.stats.armor += fix;
-                this.stationLeft -= fix * this.rules.stationRepairCost;
+                this.stationUsed += fix * this.rules.stationRepairCost;
             }
-            if (this.stationLeft <= 0) { this.stationLeft = 0; this.addLog('The Station has no charge left for this robot on this level'); }
+            if (this.stationLeft <= 0) { this.addLog('The Station has no charge left for this robot on this level'); }
         }
         if (this.energy > maxEnergy) this.energy = Math.max(0, maxEnergy);
         return true;
@@ -702,7 +703,7 @@ class Expedition {
         for (let x = 0; x < this.level.size; x++) for (let y = 0; y < this.level.size; y++) {
             if (visible[x][y] > 0) {
                 this.tileMap[x][y] = this.level.tiles[x][y];
-                this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
+                this.itemMap[x][y] = structuredClone(this.groundItems(x, y));
                 this.scanTime[x][y] = this.gameTime;
             }
         }
@@ -724,7 +725,7 @@ class Expedition {
                 if (visible[x][y] <= 0) continue;
                 let changed = false;
                 for (const item of this.level.items[x][y]) if (identify(item)) changed = true;
-                if (changed) this.itemMap[x][y] = structuredClone(this.level.items[x][y]);
+                if (changed) this.itemMap[x][y] = structuredClone(this.groundItems(x, y));
             }
         }
         for (const m of this.monsters) {
@@ -761,21 +762,41 @@ class Expedition {
     }
 
     doTake(action: Action) {
-        const here = this.level.items[this.pos.x][this.pos.y];
+        const ground = this.level.items[this.pos.x][this.pos.y];
+        const here = this.groundItems(this.pos.x, this.pos.y);   // as the robot sees them
         let k = -1;
         if (action.index >= 0) k = here[action.index] && here[action.index].name === action.item ? action.index : -1;
         else here.forEach((item, i) => { if (item.name === action.item && (k < 0 || item.stats.worth > here[k].stats.worth)) k = i; });
-        if (k < 0) { this.seeOwnTile(); return this.fail('take', action.index >= 0 ? `no ${action.item} at index ${action.index}` : `no ${action.item} here`); }
+        if (k < 0) {
+            this.seeOwnTile();
+            if (ground.some(item => item.name === action.item && this.cacheRefused(item))) return this.fail('take', `the supply cache holds one ${action.item} for each robot, and this robot has taken its own`);
+            return this.fail('take', action.index >= 0 ? `no ${action.item} at index ${action.index}` : `no ${action.item} here`);
+        }
         if (this.items.length >= this.stats().maxCarry) return this.fail('take', 'inventory full');
         if (!this.spend('take', this.actionTime(), this.actionTime(), 'items')) return;
-        const [item] = here.splice(k, 1);
+        const item = here[k];
+        ground.splice(ground.indexOf(item), 1);
         item.isEquipped = false;
         this.items.push(item);
+        if (this.dungeon.shared && this.level.isCacheItem(item)) this.cacheTaken.set(`${this.depth}:${item.name}`, item);
         this.seeOwnTile();
         this.levels[this.levels.length - 1].taken += item.stats.worth;
         this.addLog(`Takes ${item.name} (${item.stats.worth})`);
         if (item.stats.worth >= 100) this.addFeed(`Found ${item.name} (${item.stats.worth}) on Depth ${this.depth}`, 'find');
         else if (this.level.isCacheItem(item)) this.addFeed(`Took the ${item.name} from the supply cache`, 'find');
+    }
+
+    /** Charge this level's Station still holds for this robot: stationFills full batteries, less what it has drawn. */
+    get stationLeft(): number { return Math.max(0, this.rules.stationFills * this.stats().maxEnergy - this.stationUsed); }
+
+    /** The items on a tile as this robot finds them: in a shared dungeon, without the other robots' copies of a cache item it has taken. */
+    groundItems(x: number, y: number): Item[] { return this.level.items[x][y].filter(item => !this.cacheRefused(item)); }
+
+    /** In a shared dungeon, a robot takes one copy of each supply-cache item: the others are for the other robots. */
+    cacheRefused(item: Item): boolean {
+        if (!this.dungeon.shared || !this.level.isCacheItem(item)) return false;
+        const mine = this.cacheTaken.get(`${this.depth}:${item.name}`);
+        return mine !== undefined && mine !== item;
     }
 
     doDrop(action: Action) {
@@ -1261,7 +1282,7 @@ class Expedition {
     see(m: Monster) {
         if (m.disguised) {
             m.disguised = false;
-            this.itemMap[m.pos.x][m.pos.y] = structuredClone(this.level.items[m.pos.x][m.pos.y]);
+            this.itemMap[m.pos.x][m.pos.y] = structuredClone(this.groundItems(m.pos.x, m.pos.y));
             this.addLog(`The ${m.fake ? m.fake.name : 'treasure'} at (${m.pos.x}, ${m.pos.y}) is a ${m.kind.name}!`);
             this.addFeed(`Found out a ${m.kind.name} on Depth ${this.depth}`, 'fight');
         }

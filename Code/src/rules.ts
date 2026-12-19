@@ -13,7 +13,7 @@ const DescentRules = {
     stationEvery: 5,            // a Station on every 5th level
     extraStations: [3],         // ... and on these depths too (the first Station)
     stationCharge: 25,          // energy per tick while on a Station
-    stationReserve: 10000,      // energy a Station holds for each robot on each level (repairs draw on it too)
+    stationFills: 1,            // a Station holds this many full batteries for each robot on each level (repairs draw on it too)
     stationRepairCost: 20,      // reserve used per armor point repaired
     stationRepairInterval: 5,   // ticks per armor point repaired on a Station, per Armor
     descendFactor: 3,           // Descend takes this × the robot's action time
@@ -26,6 +26,7 @@ const DescentRules = {
     itemsPerLevel: 1,           // loot on Depth 1 ...
     itemsPerDepth: 0.7,         // ... plus this many more for each level deeper
     itemsMax: 12,
+    stationLoot: 0.5,           // a Station level has this share of the usual loot (it already gives a full charge)
     startingKit: ['Scanner'],   // equipped at the start
     cacheDepth: 5,              // a supply cache in the Landing's room on this depth (the second Station level)
     cacheItems: ['Capacitor'],  // ... holding a bigger battery
@@ -36,7 +37,7 @@ const DescentRules = {
     treasureChanceStart: 0.2,   // at Depth 1
     treasureChancePerLevel: 0.03,
     treasureChanceMax: 0.8,
-    depthScore: 4,              // score = wealth + depthScore × depth²
+    depthScore: 10,             // score = wealth + depthScore × depth²
     minShaftDistance: 20,       // walking steps from Landing to Drop Shaft, at least
     typicalCrossing: 38,        // steps from Landing to Drop Shaft on a typical level, if you knew the way
     typicalSearch: 140,         // steps (counting scans) to find the Drop Shaft on a level you haven't seen (measured by tools/measure.js)
