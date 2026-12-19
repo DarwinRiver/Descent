@@ -9,7 +9,7 @@
 
 const BESTIARY_STORE = 'descent.bestiary';
 const DEEPEST_STORE = 'descent.deepest';
-const TUTORIALS_SHOWN_STORE = 'descent.scrolls';          // tutorials the arena has shown (pauses only for new ones)
+const TUTORIALS_SHOWN_STORE = 'descent.scrolls';          // scrolls found before tutorials unlocked by depth
 const TUTORIAL_LANGUAGE_STORE = 'descent.scrollLanguage';
 
 function escapeHTML(text: string): string {
@@ -83,11 +83,6 @@ function noteDepth(depth: number) {
 }
 
 function shownTutorials(): Set<string> { return readSet(TUTORIALS_SHOWN_STORE); }
-function noteShown(ids: Iterable<string>) {
-    const shown = shownTutorials();
-    for (const id of ids) shown.add(id);
-    writeSet(TUTORIALS_SHOWN_STORE, shown);
-}
 
 function tutorialLanguageIsPython(): boolean {
     try { return localStorage.getItem(TUTORIAL_LANGUAGE_STORE) !== 'js'; } catch (e) { return true; }

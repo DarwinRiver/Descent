@@ -211,7 +211,6 @@ interface Runner {
     code: string;
     colour: string;
     view: HTMLElement;
-    scrollsSeen?: number;   // how many of its tutorials the arena has handled
 }
 
 let runners: Runner[] = [];
@@ -278,7 +277,6 @@ async function launch() {
 function startArena(list: Runner[]) {
     runners = list;
     target = 0; paused = false; stopped = false; skipUntil = null; busy = false;
-    tutorialQueue = []; tutorialsShownThisRace = new Set(); closeTutorial(true);
     $('pause').textContent = 'Pause';
     $('arena-seed').textContent = seedText;
     $('results').hidden = true;
@@ -440,65 +438,16 @@ function showResults() {
 
 function backToWorkshop() {
     stopAll();
-    closeTutorial(true);
     $('arena').hidden = true;
     $('setup').hidden = false;
 }
 
 // --------------------------------------------------------------- tutorials
-// Arriving on a new challenge's depth unlocks its tutorial. The first time
-// this browser sees one, the arena pauses to show it (unless the player turned
-// that off); every unlocked tutorial is on the Tutorials page.
+// Arriving on a new challenge's depth unlocks that part of the Tutorials
+// page: the deepest level any of the player's robots has reached.
 
-const TUTORIAL_PAUSE_STORE = 'descent.scrollPause';
-let tutorialQueue: { scroll: Scroll, robot: string, python: boolean }[] = [];
-let tutorialsShownThisRace = new Set<string>();
-let pausedForTutorial = false;
-
-/** Notes new tutorials and depths and, unless the player turned it off, pauses the race to show new tutorials. */
 function checkTutorials() {
-    const fast = speedSetting() === 'max' || skipUntil !== null;
-    const wantPause = ($('scroll-pause') as HTMLInputElement).checked && !fast;
-    for (const r of runners) {
-        const e = r.expedition;
-        noteDepth(e.depth);
-        const seen = r.scrollsSeen || 0;
-        if (e.scrolls.length === seen) continue;
-        const fresh = e.scrolls.slice(seen);
-        r.scrollsSeen = e.scrolls.length;
-        const shown = shownTutorials();
-        noteShown(fresh);
-        for (const id of fresh) {
-            if (tutorialsShownThisRace.has(id) || shown.has(id)) continue;
-            tutorialsShownThisRace.add(id);
-            const scroll = SCROLLS.find(s => s.id === id);
-            if (scroll && wantPause) tutorialQueue.push({ scroll, robot: e.name, python: isPython(r.code) });
-        }
-    }
-    if (tutorialQueue.length && $('scroll-overlay').hidden) showNextTutorial();
-}
-
-function showNextTutorial() {
-    const next = tutorialQueue.shift();
-    if (!next) return;
-    if (!paused) { paused = true; pausedForTutorial = true; $('pause').textContent = 'Resume'; }
-    $('scroll-body').innerHTML = `<p class="muted">${escapeHTML(next.robot)} unlocked a tutorial.</p>` + tutorialHTML(next.scroll, next.python);
-    $('scroll-continue').textContent = tutorialQueue.length ? 'Next tutorial' : 'Continue';
-    $('scroll-overlay').hidden = false;
-    ($('scroll-continue') as HTMLButtonElement).focus();
-}
-
-/** Closes the tutorial (or shows the next one) and resumes the race if a tutorial paused it. */
-function closeTutorial(all = false) {
-    if (all) tutorialQueue = [];
-    if (tutorialQueue.length) { showNextTutorial(); return; }
-    $('scroll-overlay').hidden = true;
-    if (pausedForTutorial) {
-        pausedForTutorial = false;
-        paused = false;
-        if (!stopped) $('pause').textContent = 'Pause';
-        lastFrame = performance.now();
-    }
+    for (const r of runners) noteDepth(r.expedition.depth);
 }
 
 // ------------------------------------------------------------------ start
@@ -529,8 +478,7 @@ async function start() {
         if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range'))) return;
         if (ev.key === '-' || ev.key === '[') { nudgeSpeed(-30); ev.preventDefault(); }
         else if (ev.key === '+' || ev.key === '=' || ev.key === ']') { nudgeSpeed(30); ev.preventDefault(); }
-        else if (ev.key === ' ' && t.tagName !== 'BUTTON') { if (!$('scroll-overlay').hidden) closeTutorial(); else ($('pause') as HTMLButtonElement).click(); ev.preventDefault(); }
-        else if (ev.key === 'Escape' && !$('scroll-overlay').hidden) { closeTutorial(); ev.preventDefault(); }
+        else if (ev.key === ' ' && t.tagName !== 'BUTTON') { ($('pause') as HTMLButtonElement).click(); ev.preventDefault(); }
     });
     $('stop').addEventListener('click', () => {
         for (const r of runners) if (!r.expedition.ended) r.expedition.bot.stop();
@@ -540,10 +488,6 @@ async function start() {
     $('back').addEventListener('click', backToWorkshop);
     $('skip-level').addEventListener('click', () => { skipUntil = runners.map(r => r.expedition.depth + 1); });
     $('show-plans').addEventListener('change', render);
-    const tutorialPause = $('scroll-pause') as HTMLInputElement;
-    try { tutorialPause.checked = localStorage.getItem(TUTORIAL_PAUSE_STORE) !== 'off'; } catch (e) { /* storage may be off */ }
-    tutorialPause.addEventListener('change', () => { try { localStorage.setItem(TUTORIAL_PAUSE_STORE, tutorialPause.checked ? 'on' : 'off'); } catch (e) { /* storage may be off */ } });
-    $('scroll-continue').addEventListener('click', () => closeTutorial());
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
         url.searchParams.set('seed', seedText);
