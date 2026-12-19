@@ -178,7 +178,7 @@ class Expedition {
         this.bot = bot;
         this.energy = this.rules.maxEnergy;
         // The starting kit, equipped: just a Scanner. Its Blaster, Armor and
-        // shield are in the supply cache on Depth 2 (monsters bite from Depth 3).
+        // shield are in the supply cache on Depth 6 (rules.cacheDepth; monsters arrive on Depth 7).
         this.items = this.rules.startingKit.map(n => { const item = makeItem(n, 0); item.isEquipped = true; return item; });
         for (const item of this.items)
             this.everEquipped.add(item.name);
@@ -537,7 +537,10 @@ class Expedition {
         if (typeof raw !== 'object' || typeof raw.command !== 'string')
             return 'run must return an action, such as new Scan()';
         const needsTarget = raw.command === 'move' || raw.command === 'attack';
-        if (needsTarget && !(raw.target && Number.isFinite(raw.target.x) && Number.isFinite(raw.target.y)))
+        const badTarget = needsTarget && !(raw.target && Number.isFinite(raw.target.x) && Number.isFinite(raw.target.y));
+        if (badTarget && typeof raw.message === 'string' && raw.message)
+            return raw.message.slice(0, 300); // a helper's own explanation (goTo)
+        if (badTarget)
             return `${raw.command === 'move' ? 'Move' : 'Attack'} takes one position {x, y}`;
         if (['take', 'drop', 'equip', 'unequip', 'send', 'use', 'sell', 'buy'].includes(raw.command) && typeof raw.item !== 'string')
             return `${raw.command} takes an item name`;
@@ -1767,7 +1770,7 @@ class Expedition {
         else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem')
             tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
         else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0))
-            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth 2, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth 3.`;
+            tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth ${this.rules.cacheDepth}, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth ${this.rules.monstersFrom}.`;
         else if (this.ended?.reason === 'destroyed' && trapKill)
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0)

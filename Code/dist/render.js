@@ -209,14 +209,16 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity) {
             const treasure = items.some(i => i.isTreasure);
             const cx = x * px + px / 2, cy = y * px + px / 2;
             if (treasure) {
+                // Treasure: a gold coin (not a diamond, which is the Station's shape).
                 g.fillStyle = '#ffd34d';
                 g.beginPath();
-                g.moveTo(cx, cy - 5);
-                g.lineTo(cx + 5, cy);
-                g.lineTo(cx, cy + 5);
-                g.lineTo(cx - 5, cy);
-                g.closePath();
+                g.arc(cx, cy, 4.5, 0, Math.PI * 2);
                 g.fill();
+                g.strokeStyle = '#a07c10';
+                g.lineWidth = 1;
+                g.beginPath();
+                g.arc(cx, cy, 2.5, 0, Math.PI * 2);
+                g.stroke();
             }
             else if (items.some(i => i.isDevice || i.name === UNKNOWN_DEVICE)) {
                 // Devices: a circle (an Unknown Device has a question mark).

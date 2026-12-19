@@ -218,7 +218,14 @@ var CodeEditor;
         area.append(pre, textarea);
         root.append(gutter, area);
         editors.set(textarea, { code, gutter: gutterText, lines: 0 });
-        textarea.addEventListener('input', () => refresh(textarea));
+        // Redraw once a frame at most, so typing stays quick in long programs.
+        let queued = false;
+        textarea.addEventListener('input', () => {
+            if (queued)
+                return;
+            queued = true;
+            requestAnimationFrame(() => { queued = false; refresh(textarea); });
+        });
         textarea.addEventListener('scroll', () => syncScroll(textarea));
         textarea.addEventListener('keydown', (e) => handleKey(textarea, e));
         textarea.addEventListener('blur', () => escaped.delete(textarea));
@@ -236,6 +243,18 @@ var CodeEditor;
     function handleKey(textarea, e) {
         if (e.key === 'Escape') {
             escaped.add(textarea);
+            return;
+        }
+        if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !e.isComposing) {
+            // A new line keeps this line's indentation, one step more after an opening {, ( or [ or a Python colon.
+            const text = textarea.value, at = textarea.selectionStart;
+            const lineStart = text.lastIndexOf('\n', at - 1) + 1;
+            const before = text.slice(lineStart, at);
+            const base = before.match(/^ */)[0].length;
+            const opens = !/^\s*(\/\/|#)/.test(before) && /[{(\[:]\s*(?:(?:\/\/|#).*)?$/.test(before);
+            e.preventDefault();
+            escaped.delete(textarea);
+            replace(textarea, at, textarea.selectionEnd, '\n' + ' '.repeat(base + (opens ? INDENT : 0)));
             return;
         }
         if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) {

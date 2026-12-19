@@ -28,6 +28,7 @@
         <label for="seed">Seed</label>
         <input id="seed" type="text" spellcheck="false" autocomplete="off" placeholder="random" title="The same seed always makes the same dungeon. Leave it empty for a new one.">
         <button id="launch" class="primary big">Launch</button>
+        <span id="launch-status" class="muted"></span>
         <span id="launch-error" class="error"></span>
       </div>
     </section>
@@ -51,6 +52,21 @@
       </div>
       <table id="leaderboard"></table>
       <div id="views"></div>
+      <div class="legend" aria-label="Map key">
+        <span><b style="color:#8fb8ff">&lt;</b> Landing</span>
+        <span><b style="color:#ffcf5a">&gt;</b> Drop Shaft</span>
+        <span><i class="k-station"></i> Station</span>
+        <span><b style="color:#7fe0c0">$</b> Shop</span>
+        <span><i class="k-coin"></i> Treasure</span>
+        <span><i class="k-gear"></i> Gear</span>
+        <span><i class="k-device"></i> Device</span>
+        <span><i class="k-unknown"></i> Unknown device</span>
+        <span><b class="k-monster">M</b> Monster (dim: last seen there)</span>
+        <span><b style="color:#ff7a59">A</b> Trap you've found (its first letter)</span>
+        <span><i class="k-water"></i> Water</span>
+        <span><i class="k-locked"></i> Locked Door</span>
+        <span class="muted">Grey: charted · dark: remembered · black: unknown</span>
+      </div>
       <div id="results" hidden></div>
     </section>
 

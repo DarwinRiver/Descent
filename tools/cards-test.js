@@ -76,6 +76,7 @@ const write = process.argv.includes('--write');
     const saved = path.join(require('os').tmpdir(), download.suggestedFilename());
     await download.saveAs(saved);
     await page.$eval('.slot textarea', t => { t.value = '// emptied'; t.dispatchEvent(new Event('input')); });
+    page.once('dialog', d => d.accept());     // the code was edited, so loading a card asks first
     await page.setInputFiles('.slot input[type=file]', saved);
     await page.waitForFunction((code) => document.querySelector('.slot textarea').value === code, before, { timeout: 20000 }).catch(() => {});
     const after = await page.$eval('.slot textarea', t => t.value);

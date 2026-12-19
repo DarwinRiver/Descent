@@ -11,6 +11,7 @@ const BESTIARY_STORE = 'descent.bestiary';
 const DEEPEST_STORE = 'descent.deepest';
 const TUTORIALS_SHOWN_STORE = 'descent.scrolls'; // scrolls found before tutorials unlocked by depth
 const TUTORIAL_LANGUAGE_STORE = 'descent.scrollLanguage';
+const TUTORIALS_READ_STORE = 'descent.tutorialsRead'; // how many tutorials were unlocked when the page was last opened
 function escapeHTML(text) {
     return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -136,4 +137,30 @@ function renderTutorials(box) {
         catch (e) { /* storage may be off */ }
         renderTutorials(box);
     }));
+}
+/** How many tutorials the player's robots have unlocked. */
+function unlockedTutorials() {
+    const deepest = deepestDepth();
+    return SCROLLS.filter(s => s.depth <= deepest).length;
+}
+/** Puts a dot on the header's Tutorials link while there are tutorials the player hasn't opened the page to see. */
+function markNewTutorials() {
+    const link = document.querySelector('.topbar nav a[href="tutorials.html"]');
+    if (!link)
+        return;
+    let read = 0;
+    try {
+        read = Number(localStorage.getItem(TUTORIALS_READ_STORE)) || 0;
+    }
+    catch (e) { /* storage may be off */ }
+    const fresh = unlockedTutorials() > read;
+    link.classList.toggle('has-new', fresh);
+    link.setAttribute('title', fresh ? 'New tutorials unlocked' : 'Tutorials');
+}
+/** The Tutorials page has been opened: nothing is new any more. */
+function noteTutorialsRead() {
+    try {
+        localStorage.setItem(TUTORIALS_READ_STORE, String(unlockedTutorials()));
+    }
+    catch (e) { /* storage may be off */ }
 }

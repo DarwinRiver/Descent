@@ -184,6 +184,14 @@ async function check(name, fn) {
         assert.strictEqual(avg['lesson1-recharger'].wealth, 0, 'Lesson 1 never banks');
     });
 
+    await check('goTo without a position fails and says why (a missing return, or a shaft not seen yet)', async () => {
+        const e = new Expedition('t', 'nowhere', localBot(game, 'function run(d){ return goTo(d, null); }', 1));
+        await e.step();
+        assert.strictEqual(e.lastAction.status, 'failed');
+        assert.match(e.lastAction.reason, /goTo was given no position/);
+        assert.match(game.get('pythonize')(e.lastAction.reason), /go_to was given no position.*None/);
+    });
+
     await check('the same code on the same seed plays out the same way', async () => {
         const code = sample('delver.js');
         const a = await runExpedition(game, code, 'replay'), b = await runExpedition(game, code, 'replay');

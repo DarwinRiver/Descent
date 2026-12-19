@@ -24,7 +24,8 @@ const SAMPLES = [
     ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];
-const SAMPLE_GROUPS = [['js', 'Samples (JavaScript)'], ['py', 'Samples (Python)'], ['lessons-py', 'Lessons (Python)'], ['lessons-js', 'Lessons (JavaScript)']];
+const SAMPLE_GROUPS = [['lessons-py', 'Lessons (Python)'], ['lessons-js', 'Lessons (JavaScript)'], ['py', 'Samples (Python)'], ['js', 'Samples (JavaScript)']];
+const FIRST_ROBOT = 'Samples/lessons/lesson0-first-steps.py';
 function sampleOptions() {
     return SAMPLE_GROUPS.map(([group, title]) => `<optgroup label="${title}">${SAMPLES.filter(s => s.group === group)
         .map(s => `<option value="${s.file}">${s.label}</option>`).join('')}</optgroup>`).join('');
@@ -63,14 +64,22 @@ function nudgeSpeed(steps) {
     showSpeed();
 }
 const STORE = 'descent.robots';
+const META_STORE = 'descent.robotsMeta';
 const $ = (id) => document.getElementById(id);
 let slots = [];
 // ------------------------------------------------------------- the workshop
 function saveSlots() {
     try {
         localStorage.setItem(STORE, JSON.stringify(slots.map(s => s.code)));
+        localStorage.setItem(META_STORE, JSON.stringify(slots.map(s => ({ loaded: s.loaded, fromCard: s.fromCard }))));
     }
     catch (e) { /* storage may be off */ }
+}
+/** Asks before replacing code the player has changed since it was loaded. */
+function okToReplace(slot) {
+    if (!slot.code.trim() || slot.code === slot.loaded)
+        return true;
+    return confirm(`Replace ${robotName(slot.code, slots.indexOf(slot))}? Your changes to its code will be lost. (Save card first to keep them.)`);
 }
 async function fetchSample(file) {
     const response = await fetch(file);
@@ -81,9 +90,33 @@ async function fetchSample(file) {
 function robotName(code, index) {
     return programField(code, 'name').slice(0, 30) || `Robot ${index + 1}`;
 }
-function robotColour(code, index) {
-    const named = programField(code, 'colour').toLowerCase();
-    return COLOURS[named] || COLOURS[DEFAULT_COLOURS[index % DEFAULT_COLOURS.length]];
+/** Each robot's colour: its @colour, unless an earlier robot already has it; then a free one. */
+function slotColour(index) {
+    const taken = new Set();
+    let mine = '';
+    for (let i = 0; i <= index && i < slots.length; i++) {
+        const named = programField(slots[i].code, 'colour').toLowerCase();
+        const want = COLOURS[named] ? named : DEFAULT_COLOURS[i % DEFAULT_COLOURS.length];
+        const free = [want, ...DEFAULT_COLOURS, ...Object.keys(COLOURS)].find(c => !taken.has(c)) || want;
+        taken.add(free);
+        mine = free;
+    }
+    return COLOURS[mine];
+}
+/** The names robots race under: a copy of another slot's robot is told apart by its version or as the saved card. */
+function slotNames() {
+    const names = slots.map((s, i) => robotName(s.code, i));
+    return names.map((name, i) => {
+        const twins = names.map((n, j) => n === name && slots[j].code.trim() ? j : -1).filter(j => j >= 0);
+        if (twins.length < 2)
+            return name;
+        const version = programField(slots[i].code, 'version');
+        if (version && twins.every(j => j === i || programField(slots[j].code, 'version') !== version))
+            return `${name} v${version}`;
+        if (slots[i].fromCard && twins.filter(j => slots[j].fromCard).length === 1)
+            return `${name} (saved card)`;
+        return `${name} (${twins.indexOf(i) + 1})`;
+    });
 }
 function renderSlots() {
     const box = $('slots');
@@ -91,7 +124,7 @@ function renderSlots() {
     slots.forEach((slot, i) => {
         const div = document.createElement('div');
         div.className = 'slot';
-        div.style.setProperty('--slot-colour', robotColour(slot.code, i));
+        div.style.setProperty('--slot-colour', slotColour(i));
         div.innerHTML = `
             <div class="slot-head">
                 <span class="slot-name"></span>
@@ -100,7 +133,7 @@ function renderSlots() {
                 <label class="button" title="Load a robot from a robot card image">Load card<input type="file" accept=".png,.jpg,.jpeg,.webp,image/*" hidden></label>
                 <button class="card" title="Download this robot as a card image, with its code stored in the card's code strip">Save card</button>
             </div>
-            <textarea aria-label="Robot code" placeholder="An empty robot stays in the workshop"></textarea>
+            <textarea aria-label="Robot code" placeholder="Empty: load a sample or a robot card. An empty robot doesn't play."></textarea>
             <div class="error"></div>`;
         const name = div.querySelector('.slot-name');
         const text = div.querySelector('textarea');
@@ -118,15 +151,21 @@ function renderSlots() {
             error.textContent = '';
             name.textContent = robotName(slot.code, i);
             showLanguage();
-            div.style.setProperty('--slot-colour', robotColour(slot.code, i));
+            document.querySelectorAll('#slots .slot').forEach((d, k) => d.style.setProperty('--slot-colour', slotColour(k)));
             saveSlots();
         });
         div.querySelector('.sample').addEventListener('change', async (event) => {
             const file = event.target.value;
             if (!file)
                 return;
+            if (!okToReplace(slot)) {
+                event.target.value = '';
+                return;
+            }
             try {
                 slot.code = await fetchSample(file);
+                slot.loaded = slot.code;
+                slot.fromCard = false;
                 slot.error = '';
             }
             catch (e) {
@@ -140,9 +179,13 @@ function renderSlots() {
             if (!file)
                 return;
             event.target.value = '';
+            if (!okToReplace(slot))
+                return;
             const loaded = await loadCard(file);
             if (loaded.ok) {
                 slot.code = loaded.code;
+                slot.loaded = slot.code;
+                slot.fromCard = true;
                 slot.error = '';
             }
             else
@@ -164,27 +207,20 @@ function renderSlots() {
     });
     $('add-robot').disabled = slots.length >= MAX_ROBOTS;
 }
+/** Adds an empty robot slot, to load a sample or a card into. The very first robot is Lesson 0, in Python. */
 async function addRobot() {
     if (slots.length >= MAX_ROBOTS)
         return;
-    // A new slot starts with a sample the others don't use yet.
-    const used = new Set(slots.map(s => programField(s.code, 'name')));
     let code = '';
-    for (const sample of SAMPLES) {
+    if (slots.length === 0) {
         try {
-            const c = await fetchSample(sample.file);
-            if (!used.has(programField(c, 'name'))) {
-                code = c;
-                break;
-            }
-            if (!code)
-                code = c;
+            code = await fetchSample(FIRST_ROBOT);
         }
         catch (e) {
-            break;
+            code = '';
         }
     }
-    slots.push({ code: code || 'function run(myData) {\n    return gearUp(myData) || fetchGear(myData) || headDown(myData);\n}\n', error: '' });
+    slots.push({ code, error: '', loaded: code, fromCard: false });
     saveSlots();
     renderSlots();
 }
@@ -278,17 +314,19 @@ async function launch() {
     }
     const world = ready.length > 1 ? new World(seedText, {}) : null;
     $('launch').disabled = true;
-    $('launch-error').textContent = 'Starting…';
+    $('launch-error').textContent = '';
+    $('launch-status').textContent = 'Starting…';
     try {
         await monstersReady;
     }
     catch (e) {
+        $('launch-status').textContent = '';
         $('launch-error').textContent = `${e.message} (open the game from its web site, or a local web server)`;
         $('launch').disabled = false;
         return;
     }
     stopAll();
-    const names = new Map();
+    const names = slotNames();
     const loaded = [];
     for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
@@ -296,13 +334,9 @@ async function launch() {
             continue;
         try {
             const bot = await SandboxedBot.load(slot.code, hashSeed(seedText));
-            let name = robotName(slot.code, i);
-            const count = (names.get(name) || 0) + 1;
-            names.set(name, count);
-            if (count > 1)
-                name += ` (${count})`;
+            const name = names[i];
             const expedition = new Expedition(name, seedText, bot, world ? { dungeon: world } : {});
-            expedition.colour = robotColour(slot.code, i);
+            expedition.colour = slotColour(i);
             loaded.push({ expedition, code: slot.code, colour: expedition.colour, view: document.createElement('div') });
             slot.error = '';
         }
@@ -313,6 +347,7 @@ async function launch() {
     renderSlots();
     $('launch').disabled = false;
     $('launch-error').textContent = '';
+    $('launch-status').textContent = '';
     if (loaded.length === 0) {
         $('launch-error').textContent = 'No robot could start: see the messages above.';
         return;
@@ -414,7 +449,10 @@ function render() {
         renderView(r, showPlans);
     checkTutorials();
     renderLeaderboard();
-    if (runners.length && runners.every(r => r.expedition.ended) && $('results').hidden)
+    const finished = runners.length > 0 && runners.every(r => r.expedition.ended);
+    for (const id of ['pause', 'stop', 'skip-level'])
+        $(id).disabled = finished;
+    if (finished && $('results').hidden)
         showResults();
 }
 function statusOf(e) {
@@ -429,10 +467,11 @@ function renderView(r, showPlans) {
     const fast = speedSetting() === 'max' || skipUntil !== null;
     drawLevel(v.querySelector('canvas.level'), e, r.colour, showPlans, fast ? Infinity : target);
     drawGauge(v.querySelector('canvas.gauge'), e, r.colour);
+    const say = (text) => isPython(r.code) ? pythonize(text) : text;
     const status = v.querySelector('.status');
     const last = e.log[e.log.length - 1];
-    status.textContent = e.ended ? e.ended.text
-        : `${e.shown && e.shown.note ? `${e.shown.note} · ` : ''}${last ? last.text : 'Starting'} · next Station: Depth ${e.nextStation}`;
+    status.textContent = e.ended ? say(e.ended.text)
+        : `${e.shown && e.shown.note ? `${e.shown.note} · ` : ''}${last ? say(last.text) : 'Starting'} · next Station: Depth ${e.nextStation}`;
     const data = e.myData();
     const max = data.maxEnergy;
     let need = 0;
@@ -458,12 +497,12 @@ function renderView(r, showPlans) {
     v.querySelector('.feed').innerHTML = e.feed.slice(-4).reverse()
         .map(f => `<div class="${f.kind}">${f.time.toLocaleString()}: ${escapeHTML(f.text)}</div>`).join('');
     v.querySelector('.log').innerHTML = e.log.slice(-8).reverse()
-        .map(l => `<div>${l.time.toLocaleString()} ${escapeHTML(l.text)}</div>`).join('');
+        .map(l => `<div>${l.time.toLocaleString()} ${escapeHTML(say(l.text))}</div>`).join('');
     const recap = v.querySelector('.recap');
     if (e.ended && recap.hidden) {
         const { lines, tip: jsTip } = e.recap();
         const tip = isPython(r.code) ? pythonize(jsTip) : jsTip;
-        recap.innerHTML = `<div class="ended">${escapeHTML(e.ended.text)}</div>
+        recap.innerHTML = `<div class="ended">${escapeHTML(say(e.ended.text))}</div>
             <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.depth}²)</div>
             ${lines.map(l => `<div>${escapeHTML(l)}</div>`).join('')}
             <div class="tip">Tip: ${escapeHTML(tip)}</div>`;
@@ -485,9 +524,11 @@ function showResults() {
         noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
-    box.innerHTML = `<h3>${runners.length > 1 ? `${escapeHTML(sorted[0].expedition.name)} wins` : 'Expedition over'} on seed <code>${escapeHTML(seedText)}</code></h3>
+    const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
+    const headline = runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
+    box.innerHTML = `<h3>${headline} on seed <code>${escapeHTML(seedText)}</code></h3>
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
-        ${sorted.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(r.expedition.ended.text)}</td></tr>`).join('')}</table>
+        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(r.expedition.ended.text)}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => { $('seed').value = seedText; launch(); });
@@ -503,21 +544,27 @@ function backToWorkshop() {
 // Arriving on a new challenge's depth unlocks that part of the Tutorials
 // page: the deepest level any of the player's robots has reached.
 function checkTutorials() {
+    const before = deepestDepth();
     for (const r of runners)
         noteDepth(r.expedition.depth);
+    if (deepestDepth() !== before)
+        markNewTutorials();
 }
 // ------------------------------------------------------------------ start
 // The monster programs, loaded once (Expeditions need them).
 const monstersReady = loadMonsters();
 async function start() {
+    markNewTutorials();
     const fromURL = new URL(location.href).searchParams.get('seed');
     if (fromURL)
         $('seed').value = fromURL;
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         // Empty robots don't play, and aren't kept between visits.
+        const meta = JSON.parse(localStorage.getItem(META_STORE) || '[]');
         if (Array.isArray(stored))
-            slots = stored.filter((c) => typeof c === 'string' && c.trim()).slice(0, MAX_ROBOTS).map((code) => ({ code, error: '' }));
+            slots = stored.map((code, i) => ({ code, error: '', loaded: meta?.[i]?.loaded ?? code, fromCard: !!meta?.[i]?.fromCard }))
+                .filter((s) => typeof s.code === 'string' && s.code.trim()).slice(0, MAX_ROBOTS);
     }
     catch (e) {
         slots = [];

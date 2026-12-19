@@ -524,11 +524,16 @@ function show(target, note = '') { void target; void note; }
 // -------------------------------------------------------- one-line steps
 // Each returns an action, or null when it doesn't apply, so they chain:
 //     return gearUp(myData) || bank(myData) || ... || headDown(myData);
-/** One step towards `target`: by the known route, else through unseen tiles. Scans if there's no way. Always returns an action. */
+/**
+ * One step towards `target`: by the known route, else through unseen tiles. Scans if there's no way. Always returns an action.
+ * Without a position (say myData.shaft before the robot has seen it), the move fails and says why.
+ */
 function goTo(myData, target, note = '') {
     if (!isPos(target)) {
         show(null, note);
-        return new Scan();
+        const nowhere = new Move(null);
+        nowhere.message = 'goTo was given no position. myData.shaft, station and shop are null until the robot has seen them; and is return missing in front of a helper on an earlier line?';
+        return nowhere;
     }
     show(target, note);
     let path = findPath(myData, target);
@@ -584,7 +589,7 @@ function flee(myData, from) {
  * Goes and gets gear you don't carry yet: Take if one of `names` is on your
  * tile, else a step towards the nearest one you know of (within maxSteps).
  * Null when there's nothing to fetch, or no room to carry it. The default
- * names are the supply cache on Depth 2. gearUp then equips what it fetched.
+ * names are the supply cache on Depth 6. gearUp then equips what it fetched.
  */
 function fetchGear(myData, names = ['Blaster', 'Armor', 'Kinetic Shield'], maxSteps = 20) {
     const robot = me(myData);
@@ -760,7 +765,7 @@ function openVault(myData) {
     return null;
 }
 // ------------------------------------------------------------------- shops
-// The first Shop is on Depth 7; then one level in each stretch of five has one. Once
+// The first Shop is on Depth 9; then one level in each stretch of five has one. Once
 // you've seen it, myData.shop is where it is and myData.stock its price
 // list. On the Shop, Sell an item
 // for credits (myData.credits) and Buy what it sells. Shops pay half of an

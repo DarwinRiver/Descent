@@ -179,3 +179,18 @@ pre.code-view { color: #d4d4d4; }
 .tok-property { color: #9cdcfe; }
 .slot-head .sample { max-width: 230px; }
 .slot-head .slot-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 8em; }
+
+/* The map key under the arena */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend b { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.legend i { display: inline-block; width: 10px; height: 10px; }
+.k-station { background: #3cc8e6; transform: rotate(45deg) scale(0.8); }
+.k-coin { background: #ffd34d; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffd34d, inset 0 0 0 3px #a07c10; }
+.k-gear { background: #b9c2cf; transform: scale(0.7); }
+.k-device { background: #5fd3a8; border-radius: 50%; }
+.k-unknown { background: #b48cff; border-radius: 50%; }
+.k-water { background: #1d3f66; border: 1px solid #4a86c8; }
+.k-locked { background: #c0392b; }
+.k-monster { background: #e5484d; color: #111; padding: 0 3px; border-radius: 2px; }
+.topbar nav a.has-new::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: #ffd34d; vertical-align: super; }

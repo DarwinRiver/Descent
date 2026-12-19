@@ -26,7 +26,7 @@
 //   Crucible       thermal 5 (next to it)    a Thermal Shield blocks 4
 //   The Archivist  EM 3                      an EM Shield blocks 3
 // EM hits also slow a robot down, unless it wears an EM Shield.
-// A robot can equip 4 items, so it carries the spare shields and swaps:
+// A robot can equip 4 items, so when it has found another shield it swaps:
 //   new Unequip('Kinetic Shield'), then new Equip('EM Shield')
 //
 // The plan, on a level with Wardens:
@@ -37,6 +37,8 @@
 //      Descend; if the shaft isn't found yet, keep away from the Warden.
 //
 // TRY THIS
+//   - Add the shields to HANDY (...SHIELDS) so it fetches and keeps a spare of
+//     each. More Wardens beaten, or more runs stranded?
 //   - Never swap shields (empty SHIELD_FOR): which Warden ends the runs now?
 //   - WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores,
 //     or lose more robots? Which Wardens does it beat?
@@ -49,7 +51,9 @@ const SPARE = 300;
 const WIN_MARGIN = 1.5;  // fights a Warden only if it would win in 2/3 of the time
 const READY_ARMOR = 1;   // repairs to full before facing a Warden
 const SHIELDS = ['Kinetic Shield', 'Thermal Shield', 'EM Shield'];
-const HANDY = ['Repair Kit', 'Battery Cell', 'Keycard', 'EMP Charge', ...SHIELDS];   // kept, not banked
+// Kept, not banked. Shields aren't on it: a spare of each one is heavy, and
+// carrying them all ran the battery flat between Stations.
+const HANDY = ['Repair Kit', 'Battery Cell', 'Keycard', 'EMP Charge'];
 const GEAR = ['Scanner', 'Armor', 'Blaster', 'Railgun'];
 
 // The shield to wear against each Warden (from the Bestiary).
@@ -100,8 +104,7 @@ function hasShield(myData, name) {
     return me(myData).items.some(i => i.name == name);
 }
 
-// On a Station: banks its loot, but keeps the handy devices (and one
-// shield of each kind).
+// On a Station: banks its loot, but keeps the handy devices.
 function bankLoot(myData) {
     if (!onStation(myData)) return null;
     const kept = [], loot = [];

@@ -19,7 +19,7 @@ How these numbers were made:
 | 5 Survivor | 12.6 | 687 | 1,340 | 7 Sentry Turret, 5 stranded, 2 Rust Hound, 2 Leech Drone, 4 others |
 | 6 Quartermaster | 12.5 | 286 | 951 | 11 Sentry Turret, 5 stranded, 4 others |
 | 7 Trader | 12.1 | 289 | 910 | 9 stranded, 9 Sentry Turret, 2 others |
-| 8 Warden-breaker | 11.8 | 261 | 863 | 7 stranded, 7 Sentry Turret, 6 others |
+| 8 Warden-breaker | 12.8 | 445 | 1,122 | 10 Sentry Turret, 6 stranded, 2 The Teller, 2 others |
 
 The first five lessons don't fight, so the monsters on Depth 7 end nearly all their runs. That's expected: each still shows its own idea on the way down (Lesson 1 charges at the Depth 5 Station, Lesson 2 strands from carrying, Lessons 3 and 4 bank), and Lesson 4's last TRY THIS leads into Lesson 5. Lessons 3 and 4 carry the Blaster from the Depth 6 cache but never fire it, so they walk into the first monster until the game stops the program.
 
@@ -226,23 +226,28 @@ Context: the first Shop is on Depth 9, then one level in each stretch of five (D
 
 ## Lesson 8: Warden-breaker
 
-Context: the first Warden, The Foreman, guards Depth 10; The Teller guards Depth 15. 15 of 20 runs reach the Foreman, and the Foreman ends 1 of them. Only 3 runs reach the Teller, and it ends none. Most runs end before or between the Wardens: stranded (7) or by Sentry Turrets (7).
+Context: the first Warden, The Foreman, guards Depth 10; The Teller guards Depth 15. 19 of 20 runs reach the Foreman and 15 get past it; the 4 that don't are stranded (3) or shot by a Sentry Turret (1), and the Foreman itself ends none. 6 runs reach the Teller and only 1 gets past: the Teller ends 2, and the rest are stranded or shot by a turret. Between the Wardens, Sentry Turrets end the most runs (10 of 20).
+
+**"Add the shields to HANDY (...SHIELDS): more Wardens beaten, or more runs stranded?"**
+- Change: `const HANDY = ['Repair Kit', 'Battery Cell', 'Keycard', 'EMP Charge', ...SHIELDS];` (Python: `+ SHIELDS`).
+- What happens: clearly worse. Depth 11.8 vs 12.8, banked 261 vs 445, score 863 vs 1,122. Better on 6 seeds, worse on 14. Only 15 runs reach the Foreman (19 without the spares), and only 3 reach the Teller (6).
+- Why: a spare of each shield weighs a lot. Every step costs more energy, so more runs run flat between Stations, and every Shop visit buys shields instead of Repair Kits and Battery Cells. This was how Lesson 8 first shipped; taking the shields off HANDY is what made it the best of the later lessons. A good discussion: what does carrying something "just in case" cost, and how would you find out?
 
 **"Never swap shields (empty SHIELD_FOR): which Warden ends the runs now?"**
 - Change: `const SHIELD_FOR = {};` (it still picks a shield from the monsters it has seen).
-- What happens: almost no change. Score 848 vs 863; better on 1 seed, worse on 1, the same on 18.
-- Why (likely): the Foreman hits with kinetic attacks, and with an empty list the robot still picks a shield from the monsters it has seen, which near Depth 10 hit mostly with kinetic attacks too. The shield for each Warden should matter more deeper (the Teller's EM bolts do double damage in Water), but only 3 runs get that far.
+- What happens: almost no change. Score 1,081 vs 1,122; worse on 1 seed, the same on 19.
+- Why (likely): the Foreman hits with kinetic attacks, and with an empty list the robot still picks a shield from the monsters it has seen, which near Depth 10 hit mostly with kinetic attacks too. The shield for each Warden should matter more deeper (the Teller's EM bolts do double damage in Water), but only 6 runs get that far.
 
 **"WIN_MARGIN = 1 trusts duel() exactly: does it win more Warden Cores, or lose more robots?"**
-- What happens: no change at all on these 20 seeds.
-- Why (likely): on these seeds no Warden fight was close enough for the margin to change the choice, so 1 and 1.5 decide the same way. The margin would matter against a Warden that's a close fight. A good discussion: when is a safety margin worth what it costs, and what does a simulation leave out? (The Teller pauses after every three bolts, which `duel` doesn't know.)
+- What happens: a little better. Score 1,135 vs 1,122: better on 1 seed, the same on 19, and one more run gets past the Teller (2 instead of 1).
+- Why (likely): `duel()` doesn't know the Teller pauses after every three bolts, so it thinks the Teller is stronger than it is; trusting it exactly makes up for that on a close fight. Against most Wardens no fight was close enough for 1 and 1.5 to decide differently. A good discussion: when is a safety margin worth what it costs, and what does a simulation leave out?
 
 **"Skip the Station on Warden levels: how often does it still get past?"**
 - Change: `const stationFirst = false;` in wardenPlan.
-- What happens: about the same. Depth 11.9 vs 11.8, banked 237 vs 261, score 845 vs 863. Better on 2, worse on 1, the same on 17.
-- Why: it gets past the Foreman about as often, but without the Station visit its loot from the level is never banked.
+- What happens: **mixed**. Deeper (Depth 13.3 vs 12.8: 17 runs get past the Foreman instead of 15), but it banks less (392 vs 445). Score 1,127 vs 1,122; better on 3, worse on 2, the same on 15.
+- Why: without the Station detour it reaches the shaft sooner, before turrets and the battery catch up, but the loot from the level is never banked.
 
 **"Never fight a Warden (take out step 2 in warden_plan): does slipping past work as well? How many Warden Cores does it give up?"**
 - Change: replace `if (easy.length == seen.length && !stationFirst) {` with `if (false) {`.
-- What happens: a little worse. Depth 11.8 (the same), banked 225 vs 261, score 826 vs 863. Better on 3, worse on 1, the same on 16.
-- Why: it gets about as deep, but banks less: the Warden Cores it would have won are gone. Beating a Warden it can beat is worth it.
+- What happens: **mixed**, a little worse. Depth 12.7 vs 12.8, banked 433 vs 445, score 1,106 vs 1,122. Better on 4, worse on 2, the same on 14. Only 13 runs get past the Foreman (15 when it fights), but 3 get past the Teller (1).
+- Why: slipping past the Foreman fails more often than beating it, and gives up its Warden Core. Slipping past the Teller works better than fighting it. Beating a Warden it can beat is worth it; the hard part is knowing which ones.

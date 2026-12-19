@@ -723,7 +723,7 @@ The Teller was the hardest wall: without an EM Shield its bolts in Water slow a 
 | 5. Survivor | 12.6 | 687 | 1,340 | |
 | 6. Quartermaster | 12.5 | 286 | 951 | |
 | 7. Trader | 12.1 | 289 | 910 | |
-| 8. Warden-breaker | 11.8 | 261 | 863 | |
+| 8. Warden-breaker | 12.8 | 445 | 1,122 | |
 
 Lessons 0–4 no longer show depth pressure on their own (they all meet the monsters on Depth 7 before the battery matters), but each shows its idea on the way down: Lesson 1 charges at the Depth 5 Station, Lesson 2 strands from carrying, Lessons 3 and 4 bank. With `defend(my) or` added, Lesson 4 reaches Depth 12.9 and scores 1,478, which leads into Lesson 5.
 
