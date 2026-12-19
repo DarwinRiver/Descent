@@ -159,7 +159,7 @@ Context: the first Shop is on Depth 9, then one level in each stretch of five (D
 
 Context: monsters arrive on Depth 16 (Rust Mites, Sentry Turrets), then Scavengers (17) and Rust Hounds (19). The Foreman guards the shaft on Depth 20. 16 of the 20 runs reach the Foreman, and it ends 11 of them.
 
-**"Take defend(my) out of step 1, so it never shoots back. How much sooner does it stop, and what ends the runs now?"**
+**"Take defend(my) out of step 1, so it only shoots at monsters too fast to outrun. How much sooner does it stop, and what ends the runs now?"**
 - Change: Python `action = (gear_up(my) or fetch_gear(my) or use_when_needed(my) or bank_loot(my))`. JavaScript: delete `|| defend(myData)` from the first line of `run`.
 - What happens: clearly worse. Depth 16.1 (median 16) against 18.6, score 1,085 against 1,438. Worse on 14 seeds, the same on 6. Most runs (14) now end stranded.
 - Why: without shooting, monsters block its way and chase it, and it walks around them or away from them until the battery is gone. (It still fires at a monster that is faster than it in step 2, so "never" isn't quite true.)
