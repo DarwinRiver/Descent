@@ -31,7 +31,7 @@ This folder has what you need to teach a unit with it:
 | Planning for a known opponent: reading the monster's code in the Bestiary; data in a dictionary; margins of safety | Lesson 8 |
 | Debugging from error messages, the robot's log and watching the arena | Every lesson |
 | Iterative development: predict, test, compare, keep or undo | Every lesson: the old and new versions side by side on the same seed |
-| Reading results with uncertainty (better on 3 seeds, worse on 1; one dungeon is mostly luck) | Comparing versions, and the class competition |
+| Reading results with uncertainty (better on 3 seeds, worse on 1; one seed is only one dungeon) | Comparing versions, and the class competition |
 
 The dungeon also teaches as it goes: each time a robot first reaches a depth with something new (loot, Stations, the gear cache, monsters, Shops, Wardens, traps…), it unlocks that part of the **Tutorials** page, which explains what is new, with code in the robot's own language. The arena's feed notes each one ("Unlocked a tutorial: …"), and the Tutorials page keeps every tutorial a student's robots have unlocked.
 
@@ -58,17 +58,17 @@ The lessons are in each robot slot's **Load sample…** menu, under **Lessons (P
 **A shorter unit (8 periods)**, for students new to programming: Lessons 0, 1, 3 and 4 (one period each), Lesson 5 (two periods), a two-period project starting from Lesson 5, then a class competition.
 
 ## Teaching with JavaScript instead
-Every lesson and sample comes in JavaScript too: the same robots, under **Lessons (JavaScript)** and **Samples (JavaScript)**. Each plays exactly the same moves and scores as the Python version of the same name, so the pacing and the [answer key](answer-key.md) numbers apply. The JavaScript versions call `myData` what Python calls `my`, use camelCase helper names (`goTo` for `go_to`) and write actions with `new` (`new Scan()`). The **Reference** page covers both. Python and JavaScript robots can go down the same dungeon together.
+Every lesson and sample comes in JavaScript too: the same robots, under **Lessons (JavaScript)** and **Samples (JavaScript)**. Each plays exactly the same moves and scores as the Python version of the same name, so the pacing and the [answer key](answer-key.md) numbers apply. The JavaScript versions call `myData` what Python calls `my`, use camelCase helper names (`goTo` for `go_to`) and write actions with `new` (`new Scan()`). The **Reference** page covers both. Python and JavaScript robots can launch side by side, or share one dungeon.
 
 ## A lesson plan for each period
 Every period has the same shape:
 
 1. **Warm-up (5 min).** Show one robot's code on the projector and ask: what will this robot do? Then launch it and watch (slow the speed slider down to follow it).
 2. **Read (10 min).** Students load the lesson from **Load sample…** and read its notes, top to bottom. New ideas also come up in the tutorials as their robot goes deeper.
-3. **Predict, change, test (25 min).** For each TRY THIS: write a prediction on the worksheet, press **Save card**, then change the code. **Load card** the saved card into a second slot (**Add robot**) and **Launch** both on the same seed: the old and new versions go down the same dungeon side by side, and the results rank them by score. Try a few seeds (any word: the same seed always makes the same dungeon), since one dungeon is mostly luck.
+3. **Predict, change, test (25 min).** For each TRY THIS: write a prediction on the worksheet, press **Save card**, then change the code. **Load card** the saved card into a second slot (**Add robot**) and **Launch** both on the same seed: the old and new versions go down identical copies of the dungeon side by side, and the results rank them by score. Any difference comes from the code, but one seed is only one dungeon: try a few seeds (any word: the same seed always makes the same dungeon) before trusting a small difference.
 4. **Exit ticket (10 min).** One sentence: what did you change, what happened (with numbers), and why do you think it happened?
 
-The [answer key](answer-key.md) gives the expected result of every TRY THIS, averaged over 20 seeds. Students try only a few seeds, so their numbers will differ; the direction (better or worse) should match where the key calls a result clear. Two robots launched together share one dungeon and compete for its loot, so each plays a little differently than it would alone.
+The [answer key](answer-key.md) gives the expected result of every TRY THIS, averaged over 20 seeds. Students try only a few seeds, so their numbers will differ; the direction (better or worse) should match where the key calls a result clear. Each robot has its own copy of the dungeon (unless **Share one dungeon** is ticked), so it plays exactly as it would alone.
 
 ## Setting up
 - **Nothing to install.** The game runs in any up-to-date browser, including managed Chrome on Chromebooks, at https://ludocia.github.io/Descent/ .
@@ -84,13 +84,15 @@ Students hand in a **robot card** (**Save card**): a PNG trading card with the r
 
 ## Running a class competition
 1. Put up to four robots in the workshop: **Load card** in each slot (**Add robot** for more slots), from the students' cards.
-2. Type a **Seed** students haven't seen, and **Launch**. The robots go down the same dungeon together, on one clock: they compete for the same loot, Shops and shafts, but can't shoot each other. The results rank them by score.
-3. Run several seeds and add up each robot's scores: one dungeon is mostly luck, and the same robot can reach Depth 7 on one seed and Depth 14 on the next.
+2. Leave **Share one dungeon** unticked, type a **Seed** students haven't seen, and **Launch**. Each robot goes down its own copy of the dungeon, side by side, so the slot order doesn't matter and the scores compare the programs alone. The results rank them by score.
+3. Run several seeds and add up each robot's scores: the same robot can reach Depth 7 on one seed and Depth 14 on the next.
 
 For a larger class, run heats of four and put the winners into a final. The same robots on the same seed always play out the same way, so you can re-run a heat to check it.
 
+For a fun round, tick **Share one dungeon**: the robots go down one dungeon together, on one clock, competing for the same loot, Shops and shafts (they can't shoot each other). Who went where first counts too, so don't use it for the ranking: in a playtest, two identical copies of one robot didn't tie, and changing the slot order changed a heat's winner.
+
 ## Grading
-Use the [rubric](rubric.md). Grade the process (predictions, tests, explanations) and the code, not the competition place: one dungeon is mostly luck. Results added up over several seeds are fair to compare; single runs aren't.
+Use the [rubric](rubric.md). Grade the process (predictions, tests, explanations) and the code, not the competition place: one seed is only one dungeon. Results added up over several seeds are fair to compare; single runs aren't.
 
 ## Accessibility
 - Everything can be reached with the keyboard. The code editor takes the Tab key for indenting.
@@ -112,7 +114,7 @@ Descent is a modify-and-extend project, so it doesn't fit the AP CSP Create perf
 - **The robot stands still and scans:** it has charted everything it can reach and can't find the way down, or it's waiting at a Station to charge. Watch the feed, or slow the speed down.
 - **"Stranded":** the battery ran flat between Stations. Lesson 2 strands on Depth 3–5 in about half its runs, from carrying too much and scanning every step; Lessons 3 and 4 are about putting it off.
 - **Lessons 0–4 never get much past Depth 7:** expected. Monsters arrive on Depth 7, and these lessons don't fight back. Lessons 3 and 4 carry a Blaster but never fire it, so they bump into the first monster 100 times and their program is stopped. Adding `defend(my) or` (Lesson 4's TRY THIS), or Lesson 5, fixes that.
-- **The old and new versions swap places from seed to seed:** one dungeon is mostly luck. Try more seeds before deciding.
+- **The old and new versions swap places from seed to seed:** one seed is only one dungeon. Try more seeds before deciding.
 - **Python takes a while to start:** the first Python robot downloads the Python interpreter. Wait, or try again once the network is less busy; after that it comes from the browser's cache.
 - **The tab crashes or the page goes blank:** the computer ran out of memory. Launch fewer Python robots at once (see Setting up).
 - **Work is gone:** it was in another browser, profile or a guest session. Load the saved card.

@@ -18,7 +18,7 @@ Two numbers measure an expedition, and both go on the robot's card:
 
 Both come from going deeper. Loot is worth more the deeper it's found, and there's no going back for what was left behind. The challenge is to **improve your robot's code** until it goes deeper than it did before: exploring enough to find what it needs, but not so much that the battery dies before the next Station; fighting what it can beat, and slipping past what it can't.
 
-Robots can also go down **together**: two to four robots in the same dungeon, on one clock, ranked by score at the end.
+Two to four robots can go down **side by side**, each in its own copy of the same dungeon, on the same clock, ranked by score at the end. With **Share one dungeon** ticked, they go down one dungeon together instead.
 
 ## 2. Design goals
 
@@ -580,15 +580,16 @@ Each level is generated from the seed and its depth alone, so it doesn't change 
 | Mode | Robots | Dungeon | Use |
 |---|---|---|---|
 | **Expedition** | 1 | One seed | The main game |
-| **Together** | 2–4 | All robots in **one** dungeon at once, on one clock: they compete for the same loot, Shops and shafts, and the results rank them by score | Comparing two versions of your own robot, playing with friends, a class competition |
+| **Side by side** | 2–4 | Each robot in its own copy of the seed's dungeon, on the same clock display; the results rank them by score | Comparing two versions of your own robot, a class competition |
+| **Share one dungeon** | 2–4 | All robots in **one** dungeon at once, on one clock: they compete for the same loot, Shops and shafts, and the results rank them by score | Playing with friends, a fun round |
 
-There's no setting to choose between them: one robot plays alone, and two or more always go down the same dungeon together. Every dungeon has its monsters and traps at their depths.
+One checkbox next to Launch, **Share one dungeon**, chooses between them. It is off by default, remembered in the browser, and carried in the link as `&together=1`, so **Copy link** shares it. Every dungeon has its monsters and traps at their depths.
 
 There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
 
 *As built (Milestone 6):* a `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots. In a World with several robots, the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`, `myData.shared`), and hear each other's noises. Robots can't shoot each other: their shots pass over other robots. A destroyed or stranded robot's carried loot stays on its tile, for anyone to take.
 
-*History:* until the workshop was simplified, there were more modes. **Race** gave each robot its own copy of the seed's dungeon, side by side, and **Play: Race or Shared** chose between that and a shared dungeon. **Trials** (Advolition's Test against) ran a robot on 10 or 50 seeds made from a trial phrase and compared it seed by seed with its previous version ("a clear improvement", "clearly worse", "no clear difference yet"), with **Watch** to replay a seed. The **Class tournament** ran every robot loaded from files or cards on 10, 25 or 50 seeds and ranked them by average score ± its uncertainty, with CSV downloads. And any of these could be played in a **calm dungeon**, with no monsters or traps, for Lessons 0–4. All of them were removed to keep the workshop small: the challenge ladder (§4.4) gives the early lessons a quiet stretch in the normal dungeon, and a robot is compared with its old version, or with classmates' robots, by launching them together on the same seed (§11.2).
+*History:* until the workshop was simplified, there were more modes. **Race** gave each robot its own copy of the seed's dungeon, side by side, and **Play: Race or Shared** chose between that and a shared dungeon. **Trials** (Advolition's Test against) ran a robot on 10 or 50 seeds made from a trial phrase and compared it seed by seed with its previous version ("a clear improvement", "clearly worse", "no clear difference yet"), with **Watch** to replay a seed. The **Class tournament** ran every robot loaded from files or cards on 10, 25 or 50 seeds and ranked them by average score ± its uncertainty, with CSV downloads. And any of these could be played in a **calm dungeon**, with no monsters or traps, for Lessons 0–4. All of them were removed to keep the workshop small: the challenge ladder (§4.4) gives the early lessons a quiet stretch in the normal dungeon, and a robot is compared with its old version, or with classmates' robots, by launching them side by side on the same seed (§11.2). For a while after that, two or more robots always shared one dungeon; separate copies came back as the default after a playtest (§11.2).
 
 ### 11.1 The arena
 
@@ -596,9 +597,11 @@ The arena shows the dungeon as the robots know it, with a depth gauge and energy
 
 ### 11.2 Comparing versions, and class competitions
 
-To test a change, a player presses **Save card** before changing the robot, loads that card into a second slot (**Load card**), and launches both on the same seed: the old and new versions go down the same dungeon side by side. A seed is any word, and the same seed always makes the same dungeon, so trying a few seeds is the way to tell a real improvement from luck. (Two robots in one dungeon compete for its loot, so each plays a little differently than it would alone.)
+To test a change, a player presses **Save card** before changing the robot, loads that card into a second slot (**Load card**), and launches both on the same seed: the old and new versions go down identical copies of the dungeon side by side, so a difference in score comes from the code alone. A seed is any word, and the same seed always makes the same dungeon. One seed is still one dungeon, so trying a few seeds is the way to tell a real improvement from a change that only helps on that seed. The results say "Each robot had its own copy of the dungeon, so this compares the programs alone."
 
-For a class competition, a teacher puts up to four students' robots in the workshop (**Load card**) and launches them together on a seed the students haven't seen, then runs several seeds and adds up the scores, since one dungeon is mostly luck.
+For a class competition, a teacher puts up to four students' robots in the workshop (**Load card**) and launches them side by side on a seed the students haven't seen, then runs several seeds and adds up the scores. **Share one dungeon** makes a fun extra round; its results say "They shared one dungeon: who went where first counts too."
+
+*As built (separate dungeons, after the playtest):* while two or more robots always shared one dungeon, comparing two versions was mostly luck. In a playtest, two identical copies of Lesson 5 did not tie: slot 1 "won" 13 of 20 seeds. A change that did nothing "won" 15–5, reversing the slot order changed a class heat's winner, and robots gained from others drawing fire and dropping loot. Telling two versions apart took about 30 seeds. Now each robot gets its own copy of the dungeon by default: the copies are identical whatever the slot, so two copies of the same robot score exactly the same, and a few seeds are enough to check a difference.
 
 ## 12. Watching an expedition
 
@@ -751,7 +754,7 @@ Lessons 0–4 no longer show depth pressure on their own (they all meet the mons
    **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena pauses to show them; the workshop's Scrolls library.
 6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see and hear each other, loot left where a robot falls; robots can't shoot each other), `otherRobots`; the class tournament with CSV exports. (*Cards with records: done early.*)
 7. **Teaching.** *(Done.)* Lesson 8 (Warden-breaker), two samples (Sneak, which avoids fights, and Brawler, which hunts monsters), a **Save file** button, and the teacher pack in `Teachers/` (guide, rubric, answer key with measured results for every TRY THIS, worksheet, reference card, Python primer), modelled on Advolition's. Measuring the answer key showed several TRY THIS items that couldn't be seen with the lesson as written (Rust Hounds, Sensors, Decoys and vaults lie deeper than Lessons 5–7 usually go; `maxSteps: 30` never changes anything, because a robot only knows the loot it has scanned): those items were rewritten.
-   **A simpler workshop.** *(Done, after 7.)* Removed the Dungeon setting and calm dungeons, Play: Race or Shared, Run trials, the class tournament, New seed, Load file, Save file and Remove. Each slot has **Load sample…**, **Load card**, **Save card** and a code editor with line numbers and syntax colours; below the slots, **Add robot** (up to 4), **Seed** and **Launch**. Two or more robots always share one dungeon. Monsters moved to Depth 7 (§4.4), Scrolls became Tutorials, and the Tutorials, Bestiary and Reference became pages of their own in the header menu.
+   **A simpler workshop.** *(Done, after 7.)* Removed the Dungeon setting and calm dungeons, Play: Race or Shared, Run trials, the class tournament, New seed, Load file, Save file and Remove. Each slot has **Load sample…**, **Load card**, **Save card** and a code editor with line numbers and syntax colours; below the slots, **Add robot** (up to 4), **Seed** and **Launch**. Two or more robots shared one dungeon (later, separate copies by default, with **Share one dungeon** to choose; §11.2). Monsters moved to Depth 7 (§4.4), Scrolls became Tutorials, and the Tutorials, Bestiary and Reference became pages of their own in the header menu.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
 ## 16. Balance targets

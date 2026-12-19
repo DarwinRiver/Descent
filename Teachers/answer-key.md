@@ -5,7 +5,7 @@ How these numbers were made:
 - Score = banked wealth + 4 × depth².
 - "Better / worse / same" counts how many of the 20 seeds scored higher, lower or the same after the change than the unmodified lesson.
 - Items marked **mixed** split fewer than about 13 of 20 seeds one way: twenty seeds are not enough to call those. Items marked **older numbers** were measured on an earlier version of the game (before monsters moved to Depth 7) and not measured again; their explanations still hold, but the numbers won't match.
-- **Your class tries only a few seeds, and two robots launched together share one dungeon, so their numbers will differ. The direction (better or worse) should match where this key calls a result clear.**
+- **Your class tries only a few seeds, so their numbers will differ. The direction (better or worse) should match where this key calls a result clear.**
 
 ## Baselines (unmodified lessons, 20 seeds)
 

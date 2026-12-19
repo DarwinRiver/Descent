@@ -67,5 +67,5 @@ The full list is on the **Reference** page. Monsters' programs are on the **Best
 1. **Save card** before you change your robot.
 2. Change **one** thing.
 3. **Load card** into a second slot (**Add robot**), so the old version plays beside the new one.
-4. Type a **Seed** (any word) and **Launch**: both go down the same dungeon side by side. Try a few seeds: one dungeon is mostly luck.
+4. Type a **Seed** (any word) and **Launch**: each goes down its own copy of the dungeon, side by side, so a difference comes from your change. Try a few seeds: one seed is only one dungeon.
 5. Keep it or undo it. Write it on your worksheet.

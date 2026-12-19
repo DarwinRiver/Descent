@@ -27,6 +27,7 @@
         <button id="add-robot">Add robot</button>
         <label for="seed">Seed</label>
         <input id="seed" type="text" spellcheck="false" autocomplete="off" placeholder="random" title="The same seed always makes the same dungeon. Leave it empty for a new one.">
+        <label class="check" title="Off: each robot goes down its own copy of the dungeon, so the robots are compared fairly. On: they go down one dungeon together, on one clock, competing for its loot."><input id="together" type="checkbox"> Share one dungeon</label>
         <button id="launch" class="primary big">Launch</button>
         <span id="launch-status" class="muted"></span>
         <span id="launch-error" class="error"></span>

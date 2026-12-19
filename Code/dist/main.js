@@ -1,7 +1,8 @@
 "use strict";
 /**
  * The workshop (robots and the seed) and the arena, where the robots go down
- * the dungeon: one alone, or up to four together in the same dungeon.
+ * the dungeon: each in its own copy of the seed's dungeon (a fair comparison),
+ * or, with Share one dungeon ticked, up to four together in one dungeon.
  */
 const LESSONS = [
     ['lesson0-first-steps', 'Lesson 0: First steps'],
@@ -294,9 +295,13 @@ function sharedWorld() {
     const w = runners.length ? runners[0].expedition.dungeon : null;
     return w && w.shared ? w : null;
 }
+const TOGETHER_STORE = 'descent.together';
+let together = false; // how the robots on screen were launched
 /**
- * Plays every robot in the workshop. One robot has the dungeon to itself;
- * two or more go down the same dungeon together, on one clock.
+ * Plays every robot in the workshop. Each robot has its own copy of the
+ * seed's dungeon, the same for every robot whatever its slot, so the scores
+ * compare the programs alone. With Share one dungeon ticked, two or more go
+ * down one dungeon together, on one clock.
  */
 async function launch() {
     $('launch-error').textContent = '';
@@ -306,13 +311,19 @@ async function launch() {
     url.searchParams.set('seed', seedText);
     for (const old of ['dungeon', 'mode', 'rivals'])
         url.searchParams.delete(old);
+    const share = $('together').checked;
+    if (share)
+        url.searchParams.set('together', '1');
+    else
+        url.searchParams.delete('together');
     history.replaceState(null, '', url.toString());
     const ready = slots.filter(s => s.code.trim());
     if (ready.length === 0) {
         $('launch-error').textContent = 'Add a robot first.';
         return;
     }
-    const world = ready.length > 1 ? new World(seedText, {}) : null;
+    together = share && ready.length > 1;
+    const world = together ? new World(seedText, {}) : null;
     $('launch').disabled = true;
     $('launch-error').textContent = '';
     $('launch-status').textContent = 'Starting…';
@@ -526,7 +537,8 @@ function showResults() {
     const box = $('results');
     const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
     const headline = runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
-    box.innerHTML = `<h3>${headline} on seed <code>${escapeHTML(seedText)}</code></h3>
+    const how = runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
+    box.innerHTML = `<h3>${headline} on seed <code>${escapeHTML(seedText)}</code></h3>${how ? `<p class="muted">${how}</p>` : ''}
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
         ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(r.expedition.ended.text)}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
@@ -555,9 +567,19 @@ function checkTutorials() {
 const monstersReady = loadMonsters();
 async function start() {
     markNewTutorials();
-    const fromURL = new URL(location.href).searchParams.get('seed');
+    const params = new URL(location.href).searchParams;
+    const fromURL = params.get('seed');
     if (fromURL)
         $('seed').value = fromURL;
+    const box = $('together');
+    try {
+        box.checked = params.has('together') ? params.get('together') === '1' : localStorage.getItem(TOGETHER_STORE) === '1';
+    }
+    catch (e) { /* storage may be off */ }
+    box.addEventListener('change', () => { try {
+        localStorage.setItem(TOGETHER_STORE, box.checked ? '1' : '0');
+    }
+    catch (e) { /* storage may be off */ } });
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         // Empty robots don't play, and aren't kept between visits.

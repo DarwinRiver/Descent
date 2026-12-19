@@ -4,7 +4,7 @@ Name: ______________________   Robot (`@name`): ______________________   Date: _
 
 Seeds (keep them the same all the way through): ____________   ____________   ____________
 
-Use one row per change, and change one thing at a time. Before you change anything, press **Save card**. After the change, **Load card** that card into a second slot and **Launch** both on each of your seeds: the old and new versions go down the same dungeon side by side. Write the new version's results, and how many seeds it did better or worse on. In row 0, write the robot as it was.
+Use one row per change, and change one thing at a time. Before you change anything, press **Save card**. After the change, **Load card** that card into a second slot and **Launch** both on each of your seeds: the old and new versions go down identical copies of the dungeon side by side. Write the new version's results, and how many seeds it did better or worse on. In row 0, write the robot as it was.
 
 | # | What I changed (line and old → new) | My prediction: better, worse or the same? Why? | Depth on each seed | Score on each seed | Better on / worse on (seeds) | Keep or undo? |
 |---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Use one row per change, and change one thing at a time. Before you change anythi
 | 4 | | | | | | |
 | 5 | | | | | | |
 
-**Better on / worse on**: one dungeon is mostly luck. If the new version wins on some seeds and loses on others, try a few more seeds before you decide.
+**Better on / worse on**: one seed is only one dungeon. If the new version wins on some seeds and loses on others, try a few more seeds before you decide.
 
 ## After testing
 1. Which change made the biggest difference? Use numbers.
