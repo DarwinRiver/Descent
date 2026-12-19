@@ -13,8 +13,8 @@
 // the depth of the next Station the robot hasn't visited yet: when it
 // equals myData.depth, this level's Station is still to visit.
 //
-// A Station holds 10,000 energy for your robot on each level (myData.stationCharge),
-// plenty for one full charge, but not for coming back again and again.
+// A Station holds one full battery for your robot on each level
+// (myData.stationCharge): one full charge, not coming back again and again.
 //
 // TRY THIS
 //   - Delete step 1 (the Wait) so it never charges. Where does it run flat now?

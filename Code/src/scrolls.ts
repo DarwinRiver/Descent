@@ -106,7 +106,7 @@ const SCROLLS: Scroll[] = [
     {
         id: 'stations', depth: 3, title: 'Stations', kind: 'challenge', calm: true,
         arrives: ['A Station on Depth 3, then on every 5th level'],
-        intro: 'Each level drains more energy than the one above it, and a robot that runs flat is stranded. This level has a Station, and so does every fifth level after it (5, 10, 15...). Like the Shaft, the robot has to find it. Stand on it to recharge: it holds 10,000 energy for your robot on this level (myData.stationCharge), enough for one full charge and repair. Loot sent up to base from a Station is banked: it counts in your score.',
+        intro: 'Each level drains more energy than the one above it, and a robot that runs flat is stranded. This level has a Station, and so does every fifth level after it (5, 10, 15...). Like the Shaft, the robot has to find it. Stand on it to recharge: it holds one full battery for your robot on this level (myData.stationCharge), and repairs draw on it too. Loot sent up to base from a Station is banked: it counts in your score, as does depth (10 × depth²).',
         techniques: [
             {
                 name: 'myData.nextStation and myData.station', text: 'nextStation is the depth of the next Station you have not visited: when it equals myData.depth, this level\'s Station is still to visit. station is where it is, once seen.',
