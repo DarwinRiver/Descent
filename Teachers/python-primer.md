@@ -87,7 +87,7 @@ for name in my.wardens:
 - `any(i.name == want for i in items)` is true if any item matches.
 
 ## Reading errors
-An error names the line and the problem:
+An error names the line and the problem (**Back to the workshop** selects that line in the robot's code and shows the error under it):
 - `NameError: name 'scan' is not defined`: a misspelled name (actions start with a capital: `Scan()`).
 - `IndentationError`: the indenting doesn't line up.
 - `SyntaxError`: often a missing `:` after `if`, `for` or `def`, or a missing bracket.
