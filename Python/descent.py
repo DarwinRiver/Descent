@@ -282,7 +282,7 @@ def _missing(obj, key):
     import difflib
     close = [camel] if camel != key and camel in keys else difflib.get_close_matches(str(key), keys, 1, 0.6)
     if close:
-        text += f". Did you mean {close[0]}?"
+        return text + f". Did you mean {close[0]}?"
     if keys:
         shown = ', '.join(sorted(keys, key=str.lower)[:14])
         more = f" and {len(keys) - 14} more (the Reference page lists them all)" if len(keys) > 14 else ''

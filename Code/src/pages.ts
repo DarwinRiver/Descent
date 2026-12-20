@@ -43,5 +43,5 @@ function showReferenceIn(python: boolean) {
 function pythonProse(text: string): string {
     return text.replace(/\b[Nn]ull\b/g, 'None').replace(/\btrue\b/g, 'True').replace(/\bfalse\b/g, 'False')
         .replace(/\bmyData\b/g, 'my')
-        .replace(/\b(maxSteps|maxAge|minWorth|upTo|maxCarry)\b/g, w => w === 'maxCarry' ? w : w.replace(/[A-Z]/g, c => '_' + c.toLowerCase()));
+        .replace(/\b(maxSteps|maxAge|minWorth|upTo|keepBest|maxCarry)\b/g, w => w === 'maxCarry' ? w : w.replace(/[A-Z]/g, c => '_' + c.toLowerCase()));
 }

@@ -12,11 +12,13 @@
 # Drop Shaft: The Foreman, The Teller, Crucible, The Archivist; from Depth
 # 40, two of them. Read their programs in the Bestiary first.
 #   my.wardens               who guards this level (names), [] elsewhere
-#   monster.warden               true for a Warden you can see
+#   monster.warden               True for a Warden you can see
 #   threat(my, monster)          .iWin says if you'd win a straight fight
-# A Warden you beat drops a Warden Core (worth a lot) and a rare device. A
-# Warden you can't beat doesn't have to be fought: the robot only has to
-# reach the shaft and Descend, and a Warden's hits can't follow it down.
+# A Warden you beat drops a Warden Core (500 on Depth 20, more deeper down)
+# and a rare device. A Warden you can't beat doesn't have to be fought: the
+# robot only has to reach the shaft and Descend, and a Warden's hits can't
+# follow it down. Getting past a Warden adds 2,000 to the score, once the
+# robot reaches the Station below it (on Depth 21 for The Foreman).
 #
 # Each Warden hits with one kind of attack (the Bestiary lists it), and a
 # shield of that kind blocks most of it: Kinetic for The Foreman, EM for
@@ -29,7 +31,8 @@
 #
 # The plan, on a level with Wardens:
 #   1. Station first: bank, charge to full, repair; wear the right shield.
-#   2. A Warden it would beat: fight it, for the Core.
+#   2. A Warden it would beat: fight it, for the Core (and pick the Core up:
+#      the next Station banks it).
 #   3. A Warden it wouldn't beat: no trading shots. Head for the shaft and
 #      Descend; if the shaft isn't found yet, keep away from the Warden.
 #
@@ -144,6 +147,10 @@ def warden_plan(my):
         return Use('Repair Kit')
 
     seen = wardens_seen(my)
+    # A Warden it beat dropped its Core: pick it up, if it's close.
+    core = next((f for f in find_items(my, max_steps=10) if f.item.name == 'Warden Core'), None)
+    if core and len(seen) == 0:
+        return Take('Warden Core') if same_place(core.pos, here(my)) else go_to(my, core.pos, 'Warden Core')
     if len(seen) == 0:
         return None                     # nothing in sight: carry on
     easy = [w for w in seen if beats(my, w)]

@@ -758,6 +758,12 @@ async function check(name, fn) {
             assert.deepStrictEqual([e.depth, e.time, e.energy, e.score], [runs[0].depth, runs[0].time, runs[0].energy, runs[0].score]);
             assert.deepStrictEqual(e.log.map(l => l.text), runs[0].log.map(l => l.text));
         }
+        // A robot that reads the clock replays exactly too: Date and performance.now are frozen.
+        const clock = 'function run(d) { if ((Date.now() + new Date().getTime() + Math.round(performance.now())) % 3 == 0) return new Wait(2); return d.shaft ? headDown(d) : explore(d); }';
+        const a = await runExpedition(game, clock, 'Sunken Copper Crypt', 'r');
+        await new Promise(r => setTimeout(r, 25));
+        const b = await runExpedition(game, clock, 'Sunken Copper Crypt', 'r');
+        assert.deepStrictEqual([a.depth, a.time, a.energy], [b.depth, b.time, b.energy]);
     });
 
     await check('a solo expedition plays exactly as before: its own World, one robot', async () => {

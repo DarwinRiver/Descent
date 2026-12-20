@@ -14,9 +14,11 @@
 //   myData.wardens               who guards this level (names), [] elsewhere
 //   monster.warden               true for a Warden you can see
 //   threat(myData, monster)      .iWin says if you'd win a straight fight
-// A Warden you beat drops a Warden Core (worth a lot) and a rare device. A
-// Warden you can't beat doesn't have to be fought: the robot only has to
-// reach the shaft and Descend, and a Warden's hits can't follow it down.
+// A Warden you beat drops a Warden Core (500 on Depth 20, more deeper down)
+// and a rare device. A Warden you can't beat doesn't have to be fought: the
+// robot only has to reach the shaft and Descend, and a Warden's hits can't
+// follow it down. Getting past a Warden adds 2,000 to the score, once the
+// robot reaches the Station below it (on Depth 21 for The Foreman).
 //
 // Each Warden hits with one kind of attack (the Bestiary lists it), and a
 // shield of that kind blocks most of it: Kinetic for The Foreman, EM for
@@ -29,7 +31,8 @@
 //
 // The plan, on a level with Wardens:
 //   1. Station first: bank, charge to full, repair; wear the right shield.
-//   2. A Warden it would beat: fight it, for the Core.
+//   2. A Warden it would beat: fight it, for the Core (and pick the Core up:
+//      the next Station banks it).
 //   3. A Warden it wouldn't beat: no trading shots. Head for the shaft and
 //      Descend; if the shaft isn't found yet, keep away from the Warden.
 //
@@ -122,6 +125,9 @@ function wardenPlan(myData) {
         && robot.stats.armor < READY_ARMOR * robot.stats.maxArmor && onStation(myData)) return new Use('Repair Kit');
 
     const seen = wardensSeen(myData);
+    // A Warden it beat dropped its Core: pick it up, if it's close.
+    const core = findItems(myData, { maxSteps: 10 }).find(f => f.item.name == 'Warden Core');
+    if (core && seen.length == 0) return samePlace(core.pos, here(myData)) ? new Take('Warden Core') : goTo(myData, core.pos, 'Warden Core');
     if (seen.length == 0) return null;          // nothing in sight: carry on
     const easy = seen.filter(w => beats(myData, w));
 

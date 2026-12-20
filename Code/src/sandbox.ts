@@ -34,6 +34,21 @@ function __loadProgram(code, seed) {
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    // A frozen clock: Date and performance.now always give the same time, so a
+    // robot that reads the clock still replays exactly.
+    if (!Date.__frozen) {
+        const RealDate = Date, FIXED = RealDate.UTC(2026, 0, 1);
+        const Frozen = function (...args) {
+            if (!new.target) return new RealDate(FIXED).toString();
+            return args.length ? new RealDate(...args) : new RealDate(FIXED);
+        };
+        Frozen.prototype = RealDate.prototype;
+        Frozen.now = () => FIXED;
+        Frozen.UTC = RealDate.UTC; Frozen.parse = RealDate.parse;
+        Frozen.__frozen = true;
+        globalThis.Date = Frozen;
+        if (globalThis.performance) try { Object.defineProperty(globalThis.performance, 'now', { value: () => 0, configurable: true }); } catch (e) {}
+    }
     let program = (0, eval)(code);
     if (!(program instanceof Program)) {
         if (typeof globalThis.run !== 'function') throw new Error('it has no run(myData) function (it must be called run, all in small letters), so the game has nothing to call each turn.');
@@ -264,7 +279,12 @@ function isPython(code: string): boolean {
 // int(random.random() * n) picks what Math.floor(Math.random() * n) does.
 // (From Advolition.)
 const PYTHON_SEEDED_RANDOM = `
-import random, zlib
+import random, zlib, time as _time
+# A frozen clock, as for JavaScript robots: time doesn't change, so a run replays exactly.
+_time.time = lambda: 1767225600.0
+_time.time_ns = lambda: 1767225600 * 10**9
+_time.monotonic = _time.perf_counter = _time.process_time = lambda: 0.0
+_time.monotonic_ns = _time.perf_counter_ns = _time.process_time_ns = lambda: 0
 _game_random = None
 if not hasattr(random, '_PlainRandom'):
     random._PlainRandom = random.Random

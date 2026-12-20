@@ -252,6 +252,12 @@ class Expedition {
         const r = this.rules, d = this.deepestStation;
         return d <= r.firstWardenDepth ? 0 : Math.floor((d - 1 - r.firstWardenDepth) / r.stationEvery) + 1;
     }
+    /** Warden levels it got below without standing on a Station below them, so without their bonus. */
+    get wardensUnpaid() {
+        const r = this.rules, d = this.depth;
+        const below = d <= r.firstWardenDepth ? 0 : Math.floor((d - 1 - r.firstWardenDepth) / r.stationEvery) + 1;
+        return Math.max(0, below - this.wardensPassed);
+    }
     get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest + this.rules.wardenBonus * this.wardensPassed; }
     get carriedWorth() { return this.items.filter(i => !i.isEquipped).reduce((sum, i) => sum + i.stats.worth, 0); }
     get nextStation() {
@@ -1459,7 +1465,7 @@ class Expedition {
             }
             case 'take': {
                 const here = this.level.items[m.pos.x][m.pos.y];
-                const k = here.findIndex(i => i.name === action.item);
+                const k = here.findIndex(i => i.name === action.item && i.name !== 'Warden Core');   // too heavy to carry off
                 if (k < 0) return failed();
                 m.items.push(...here.splice(k, 1));
                 return done(bulk);
@@ -1548,9 +1554,11 @@ class Expedition {
             return true;
         }
         if (name === 'snatch') {
-            const victim = this.floorRobots().find(robot => m.pos.getDistanceTo(robot.pos) <= 1.5 && robot.items.some(i => !i.isEquipped));
+            // Anything unequipped, but not a Warden Core: that's too heavy to run off with.
+            const snatchable = (i: Item) => !i.isEquipped && i.name !== 'Warden Core';
+            const victim = this.floorRobots().find(robot => m.pos.getDistanceTo(robot.pos) <= 1.5 && robot.items.some(snatchable));
             if (!victim) return false;
-            const loot = victim.items.filter(i => !i.isEquipped);
+            const loot = victim.items.filter(snatchable);
             const item = loot[Math.floor(m.random() * loot.length)];
             victim.items.splice(victim.items.indexOf(item), 1);
             m.items.push(item);
@@ -1634,7 +1642,8 @@ class Expedition {
         const sprung = this.feed.filter(f => f.kind === 'trap' && f.text.startsWith('Set off')).length;
         if (sprung) lines.push(`Traps it set off: ${sprung}.`);
         if (this.trade.sold || this.trade.bought) lines.push(`At Shops it sold ${this.trade.sold} item${this.trade.sold === 1 ? '' : 's'} for ${this.trade.earned} credits and bought ${this.trade.bought} for ${this.trade.spent}${this.credits ? ` (${this.credits} unspent)` : ''}.`);
-        if (this.errors) lines.push(`Program errors: ${this.errors} (first: ${this.firstError}).`);
+        const sameError = this.ended?.reason === 'halted' && this.lastFailure === this.firstError;   // already shown in how it ended
+        if (this.errors) lines.push(`Program errors: ${this.errors}${sameError ? '' : ` (first: ${this.firstError})`}.`);
 
         let tip = '';
         const stretch = this.levels.filter(l => l.depth > stationDepthBefore(this.depth));
@@ -1655,7 +1664,7 @@ class Expedition {
             tip = `It spent its last ${this.bumpStreak} turns walking into ${aName(kind)} that blocked its way (${n} bumps in all)${this.ended?.reason === 'stuck' ? ', so the expedition ended there' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
         }
         else if (this.ended?.reason === 'stranded' && this.energyUse.move === 0) tip = `It never moved: every turn it ${this.energyUse.scan > 0 ? 'scanned' : 'acted'} where it stood until the battery ran flat. Does run return a Move (or a helper like headDown(myData)) when there's nothing else to do? Check that every path through run ends in a return.`;
-        else if (this.ended?.reason === 'halted') tip = `Its program kept failing: "${this.lastFailure}". Check lastAction (me(myData).lastAction.reason) and the log.`;
+        else if (this.ended?.reason === 'halted') tip = sameError ? 'Its program raised the same error every turn. Fix it at the line the error names, then Launch again.' : `Its program kept failing: "${this.lastFailure}". Check lastAction (me(myData).lastAction.reason) and the log.`;
         else if (this.errors > this.turns / 10) tip = `Many turns ended in a program error (first: ${this.firstError}). Each one wastes a tick and energy.`;
         else if (this.ended?.reason === 'stranded' && carriedBulk >= 6 && this.carriedWorth > 0) tip = `It ran flat carrying ${this.carriedWorth} worth (bulk ${carriedBulk}). Every item it carries makes each step cost more energy, until it's banked: is the loot worth carrying that far?`;
         else if (this.ended?.reason === 'stranded' && thorough) tip = 'It ran flat after exploring the last levels thoroughly. Exploring costs energy: once it knows where the Drop Shaft is, does it need to see the rest of the level?';
