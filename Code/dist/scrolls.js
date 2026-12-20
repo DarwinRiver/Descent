@@ -147,7 +147,7 @@ const SCROLLS = [
                 py: 'use = use_when_needed(my)\nif use:\n    return use',
             },
         ],
-        tryThis: 'Keep your most valuable piece of loot instead of selling it, and send it up from the next Station. Does the score go up?',
+        tryThis: 'In Lesson 3, set BANK_BEST = 1: it keeps its most valuable piece of loot instead of selling it, and sends it up from the next Station. Does the score go up?',
         lesson: 'Lesson 3: Trader',
     },
     {

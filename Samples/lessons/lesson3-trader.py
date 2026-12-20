@@ -35,12 +35,22 @@
 #     how much does it bank?
 #   - Collect on every level, not only Shop levels. Deeper, or flat sooner?
 #   - It sells all its loot, so it banks nothing: its score is depth alone.
-#     Keep its most valuable item (add it to the keep list) and bank it at
-#     the next Station: does the score go up, or does the weight cost depth?
+#     Set BANK_BEST = 1: it keeps its most valuable item instead of selling
+#     it, and banks it at the next Station. Does the score go up, or does the
+#     weight cost depth? (Adding a name to HANDY won't do it: HANDY items are
+#     never sold, but never banked either.)
 
 from descent import *
 
-HANDY = ['Battery Cell']      # kept, not sold or banked
+HANDY = ['Battery Cell']      # kept for the robot's own use: never sold or banked
+BANK_BEST = 0                 # how many of its most valuable loot items to keep from the Shop, to bank at the next Station
+
+
+def keep_list(my):
+    """What not to sell: HANDY, and its BANK_BEST most valuable loot items."""
+    loot = [i for i in loot_items(my) if i.name not in HANDY]
+    loot.sort(key=lambda i: -i.stats.worth)
+    return HANDY + [i.name for i in loot[:BANK_BEST]]
 
 
 def bank_loot(my):
@@ -66,7 +76,7 @@ def run(my):
     if my.hasShop:
         if my.shop is None:
             return explore(my)
-        trade = visit_shop(my, HANDY, ['Battery Cell'], 3)
+        trade = visit_shop(my, keep_list(my), ['Battery Cell'], 3)
         if trade:
             return trade
         take = pick_up_here(my)

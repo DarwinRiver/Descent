@@ -7,6 +7,8 @@
 // @loot Scrap
 // @description Collects loot and hoards it at its den. It has no weapon, but
 //   it sneaks up on a robot carrying loot and snatches an item, then runs.
+//   Any unequipped item will do: loot, Battery Cells, Repair Kits, a spare
+//   Capacitor.
 //   Destroy it to get back everything it took.
 //
 // Like Advolition's Pirate. It's fast (bulk 3: a step every 4 ticks), so a

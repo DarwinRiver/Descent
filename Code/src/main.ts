@@ -290,14 +290,13 @@ async function launch() {
     $('launch-error').textContent = ''; $('launch-status').textContent = 'Starting…';
     try { await monstersReady; } catch (e) { $('launch-status').textContent = ''; $('launch-error').textContent = `${(e as Error).message} (open the game from its web site, or a local web server)`; ($('launch') as HTMLButtonElement).disabled = false; return; }
     stopAll();
-    const names = slotNames();
     const loaded: Runner[] = [];
     for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
         if (!slot.code.trim()) continue;
         try {
             const bot = await SandboxedBot.load(slot.code, hashSeed(seedText));
-            const name = names[i];
+            const name = slotNames()[i];   // now: a sample may have finished loading while the bots before it started
             const expedition = new Expedition(name, seedText, bot, world ? { dungeon: world } : {});
             expedition.colour = slotColour(i);
             loaded.push({ expedition, code: slot.code, colour: expedition.colour, view: document.createElement('div') });
@@ -439,7 +438,7 @@ function renderView(r: Runner, showPlans: boolean, showLabels: boolean) {
         (e.credits || e.trade.sold ? `Credits <strong>${e.credits}</strong> · ` : '') + `Score <strong>${e.score}</strong>` +
         (e.kills.length ? ` · ${e.kills.length} monster${e.kills.length > 1 ? 's' : ''} destroyed` : '');
     (v.querySelector('.feed') as HTMLElement).innerHTML = e.feed.slice(-4).reverse()
-        .map(f => `<div class="${f.kind}">${f.time.toLocaleString()}: ${escapeHTML(f.text)}</div>`).join('');
+        .map(f => `<div class="${f.kind}">${f.time.toLocaleString()}: ${escapeHTML(say(f.text))}</div>`).join('');
     (v.querySelector('.log') as HTMLElement).innerHTML = e.log.slice(-8).reverse()
         .map(l => `<div>${l.time.toLocaleString()} ${escapeHTML(say(l.text))}</div>`).join('');
 
@@ -474,7 +473,7 @@ function showResults() {
     const how = runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
     box.innerHTML = `<h3>${headline} on seed <code>${escapeHTML(seedText)}</code></h3>${how ? `<p class="muted">${how}</p>` : ''}
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
-        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(r.expedition.ended!.text)}</td></tr>`).join('')}</table>
+        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(isPython(r.code) ? pythonize(r.expedition.ended!.text) : r.expedition.ended!.text)}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = seedText; launch(); });

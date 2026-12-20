@@ -272,11 +272,22 @@ def to_py(value):
 
 def _missing(obj, key):
     try:
-        known = ', '.join(list(js.Object.keys(obj))[:14])
+        keys = [str(k) for k in js.Object.keys(obj)]
     except Exception:
-        known = ''
-    hint = f" (it has: {known})" if known else ''
-    return f"no field named '{key}'{hint}. Field names are case-sensitive, such as gameTime and maxCarry"
+        keys = []
+    text = f"no field named '{key}'"
+    # station_charge -> stationCharge: fields keep the game's names, even in Python.
+    parts = str(key).split('_')
+    camel = parts[0] + ''.join(p[:1].upper() + p[1:] for p in parts[1:])
+    import difflib
+    close = [camel] if camel != key and camel in keys else difflib.get_close_matches(str(key), keys, 1, 0.6)
+    if close:
+        text += f". Did you mean {close[0]}?"
+    if keys:
+        shown = ', '.join(sorted(keys, key=str.lower)[:14])
+        more = f" and {len(keys) - 14} more (the Reference page lists them all)" if len(keys) > 14 else ''
+        text += f" It has: {shown}{more}."
+    return text + " Field names are case-sensitive and keep the game's spelling, such as stationCharge and maxCarry"
 
 
 def _unwrap(value):

@@ -38,15 +38,23 @@
 //     any other monster. How often does The Foreman end the run now?
 //   - Buy 4 Battery Cells on every Shop level instead of 2 once monsters are
 //     about. Deeper, or slower and easier to catch?
-//   - It sells all its loot, so it banks nothing. Keep its most valuable
-//     item and send it up at the next Station (Lesson 3's TRY THIS): what
-//     does that do to the score?
+//   - It sells all its loot, so it banks nothing. Set BANK_BEST = 1 (as in
+//     Lesson 3) to keep its most valuable item and bank it at the next
+//     Station: what does that do to the score, and to the depth?
 //   - Its runs mostly end with a flat battery on Depth 21-24. Watch one: where
 //     does the energy go? (The results show it.)
 
 // Kept, not sold or banked: Battery Cells, and Repair Kits once monsters are about.
 function handy(myData) {
     return myData.depth >= myData.rules.monstersFrom ? ['Battery Cell', 'Repair Kit'] : ['Battery Cell'];
+}
+// How many of its most valuable loot items to keep from the Shop, to bank at the next Station.
+const BANK_BEST = 0;
+// What not to sell: handy items, and its BANK_BEST most valuable loot items.
+function keepList(myData) {
+    const loot = lootItems(myData).filter(i => !handy(myData).includes(i.name))
+        .sort((a, b) => b.stats.worth - a.stats.worth);
+    return handy(myData).concat(loot.slice(0, BANK_BEST).map(i => i.name));
 }
 const SHIELDS = ['Kinetic Shield', 'Thermal Shield', 'EM Shield'];
 const WIN_MARGIN = 1.5, READY_ARMOR = 1;
@@ -130,11 +138,12 @@ function wardenPlan(myData) {
         return goTo(myData, w.pos, w.name);
     }
 
-    // 3. Not ready yet: keep away from it and find the Station.
+    // 3. Not ready yet: find the Station first (a Warden in the way: shoot it).
     if (stationFirst) {
-        if (myData.station) return goTo(myData, myData.station, 'Station');
-        const away = flee(myData, seen[0]);
-        return away || explore(myData);
+        const way = myData.station ? goTo(myData, myData.station, 'Station') : explore(myData);
+        const blocker = way && way.target && seen.find(w => samePlace(w.pos, way.target));
+        if (blocker && canHit(myData, blocker.pos)) return new Attack(blocker.pos);
+        return way;
     }
     // Ready: dash for the shaft and Descend without stopping to shoot.
     if (myData.shaft) {
@@ -185,8 +194,8 @@ function run(myData) {
         // Battery Cells (fewer once monsters are about: weight slows it),
         // then Repair Kits.
         const monsters = myData.depth >= myData.rules.monstersFrom;
-        const trade = visitShop(myData, handy(myData), ['Battery Cell'], monsters ? 2 : 3)
-            || (monsters ? visitShop(myData, handy(myData), ['Repair Kit'], 2) : null);
+        const trade = visitShop(myData, keepList(myData), ['Battery Cell'], monsters ? 2 : 3)
+            || (monsters ? visitShop(myData, keepList(myData), ['Repair Kit'], 2) : null);
         if (trade) return trade;
         const take = pickUpHere(myData);
         if (take) return take;

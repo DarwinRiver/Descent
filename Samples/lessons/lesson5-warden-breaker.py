@@ -38,9 +38,9 @@
 #     other monster. How often does The Foreman end the run now?
 #   - Buy 4 Battery Cells on every Shop level instead of 2 once monsters are
 #     about. Deeper, or slower and easier to catch?
-#   - It sells all its loot, so it banks nothing. Keep its most valuable
-#     item and send it up at the next Station (Lesson 3's TRY THIS): what
-#     does that do to the score?
+#   - It sells all its loot, so it banks nothing. Set BANK_BEST = 1 (as in
+#     Lesson 3) to keep its most valuable item and bank it at the next
+#     Station: what does that do to the score, and to the depth?
 #   - Its runs mostly end with a flat battery on Depth 21-24. Watch one: where
 #     does the energy go? (The results show it.)
 
@@ -63,6 +63,16 @@ def handy(my):
     if my.depth >= my.rules.monstersFrom:
         return ['Battery Cell', 'Repair Kit']
     return ['Battery Cell']
+
+
+BANK_BEST = 0       # how many of its most valuable loot items to keep from the Shop, to bank at the next Station
+
+
+def keep_list(my):
+    """What not to sell: handy items, and its BANK_BEST most valuable loot items."""
+    loot = [i for i in loot_items(my) if i.name not in handy(my)]
+    loot.sort(key=lambda i: -i.stats.worth)
+    return handy(my) + [i.name for i in loot[:BANK_BEST]]
 
 
 def wanted_shield(my):
@@ -152,11 +162,14 @@ def warden_plan(my):
             return Attack(w.pos)
         return go_to(my, w.pos, w.name)
 
-    # 3. Not ready yet: keep away from it and find the Station.
+    # 3. Not ready yet: find the Station first (a Warden in the way: shoot it).
     if station_first:
-        if my.station is not None:
-            return go_to(my, my.station, 'Station')
-        return flee(my, seen[0]) or explore(my)
+        way = go_to(my, my.station, 'Station') if my.station is not None else explore(my)
+        if way is not None and way.target is not None:
+            for w in seen:
+                if same_place(w.pos, way.target) and can_hit(my, w.pos):
+                    return Attack(w.pos)
+        return way
 
     # Ready: dash for the shaft and Descend without stopping to shoot.
     if my.shaft is not None:
@@ -221,9 +234,9 @@ def run(my):
         # Battery Cells (fewer once monsters are about: weight slows it),
         # then Repair Kits.
         monsters = my.depth >= my.rules.monstersFrom
-        trade = visit_shop(my, handy(my), ['Battery Cell'], 2 if monsters else 3)
+        trade = visit_shop(my, keep_list(my), ['Battery Cell'], 2 if monsters else 3)
         if not trade and monsters:
-            trade = visit_shop(my, handy(my), ['Repair Kit'], 2)
+            trade = visit_shop(my, keep_list(my), ['Repair Kit'], 2)
         if trade:
             return trade
         take = pick_up_here(my)

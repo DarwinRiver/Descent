@@ -25,6 +25,9 @@ interface Bot {
 
 type EndReason = 'stranded' | 'destroyed' | 'halted' | 'stuck' | 'time';
 
+/** "a Rust Mite", "an EMP Drone", "The Foreman" (a name that starts with The has no article). */
+function aName(kind: string): string { return /^The /.test(kind) ? kind : `${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}`; }
+
 interface LogEntry { time: number, text: string }
 interface FeedEntry { time: number, text: string, kind: 'depth' | 'bank' | 'find' | 'station' | 'end' | 'fight' | 'trap' | 'device' | 'shop' | 'scroll' }
 interface Noise { x: number, y: number, time: number, loudness: number, source: number }   // source: a monster's id, or -1 - i for robot i
@@ -1562,7 +1565,7 @@ class Expedition {
             text = `Stranded on Depth ${this.depth}: the battery ran flat ${where}${carrying}.`;
         } else if (reason === 'stuck') {
             const kind = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0]?.[0] || 'a monster';
-            text = `Stuck on Depth ${this.depth}: ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} blocked its way for ${this.rules.failLimit} turns in a row${carrying}.`;
+            text = `Stuck on Depth ${this.depth}: ${aName(kind)} blocked its way for ${this.rules.failLimit} turns in a row${carrying}.`;
         } else if (reason === 'halted') {
             text = `Stopped on Depth ${this.depth}: its program failed ${this.rules.failLimit} turns in a row (${this.lastFailure})${carrying}.`;
         } else if (reason === 'time') {
@@ -1630,22 +1633,22 @@ class Expedition {
         const trapKill = ['Pit', 'Shock Plate'].includes(this.killer);
         if (this.ended?.reason === 'destroyed' && this.level.wardens.includes(this.killer)) tip = `${this.killer} guards the Drop Shaft on Depth ${this.depth}. Read its program in the Bestiary: what does it do, and when? Arrive with full armor (this level's Station is away from the shaft), then decide: fight it (threat(myData, monster) says if you'd win), or slip past it to the shaft and Descend.`;
         else if (this.ended?.reason === 'destroyed' && this.killer === 'Slag Golem') tip = 'A Slag Golem is immune to Thermal: a Blaster does nothing to it (threat() knows). It is slow, so walk away, or carry a Railgun or Ion Gun into the Foundry.';
-        else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0)) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth ${this.rules.gearCacheDepth}, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth ${this.rules.monstersFrom}.`;
+        else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0)) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. ${this.items.length >= this.stats().maxCarry ? `It carried ${this.items.length} items, as many as it can, so it had no room to take the Blaster, Armor and Kinetic Shield from the supply cache on Depth ${this.rules.gearCacheDepth}: carry less (fewer Battery Cells?) until it has them.` : `Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth ${this.rules.gearCacheDepth}, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth ${this.rules.monstersFrom}.`}`;
         else if (this.ended?.reason === 'destroyed' && trapKill) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;
         else if (this.ended?.reason === 'destroyed' && !this.items.some(i => i.isEquipped && i.name === 'Armor')) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. gearUp(myData) equips it.`;
-        else if (this.ended?.reason === 'destroyed' && !this.used['Repair Kit']) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never used a Repair Kit. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
+        else if (this.ended?.reason === 'destroyed' && !this.used['Repair Kit'] && this.items.some(i => i.name === 'Repair Kit')) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it while it carried a Repair Kit it never used. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed') tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
         else if ((this.ended?.reason === 'stranded' || this.ended?.reason === 'stuck') && this.bumpStreak >= 50) {
             const [kind, n] = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0];
-            tip = `It spent its last ${this.bumpStreak} turns walking into ${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind} that blocked its way (${n} bumps in all)${this.ended?.reason === 'stuck' ? ', so the expedition ended there' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
+            tip = `It spent its last ${this.bumpStreak} turns walking into ${aName(kind)} that blocked its way (${n} bumps in all)${this.ended?.reason === 'stuck' ? ', so the expedition ended there' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
         }
         else if (this.ended?.reason === 'stranded' && this.energyUse.move === 0) tip = `It never moved: every turn it ${this.energyUse.scan > 0 ? 'scanned' : 'acted'} where it stood until the battery ran flat. Does run return a Move (or a helper like headDown(myData)) when there's nothing else to do? Check that every path through run ends in a return.`;
         else if (this.ended?.reason === 'halted') tip = `Its program kept failing: "${this.lastFailure}". Check lastAction (me(myData).lastAction.reason) and the log.`;
         else if (this.errors > this.turns / 10) tip = `Many turns ended in a program error (first: ${this.firstError}). Each one wastes a tick and energy.`;
         else if (this.ended?.reason === 'stranded' && carriedBulk >= 6 && this.carriedWorth > 0) tip = `It ran flat carrying ${this.carriedWorth} worth (bulk ${carriedBulk}). Every item it carries makes each step cost more energy, until it's banked: is the loot worth carrying that far?`;
-        else if (this.ended?.reason === 'stranded' && thorough) tip = 'It ran flat after exploring the last levels thoroughly. Exploring costs energy: shouldMoveOn(myData) says when to stop and head on.';
-        else if (this.wealth === 0 && this.depth > stationDepthFrom(1)) tip = 'It passed a Station but banked nothing. Loot only counts once it\'s banked: bank(myData) sends it up while on a Station.';
+        else if (this.ended?.reason === 'stranded' && thorough) tip = 'It ran flat after exploring the last levels thoroughly. Exploring costs energy: once it knows where the Drop Shaft is, does it need to see the rest of the level?';
+        else if (this.wealth === 0 && this.depth > stationDepthFrom(1)) tip = 'It passed a Station but banked nothing, so its score is depth alone. Loot only counts once it\'s banked: on a Station, new Send(name) sends a carried item up to base (in Lesson 3 and 5, set BANK_BEST).';
         else if (this.ended?.reason === 'stranded') tip = `Depth pressure ends every expedition: on Depth ${this.depth}, each action costs ${this.drain.toFixed(1)}× as much energy as on Depth 1. To get deeper, carry less bulk and reach each Station with energy to spare.`;
         else tip = 'Try another seed, or race this robot against an earlier version of itself.';
         return { lines, tip };
