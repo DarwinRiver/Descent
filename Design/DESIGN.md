@@ -26,7 +26,7 @@ Two to four robots can go down **side by side**, each in its own copy of the sam
 2. **Deeper is the goal, and the reward.** Depth is the score, and wealth comes from depth. Nothing pays the robot to stay where it is or to go back: explored levels are never restocked, and the shafts only go down.
 3. **Every level is a budget.** The robot has one battery charge to get from one Station to the next. How much of each level to explore, which loot is worth its weight, and when to head for the shaft are the decisions that separate good code from great code.
 4. **Monsters are programs, not dice.** Monster behaviour is deterministic code you can read. Monsters obey the same information rules as robots: they only know what they've sensed.
-5. **Seeds you can share.** Every dungeon comes from a seed: random, or typed in by the player. The same code on the same seed always plays out the same way, so a player can replay a run, share a tough seed with a friend, or launch a friend's robot beside their own on it.
+5. **Seeds you can share.** Every dungeon comes from a seed, its name: random, or typed in by the player. The same code on the same seed always plays out the same way, so a player can replay a run, share a tough seed with a friend, or launch a friend's robot beside their own on it.
 6. **Watchable.** A run should be fun to watch at 1× and quick to skip at Max. The depth gauge and the energy bar tell a spectator at a glance how much trouble the robot is in.
 7. **Teachable.** Lessons build one idea at a time, as Advolition's do, and the same Python/JavaScript parity and cards apply.
 
@@ -295,19 +295,19 @@ Every 5th level from Depth 20 (each one a Station level) has a **Warden** guardi
 | 35 | **The Archivist** | Cloaked, teleports between three pedestals. Tests memory and the Sensor |
 | 40, 45, … | **Echoes** | Stronger copies of earlier Wardens, two at a time |
 
-A Warden always drops a **Warden Core** (treasure, worth 150 × the depth band) and one rare device.
+A Warden always drops a **Warden Core** (treasure, worth 150 × the depth band; *as built*, 500 × the band since playtest 7, §16) and one rare device.
 
 *As built (Milestone 5):* each Warden is a monster program (`Monsters/the-foreman.js`, …) with `@warden` and `@where lair`. Its lair is every tile within 4 steps of the Drop Shaft; the Station is always outside it. Monster programs get `my.shaft`, `my.lair` and `my.pedestals`, and new abilities: `call` and `spawn` (Rust Mites), `flare` (heat on a 3 × 3 patch of the lair), `teleport` (to a pedestal) and `trap`.
 
 | Warden | Depth | Bulk | Armor | Attack | What it does |
 |---|---|---|---|---|---|
-| The Foreman | 20 | 7 | 60 | Kinetic 4, range 1 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights within 5 steps of the shaft |
-| The Teller | 25 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Fires in volleys of 3, then counts for 4 turns (about 32 ticks) without shooting. Never leaves its vault |
+| The Foreman | 20 | 7 | 60 | Kinetic 4, range 1 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights a robot within 5 steps of the shaft; shot from further off, it hunts the shooter for 60 ticks after the last hit, wherever it is |
+| The Teller | 25 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Fires in volleys of 3, then counts for 4 turns (about 32 ticks) without shooting. Never leaves its vault; shot from beyond its own range, it steps out of the shooter's line of fire (`inSight`) |
 | Crucible | 30 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn |
 | The Archivist | 35 | 6 | 60 | EM 3, range 6 | Cloaked. Teleports between three pedestals every 4 turns, and when hit |
 | Echoes | 40, 45, … | | | | Two of the four, picked by the seed, 5% stronger per level below their first depth |
 
-With the lesson ladder (§14.1) the Station levels above Depth 20 are unguarded: the Foreman guards Depth 20, the Teller 25, Crucible 30, the Archivist 35, and two Echoes every 5th level from 40 (`firstWardenDepth`); the Station on Depth 21 has no Warden. The Foreman is the gate between Lesson 4 and Lesson 5, so it was made strong enough that a robot without a plan rarely gets past it: armor 60 and Kinetic 4 (it was armor 30 and Kinetic 2 when it guarded Depth 10). It ends 11 of 20 Lesson 4 runs and only 1 of 20 Lesson 5 runs. Robots learn who guards a level from `myData.wardens`, and each Warden's `myData.monsters` entry has `warden: true`. Beaten Wardens are listed in the recap.
+With the lesson ladder (§14.1) the Station levels above Depth 20 are unguarded: the Foreman guards Depth 20, the Teller 25, Crucible 30, the Archivist 35, and two Echoes every 5th level from 40 (`firstWardenDepth`); the Station on Depth 21 has no Warden. The Foreman is the gate between Lesson 4 and Lesson 5, so it was made strong enough that a robot without a plan rarely gets past it: armor 60 and Kinetic 4 (it was armor 30 and Kinetic 2 when it guarded Depth 10). It ends 12 of 20 Lesson 4 runs and 3 of 20 Lesson 5 runs (§14.2). Robots learn who guards a level from `myData.wardens`, and each Warden's `myData.monsters` entry has `warden: true`. Beaten Wardens are listed in the recap.
 
 ### 5.6 Dungeon Master mode (later)
 
@@ -391,9 +391,9 @@ Advolition's nine treasures carry over, scaled by depth (§4.5). Each band adds 
 | Forge Seal | 75 | 1 | Foundry |
 | Memory Crystal | 120 | 1 | Data Crypts |
 | Sealed Archive | 160 | 6 | Data Crypts |
-| Warden Core | 150 × band | 3 | Wardens only |
+| Warden Core | 500 × band | 3 | Wardens only |
 
-*As built (Milestone 5):* the Arc Welder, Pulse Cannon and Plasma Lance are built as in §6.1; so is the Insulated Hull (no extra EM damage in Water, and Shock Plates do nothing). Each band's two treasures are found only in that band (and in The Deep). The Warden Core is worth exactly 150 × the band, not scaled by depth. The Drill is not built yet.
+*As built (Milestone 5):* the Arc Welder, Pulse Cannon and Plasma Lance are built as in §6.1; so is the Insulated Hull (no extra EM damage in Water, and Shock Plates do nothing). Each band's two treasures are found only in that band (and in The Deep). The Warden Core is worth exactly 150 × the band, not scaled by depth (500 × the band since playtest 7, `rules.wardenCoreWorth`: §16). The Drill is not built yet.
 
 Heavy, valuable treasure bites twice in Descent: it slows the robot (as in Advolition) *and* drains the battery faster on every step to the next Station. `time_for_trip`'s `extra_bulk` idea carries straight over to energy (`can_afford`, §8.4).
 
@@ -470,7 +470,7 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `threat(my, monster)` | The `duel` result plus `reach` (ticks until it could hit us) and `harmless` |
 | `defend(my, max_age=30)` | Shoots the nearest monster it can hit, or `None` |
 | `flee(my, monster)` | A step away from the monster, or `None` |
-| `look_around(my, every=80)` | Scans if it hasn't for `every` ticks, or was just hit |
+| `look_around(my, every=80)` | Scans if it hasn't for `every` ticks (and never more than one turn in three, however heavy the robot) |
 | `danger_map(my)` | The tiles known monsters can hit. `find_path` and `go_to` walk around them (each such step counts as 8) and around monsters |
 | `heard(my, within_ticks=200)` | Recent noises, nearest first |
 | `bestiary(name)` | A monster type's header fields (not built yet: `my.monsters` gives each monster's stats) |
@@ -561,7 +561,7 @@ When an expedition ends:
 
 - **Depth** = the deepest level reached.
 - **Wealth** = the total worth of the items in the vault.
-- **Descent score** = Wealth + 10 × Depth² (`rules.depthScore`) + 2,000 for each Warden level the robot gets below (`rules.wardenBonus`: reaching Depth 21 counts The Foreman as passed, Depth 26 The Teller too). The square makes each level worth more than the last: Depth 10 is worth 1,000, Depth 20 is worth 4,000, Depth 25 is worth 6,250 + 2,000. The Warden bonus came after playtest 6 (§16). Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows. (Draft 2 had 25 × Depth², and Milestone 1 showed that this made banking almost worthless next to depth, so a robot that never picked anything up won; it was 10 × Depth² until the balance pass, 4 × Depth² from then until a playtest showed looting beating depth, and 10 × Depth² again since, §16.)
+- **Descent score** = Wealth + 10 × Depth² (`rules.depthScore`) + 2,000 for each Warden the robot gets past (`rules.wardenBonus`). A Warden counts as passed once the robot has stood on a Station below it: the deepest Station it has stood on decides, so the Station on Depth 21 counts The Foreman, the one on 30 The Teller too. The square makes each level worth more than the last: Depth 10 is worth 1,000, Depth 20 is worth 4,000, Depth 25 is worth 6,250, plus 2,000 once the robot has stood on the Station on 21 or 25. The Warden bonus came after playtest 6, and its Station rule after playtest 7 (§16). Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows. (Draft 2 had 25 × Depth², and Milestone 1 showed that this made banking almost worthless next to depth, so a robot that never picked anything up won; it was 10 × Depth² until the balance pass, 4 × Depth² from then until a playtest showed looting beating depth, and 10 × Depth² again since, §16.)
 
 Measured in Milestone 1 (no monsters, the old battery, 10 × Depth²):
 
@@ -577,9 +577,10 @@ The **expedition recap** after every run tells the story, in the spirit of Advol
 ## 10. Seeds
 
 Every expedition is generated from a **seed**.
-- **Random** is the default: every launch is a new dungeon.
-- **Typed in**: any word, phrase or number, such as `ember-falls` or `42`. The same seed always makes the same dungeon, on any computer.
-- The arena and the recap always show the seed, with a **Copy link** button (the page address with `?seed=ember-falls`), so a player can share a dungeon, replay a run, or go down it with a friend's robot.
+- The workshop calls it the **Dungeon**: the dungeon's name is its seed.
+- **Random** is the default: an empty box makes a new dungeon on every launch, and the dice button next to the box fills in a random name that is easy to say and remember, an adjective, a thing and a place, such as "Sunken Copper Crypt" (`randomSeedText`, 27,000 of them).
+- **Typed in**: any word, phrase or number, such as `Ember Falls` or `42`. Only its letters and digits count, in lower case (`seedKey` in `seed.ts`), so "Ember Falls!", `ember-falls` and `emberfalls` are the same dungeon. The same seed always makes the same dungeon, on any computer, and the same robot in it always does the same: levels, monsters and the robot's own `Math.random` all come from it.
+- The arena and the results always show the dungeon's name ("… wins in Sunken Copper Crypt"), with a **Copy link** button (the page address with `?dungeon=Ember Falls`; older links with `?seed=` still work), so a player can share a dungeon, replay a run (**Again in the same dungeon**), or go down it with a friend's robot.
 
 Each level is generated from the seed and its depth alone, so it doesn't change when the robot's code does. That's what makes comparing two versions of a robot on the same seed fair.
 
@@ -636,7 +637,7 @@ As Advolition's, each lesson is a complete robot that adds one idea, in Python a
 | 0. First steps | Explore until you've seen the shaft, then go there and down | `explore`, `go_to`, `Descend` |
 | 1. Recharger | Find this level's Station and charge there (Depth 3, then every 5th level, and 21) | `on_station`, `Wait`, `my.nextStation`, `my.station` |
 | 2. Outfitter | Find, take and equip the Capacitor in the Depth 5 cache | `fetch_gear`, `gear_up`, `head_down` |
-| 3. Trader | Shops: collect loot on Shop levels, sell it, buy Battery Cells and use them when low | `my.hasShop`, `visit_shop`, `pick_up_here`, `best_item`, `use_when_needed`, `Send` |
+| 3. Trader | Shops: collect loot on Shop levels, sell it, buy Battery Cells and use them when low | `my.hasShop`, `visit_shop` (with `keep_best`), `pick_up_here`, `best_item`, `use_when_needed`, `Send` |
 | 4. Survivor | Monsters: take the combat cache on Depth 15, fight what it would beat, flee the rest, listen | `known_monsters`, `threat`, `defend`, `flee`, `heard`, `look_around` |
 | 5. Warden-breaker | Wardens: Station first, the right shield for each Warden, fight only one it would beat, else slip past; Repair Kits | `my.wardens`, `monster.warden`, `Equip`/`Unequip`, `threat` with a margin, `Use('Repair Kit')` |
 
@@ -646,7 +647,7 @@ Each lesson ends with a TRY THIS list, and the teacher pack (`Teachers/`) follow
 
 The lessons and the dungeon are built together, as a ladder:
 
-- **Every lesson gets past one new gate.** Each lesson's new skill is exactly what the previous lesson lacks to get further, and without it the robot stops at that gate: Lesson 0 never recharges, so its battery runs flat around Depth 4–5; Lesson 1 charges, but its 4,500 battery doesn't reach from the Station on 5 to the one on 10; Lesson 2's Capacitor (8,500) reaches 10 but not 15; Lesson 3's Battery Cells cross that stretch, but it has no answer to the monsters on Depth 16; Lesson 4 fights and flees, but The Foreman on Depth 20 stops it; Lesson 5 has a plan for Wardens.
+- **Every lesson gets past one new gate.** Each lesson's new skill is exactly what the previous lesson lacks to get further, and without it the robot stops at that gate: Lesson 0 never recharges, so its battery runs flat around Depth 5–6; Lesson 1 charges, but its 4,500 battery doesn't reach from the Station on 5 to the one on 10; Lesson 2's Capacitor (8,500) reaches 10 but not 15; Lesson 3's Battery Cells cross that stretch, but it has no answer to the monsters on Depth 16; Lesson 4 fights and flees, but The Foreman on Depth 20 stops it; Lesson 5 has a plan for Wardens.
 - **Each new depth unlocks the next tutorial.** The gates are where the tutorials are (§4.4): a student whose robot gets one gate further finds the tutorial for what comes next on the Tutorials page.
 - **The lessons are cumulative.** Each lesson is the one before it plus one skill, so a student reads only what is new.
 - **Same dungeon, same starting kit.** Every lesson plays the normal dungeon (no calm or special dungeons), with the same battery and the same Scanner; only the code differs. That is why a lesson's result can be compared with the one before it, seed for seed.
@@ -655,26 +656,26 @@ The gates are set in `rules.ts` (`maxEnergy`, `extraStations`, `cacheDepth`, `sh
 
 ### 14.2 Measured
 
-On 20 seeds (`trial-1` to `trial-20`), headless, alone, score = banked + 10 × depth² + 2,000 for each Warden passed:
+On 20 seeds (`trial-1` to `trial-20`), headless, alone, score = banked + 10 × depth² + 2,000 for each Warden passed (once the robot has stood on a Station below it). These seeds' dungeons changed when seeds stopped counting capitals, spaces and punctuation (after playtest 7), so these numbers were all measured again then:
 
 | Robot | Average depth | Median | Average banked | Average score | What usually ends it |
 |---|---|---|---|---|---|
-| Lesson 0. First steps | 4.8 | 5 | 0 | 238 | Battery flat around Depth 4–5 (it never recharges) |
-| Lesson 1. Recharger | 8.8 | 9 | 0 | 791 | Flat between the Stations on 5 and 10 |
-| Lesson 2. Outfitter | 13.5 | 15 | 0 | 1,907 | Flat between the Stations on 10 and 15 |
-| Lesson 3. Trader | 15.7 | 16 | 0 | 2,655 | The first monsters on Depth 16: it has no answer, so it ends Stuck behind a Rust Mite or a Sentry Turret (14 of 20 runs) |
-| Lesson 4. Survivor | 18.8 | 20 | 0 | 3,985 | The Foreman on Depth 20 (11 of 20 runs) |
-| Lesson 5. Warden-breaker | 20.7 | 22 | 0 | 6,157 | Past the Foreman in 14 of 20 runs (2 past The Teller too); then stranded on Depth 21–27, or Rust Hounds and turrets; The Foreman ends only 1 |
-| Sneak | 14.9 | 16 | 898 | 3,322 | Stranded |
-| Delver | 14.7 | 16 | 542 | 2,854 | Mostly stranded; a few Sentry Turrets and Rust Mites |
-| Diver | 12.7 | 15 | 356 | 2,086 | Stranded |
-| Brawler | 13.0 | 15 | 619 | 2,592 | Stranded |
-| First Steps (sample) | 13.8 | 15 | 0 | 2,009 | Stranded |
-| A playtester's Station looter | 20.1 | | 4,207 | 8,244 | |
+| Lesson 0. First steps | 5.6 | 6 | 0 | 319 | Battery flat around Depth 5–6 (it never recharges) |
+| Lesson 1. Recharger | 8.9 | 9 | 0 | 814 | Flat between the Stations on 5 and 10 |
+| Lesson 2. Outfitter | 14.1 | 15 | 0 | 2,065 | Flat between the Stations on 10 and 15 |
+| Lesson 3. Trader | 17.0 | 17.5 | 0 | 2,981 | The first monsters on Depth 16–19: it has no answer, so it ends Stuck behind a Rust Mite, a Sentry Turret or a Rust Hound (12 of 20 runs) or destroyed (6) |
+| Lesson 4. Survivor | 18.8 | 20 | 0 | 3,756 | The Foreman on Depth 20 (12 of 20 runs) |
+| Lesson 5. Warden-breaker | 20.8 | 20.5 | 0 | 5,441 | Past the Foreman to the Station on 21 in 9 of 20 runs (2 past The Teller too, but neither reaches the Station on 30); then mostly stranded on Depth 22–25; The Foreman ends 3 |
+| Sneak | 16.3 | 18 | 1,175 | 3,983 | Stranded (18 of 20); The Foreman 2 |
+| Delver | 15.3 | 16.5 | 715 | 3,434 | Mostly stranded; a few Rust Mites, a Sentry Turret, a Rust Hound and The Foreman |
+| Diver | 13.9 | 15 | 401 | 2,438 | Stranded |
+| Brawler | 14.9 | 17.5 | 914 | 3,373 | Stranded |
+| First Steps (sample) | 14.2 | 15 | 0 | 2,100 | Stranded |
+| A playtester's Station looter (playtest 6) | 19.3 | 20 | 5,031 | 9,186 | Stranded (13 of 20); The Foreman 7 |
 
-A few seeds end the lessons early whatever they do (`trial-5` and `trial-11` on Depth 9 from Lesson 2 up, `trial-12` on Depth 10 from Lesson 3 up), because those levels take unusually long to explore. All six lessons bank nothing: the Trader and the lessons after it sell all their loot at Shops, so a lesson's score is its depth alone, with the Warden bonus once it gets past The Foreman (Lesson 3's and Lesson 5's TRY THIS ask students to keep and bank their best item). Lesson 2 and the First Steps sample end "Stopped" on 2 seeds each: they charge to full, cross the Station again while exploring for the shaft, and wait to top up on a Station that has no charge left for them (§3.2). Under the previous rules (a Station held 10,000, full loot on Station levels, 4 × depth²) Lesson 2 reached 13.5 and Lesson 5 19.9, and the looter scored 9,865 (8,246 banked) against Lesson 5's 1,660, six times as much; now it scores about twice as much, and its banked wealth is about half its score (§16).
+A few seeds end the lessons early whatever they do (`trial-3` on Depth 9 from Lesson 3 up, `trial-9` on Depth 9 from Lesson 2 up), because those levels take unusually long to explore. All six lessons bank nothing: the Trader and the lessons after it sell all their loot at Shops, so a lesson's score is its depth alone, with the Warden bonus once it reaches the Station on 21 (Lesson 3's and Lesson 5's TRY THIS ask students to keep and bank their best item). Every lesson's charging line checks `stationCharge > 0`; without that check, Lesson 2 would end "Stopped" on 2 seeds (`trial-1`, `trial-13`): it charges to full, crosses the Station again while exploring for the shaft, and waits to top up on a Station that has no charge left for it (§3.2). Under the earlier rules (a Station held 10,000, full loot on Station levels, 4 × depth²) Lesson 2 reached 13.5 and Lesson 5 19.9, and the looter scored 9,865 (8,246 banked) against Lesson 5's 1,660, six times as much; now it scores about 1.7 times as much (9,186 against 5,441), and its banked wealth is about half its score (§16).
 
-*As built (a banking setting, after playtest 6):* Lesson 3's TRY THIS used to say "keep its most valuable item (add it to the keep list) and bank it". A playtester added the item to `HANDY` and banked nothing: `HANDY` items are kept for the robot's own use, never sold and never banked. Lessons 3 and 5 now have a setting, `BANK_BEST` (0 in the lesson): how many of its most valuable loot items `keep_list` holds back from the Shop, for `bank_loot` to send up at the next Station. `BANK_BEST = 0` plays exactly as before; `BANK_BEST = 1` scores 3,421 in Lesson 3 (depth 15.4, 949 banked) and 4,282 in Lesson 5 (depth 17.4, 1,082 banked), the numbers the old hand-written version gave. In the same pass, Lesson 5 stopped fleeing back and forth in front of a Warden before it had found that level's Station (it explores, and shoots a Warden in its way): the same scores on the 20 seeds, but one run now ends at a Sentry Turret instead of The Foreman, so The Foreman ends 1 run instead of 2.
+*As built (a banking setting, after playtest 6):* Lesson 3's TRY THIS used to say "keep its most valuable item (add it to the keep list) and bank it". A playtester added the item to `HANDY` and banked nothing: `HANDY` items are kept for the robot's own use, never sold and never banked. Lessons 3 and 5 now have a setting, `BANK_BEST` (0 in the lesson): how many of its most valuable loot items `keep_list` holds back from the Shop, for `bank_loot` to send up at the next Station (since playtest 7, `visit_shop`'s `keep_best` argument does it: §16). `BANK_BEST = 0` plays exactly as before; `BANK_BEST = 1` scores 3,421 in Lesson 3 (depth 15.4, 949 banked) and 4,282 in Lesson 5 (depth 17.4, 1,082 banked), the numbers the old hand-written version gave. In the same pass, Lesson 5 stopped fleeing back and forth in front of a Warden before it had found that level's Station (it explores, and shoots a Warden in its way): the same scores on the 20 seeds, but one run now ends at a Sentry Turret instead of The Foreman, so The Foreman ends 1 run instead of 2.
 
 *As built (recommended class seeds, after a teacher's playtest):* a teacher's three-seed worksheets misled: on some seeds every lesson from 2 or 3 up ends on the same early depth (`trial-5`, `trial-11` and `maya1` on Depth 9, `trial-12` on 10, `period3` at a Sentry Turret on 16), and on their seeds `period1` … `period8` Lesson 5 reached the same depth as Lesson 4 on 7 of 8. Lesson 5 gains only where Lesson 4 is stopped at The Foreman (11 of the 20 trial seeds). Rather than retune the lessons, the answer key now recommends six seeds, chosen from `class1` … `class80`, on which every lesson goes deeper than the one before and each clear TRY THIS shows its effect: `class23`, `class25`, `class28`, `class42`, `class67`, `class77` (Lesson 5 beats Lesson 4 by 2–6 levels on them).
 
@@ -704,7 +705,7 @@ A few seeds end the lessons early whatever they do (`trial-5` and `trial-11` on 
    **Challenge ladder and scrolls.** *(Done, after 5.)* One new challenge every other level, gating monsters, traps, rooms, Shops, terrain and devices (§4.4); 16 scrolls with JavaScript and Python code; the arena paused to show them (tutorials later unlocked quietly); the workshop's Scrolls library.
 6. **Together.** *(Done.)* Shared dungeon mode (one World, one clock, robots that see each other (they heard each other too, until that was removed), loot left where a robot falls; robots can't shoot each other), `otherRobots`; the class tournament with CSV exports. (*Cards with records: done early.*)
 7. **Teaching.** *(Done.)* A Warden-breaker lesson, two samples (Sneak, which avoids fights, and Brawler, which hunts monsters), a **Save file** button, and the teacher pack in `Teachers/` (guide, rubric, answer key with measured results for every TRY THIS, worksheet, reference card, Python primer), modelled on Advolition's. Measuring the answer key showed several TRY THIS items that couldn't be seen with the lesson as written: those items were rewritten.
-   **A simpler workshop.** *(Done, after 7.)* Removed the Dungeon setting and calm dungeons, Play: Race or Shared, Run trials, the class tournament, New seed, Load file, Save file and Remove. Each slot has **Load sample…**, **Load card**, **Save card** and a code editor with line numbers and syntax colours; below the slots, **Add robot** (up to 4), **Seed** and **Launch**. Two or more robots shared one dungeon (later, separate copies by default, with **Share one dungeon** to choose; §11.2). Monsters moved to Depth 7 (§4.4), Scrolls became Tutorials, and the Tutorials, Bestiary and Reference became pages of their own in the header menu.
+   **A simpler workshop.** *(Done, after 7.)* Removed the Dungeon setting (normal or calm, not today's Dungeon box) and calm dungeons, Play: Race or Shared, Run trials, the class tournament, New seed, Load file, Save file and Remove. Each slot has **Load sample…**, **Load card**, **Save card** and a code editor with line numbers and syntax colours; below the slots, **Add robot** (up to 4), **Seed** and **Launch**. Two or more robots shared one dungeon (later, separate copies by default, with **Share one dungeon** to choose; §11.2). Monsters moved to Depth 7 (§4.4), Scrolls became Tutorials, and the Tutorials, Bestiary and Reference became pages of their own in the header menu.
    **The lesson ladder.** *(Done, after 7.)* Six cumulative lessons, each past one more gate (§14.1): a 4,500 battery and depth pressure 0.03; a Station on Depth 3; the Capacitor cache on Depth 5; Shops from Depth 9 with `myData.hasShop`; the combat cache on 15 and monsters from 16; Wardens from Depth 20 and a stronger Foreman; 5 equip slots; the bands moved down with them (§4.3). Tutorials unlock quietly.
 8. **Dungeon Master.** Monster cards and custom dungeons.
 
@@ -742,7 +743,7 @@ Measured in Milestone 4 (devices, traps and special rooms), on 20 seeds:
 
 Traps and guarded rooms made the dungeon harder, and devices win most of it back: using Repair Kits and Battery Cells and opening vaults is worth about half a level and 30% more score over the same robot without them. Rust Hounds and Sentry Turrets still do most of the damage; traps finish off about one expedition in ten.
 
-Those milestones were measured in older dungeons (monsters from Depth 1, then 7; a bigger battery). With the lesson ladder (§14), on 20 seeds, the lessons reach Depth 4.8, 8.8, 13.5, 15.7, 18.8 and 20.7 (§14.2), and the samples reach Sneak 14.9 (898 banked), Delver 14.7 (542), Brawler 13.0 (619) and Diver 12.7 (356). The targets:
+Those milestones were measured in older dungeons (monsters from Depth 1, then 7; a bigger battery). With the lesson ladder (§14), on 20 seeds, the lessons reach Depth 5.6, 8.9, 14.1, 17.0, 18.8 and 20.8 (§14.2), and the samples reach Sneak 16.3 (1,175 banked), Delver 15.3 (715), Brawler 14.9 (914) and Diver 13.9 (401). The targets:
 
 | Robot | Average depth | How it usually ends |
 |---|---|---|
@@ -761,9 +762,19 @@ On the same 20 seeds (§14.2), the looter now scores 8,244 (4,207 banked) agains
 
 *As built (Warden bonus and a Station on Depth 21, after playtest 6):* a playtester found that burning everything on Depth 20 and dying there beat diving deeper. An extra Station on Depth 22 or 23, and a smaller Foreman summon, changed nothing, because the runs ended before either came into play. Two changes, together:
 - A **Station on Depth 21** (`rules.extraStations` = [3, 21]), just past The Foreman, so a robot that gets past it can recharge before the Flooded Vaults. It has no Warden. Lesson 5 goes about one level deeper.
-- A **Warden bonus**: 2,000 for each Warden level the robot gets below (`rules.wardenBonus`; reaching Depth 21 counts The Foreman, Depth 26 The Teller too), so getting past a Warden is the goal, not just one more level.
+- A **Warden bonus**: 2,000 for each Warden level the robot gets below (`rules.wardenBonus`; reaching Depth 21 counted The Foreman, Depth 26 The Teller too; since playtest 7 the robot must stand on a Station below the Warden, see below), so getting past a Warden is the goal, not just one more level.
 
-On `trial-1` to `trial-20` (§14.2): Lesson 4 3,616 → 3,985 (depth 18.6 → 18.8), Lesson 5 4,082 → 6,157 (depth 19.7 → 20.7). The playtester's burn-out looter went from 8,769 to 8,848, and the same robot diving on from Depth 20 from 8,002 to 8,315: the gap shrank from 767 to 533, but burning out still wins for a robot that can't beat The Foreman (it is destroyed by The Foreman on 8 of 20 seeds while looting Depth 20, without a Kinetic Shield). Beating the Foreman as Lesson 5 does is what now pays. In the answer key, keeping and banking Lesson 5's best item went from mixed to clearly worse (better on 5 seeds, worse on 13): it gives up the Warden bonus on 10 runs. On the recommended class seeds Lesson 5 now beats Lesson 4 by 1–9 levels.
+On `trial-1` to `trial-20` (§14.2, with the seed hashing of the time): Lesson 4 3,616 → 3,985 (depth 18.6 → 18.8), Lesson 5 4,082 → 6,157 (depth 19.7 → 20.7). The playtester's burn-out looter went from 8,769 to 8,848, and the same robot diving on from Depth 20 from 8,002 to 8,315: the gap shrank from 767 to 533, but burning out still wins for a robot that can't beat The Foreman (it is destroyed by The Foreman on 8 of 20 seeds while looting Depth 20, without a Kinetic Shield). Beating the Foreman as Lesson 5 does is what now pays. In the answer key, keeping and banking Lesson 5's best item went from mixed to clearly worse (better on 5 seeds, worse on 13): it gives up the Warden bonus on 10 runs. On the recommended class seeds Lesson 5 now beats Lesson 4 by 1–9 levels.
+
+*As built (after playtest 7):* a competitive playtester found two ways to earn the Warden bonus without getting past a Warden, and a lesson setting that didn't do what it said. Six changes:
+- **The Foreman chases snipers.** It fought only robots within 5 steps of the shaft, so a robot with a Blaster (range 8) shot it from outside that leash and took no damage; only the Rust Mites it called fought back. Now, shot from further off, it hunts the shooter for 60 ticks after the last hit, wherever it is (`ANGRY` in `Monsters/the-foreman.js`), and The Teller, shot from beyond its own range, steps out of the shooter's line of fire (monster programs get `inSight`). On 20 seeds the playtester's expert robot killed The Foreman about 5 times before the chase and 2 times after, and its score fell from 12,927 to 11,449: still above the same robot burning out on Depth 20 (9,625), so pushing on still pays (measured with the old seed hashing).
+- **The bonus needs a Station below the Warden.** Arriving on Depth 21 and dying at once still earned the 2,000 (10 of the playtester's 38 runs past Depth 20 did). A Warden now counts as passed once the robot has stood on a Station below it (`deepestStation`): the Station on 21 for The Foreman, the one on 30 for The Teller.
+- **A Warden Core is worth 500 × the band** (`rules.wardenCoreWorth`, was 150): the tutorials called it "worth a fortune", and it was 150 on Depth 20.
+- **`keep_best`.** With `BANK_BEST = 1`, Lessons 3 and 5's `keep_list` kept the most valuable item's name out of the sale, so every copy of that item stayed unsold and could fill the bag. `visit_shop` and `sell_loot` now take a fifth argument, `keep_best`, which keeps exactly that many of the most valuable loot items unsold (`for_sale` lists what would be sold); the lessons pass `BANK_BEST` and dropped `keep_list`, and they bank before fetching gear. Lesson 3's TRY THIS "buy 1 Battery Cell, or 6" became "buy none, then 6", whose first half shows clearly.
+- **`look_around` scans at most one turn in three.** It scanned whenever `every` ticks had passed since the last scan, and a heavily loaded robot's turn can take that long, so it could scan forever. A program error repeated turn after turn is now logged once, and the no-Armor tip says when the Armor was never taken from the Depth 15 cache.
+- **Dungeon names.** The workshop's seed box is labelled **Dungeon**, with a dice button that fills in a memorable random name ("Sunken Copper Crypt"), and links use `?dungeon=` (§10). Seeds ignore capitals, spaces and punctuation (`seedKey` keeps only letters and digits). That gave every seed with a hyphen or a space a new dungeon (`trial-1` … `trial-20` among them), so every number in §14.2 and the answer key was measured again; seeds of letters and digits only (`class23`, `maya1`, `period3`) kept their dungeons, though the lesson changes still moved some of their results.
+
+On the new `trial-1` to `trial-20` (§14.2): Lesson 4 scores 3,756 (depth 18.8) and Lesson 5 5,441 (depth 20.8), better than Lesson 4 on 11 seeds and worse on 1; 9 Lesson 5 runs reach the Station on 21, and none earns The Teller's bonus. In the answer key, keeping and banking Lesson 5's best item went from clearly worse to mixed (better on 12 seeds, worse on 6, average 5,441 → 5,099: it still loses the Warden bonus on 4 runs), and in Lesson 3 it stays clear (better on 15). Of the recommended class seeds, `class28` dropped out (Lessons 4 and 5 now both fall to The Foreman on Depth 20) and so did `class25` (without the plan, The Teller still ends it on 25, so the plan's TRY THIS shows nothing); `class13` and `class71`, from `class1` … `class100`, replaced them. On the six, Lesson 5 beats Lesson 4 by 3–6 levels.
 
 Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank nothing, and score below one that banks well; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
 

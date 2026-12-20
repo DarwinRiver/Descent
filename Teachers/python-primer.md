@@ -52,6 +52,7 @@ def bank_loot(my):
 - A list comprehension builds a new list from another, keeping the items that pass the `if`.
 - `lambda i: -i.stats.worth` is a tiny function with no name: here it tells `sort` what to sort by.
 - `best_item(my, max_steps=15)` passes an argument by name.
+- `visit_shop(my, HANDY, ['Battery Cell'], 3, BANK_BEST)` passes five arguments in order: what never to sell, what to buy, how many of each, and how many of its most valuable loot items to keep unsold (to bank). A setting in capitals, such as `BANK_BEST = 0`, is just a variable the lesson reads.
 
 ## Lesson 4: `for` loops
 ```python
