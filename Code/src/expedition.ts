@@ -245,7 +245,12 @@ class Expedition {
     get gameTime() { return this.rules.duration - this.time; }
     get deepest() { return this.depth; }
     get wealth() { return this.vault.reduce((sum, item) => sum + item.stats.worth, 0); }
-    get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest; }
+    /** Warden levels this robot has got below (Depths 20, 25, 30 ...). */
+    get wardensPassed() {
+        const r = this.rules;
+        return this.deepest <= r.firstWardenDepth ? 0 : Math.floor((this.deepest - 1 - r.firstWardenDepth) / r.stationEvery) + 1;
+    }
+    get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest + this.rules.wardenBonus * this.wardensPassed; }
     get carriedWorth() { return this.items.filter(i => !i.isEquipped).reduce((sum, i) => sum + i.stats.worth, 0); }
     get nextStation() {
         if (this.level.hasStation && !this.stationVisited) return this.depth;

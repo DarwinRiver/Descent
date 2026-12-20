@@ -511,7 +511,7 @@ function renderView(r, showPlans, showLabels) {
         const { lines, tip: jsTip } = e.recap();
         const tip = isPython(r.code) ? pythonize(jsTip) : jsTip;
         recap.innerHTML = `<div class="ended">${escapeHTML(say(e.ended.text))}</div>
-            <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.depth}²)</div>
+            <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.deepest}²${e.wardensPassed ? ` + ${e.rules.wardenBonus} × ${e.wardensPassed} Warden${e.wardensPassed > 1 ? 's' : ''} passed` : ''})</div>
             ${lines.map(l => `<div>${escapeHTML(l)}</div>`).join('')}
             <div class="tip">Tip: ${escapeHTML(tip)}</div>`;
         recap.hidden = false;

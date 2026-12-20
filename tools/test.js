@@ -227,6 +227,16 @@ async function check(name, fn) {
         assert.strictEqual(e.score, e.wealth + R.depthScore * 25);
     });
 
+    await check('each Warden level a robot gets below adds the Warden bonus', async () => {
+        const e = new Expedition('t', 'wardens', localBot(game, 'function run(d){ return new Wait(1); }', 1));
+        const at = d => { e.depth = d; return [e.wardensPassed, e.score - e.wealth - R.depthScore * d * d]; };
+        assert.deepStrictEqual(at(20), [0, 0]);
+        assert.deepStrictEqual(at(21), [1, R.wardenBonus]);
+        assert.deepStrictEqual(at(25), [1, R.wardenBonus]);
+        assert.deepStrictEqual(at(26), [2, 2 * R.wardenBonus]);
+        assert.ok(game.get('isStationDepth')(21), 'a Station just past The Foreman');
+    });
+
     await check('a Station recharges, and depth pressure drains more deeper down', async () => {
         const e = new Expedition('t', 'charge', localBot(game, 'function run(d){ return new Wait(100); }', 1));
         e.enterLevel(5); e.monsters = []; e.pos = e.level.station; e.energy = 1000;

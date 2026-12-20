@@ -86,7 +86,7 @@ const SCROLLS = [
     {
         id: 'stations', depth: 3, title: 'Stations', kind: 'challenge', calm: true,
         arrives: ['A Station on Depth 3, then on every 5th level'],
-        intro: 'Each level drains more energy than the one above it, and a robot that runs flat is stranded. This level has a Station, and so does every fifth level after it (5, 10, 15...). Like the Shaft, the robot has to find it. Stand on it to recharge: it holds one full battery for your robot on this level (myData.stationCharge), and repairs draw on it too. Loot sent up to base from a Station is banked: it counts in your score, as does depth (10 × depth²).',
+        intro: 'Each level drains more energy than the one above it, and a robot that runs flat is stranded. This level has a Station, and so does every fifth level after it (5, 10, 15...). Like the Shaft, the robot has to find it. Stand on it to recharge: it holds one full battery for your robot on this level (myData.stationCharge), and repairs draw on it too. Loot sent up to base from a Station is banked: it counts in your score, as does depth (10 × depth²) and every Warden you get past (2,000 each, from Depth 20).',
         techniques: [
             {
                 name: 'myData.nextStation and myData.station', text: 'nextStation is the depth of the next Station you have not visited: when it equals myData.depth, this level\'s Station is still to visit. station is where it is, once seen.',
@@ -105,7 +105,7 @@ const SCROLLS = [
     {
         id: 'warden-foreman', depth: 20, title: 'Warden: The Foreman', kind: 'warden', calm: false,
         arrives: ['The Foreman guards the Shaft'],
-        intro: 'From here, Station levels are guarded. The Foreman stands by the Shaft and calls Rust Mites to help when it sees you. You do not have to beat a Warden: you can slip past it and Descend. Beating one drops a Warden Core, worth a fortune, and a rare device.',
+        intro: 'From here, Station levels are guarded. The Foreman stands by the Shaft and calls Rust Mites to help when it sees you. You do not have to beat a Warden: you can slip past it and Descend. Getting below a Warden\'s level adds 2,000 to your score, and Depth 21 has a Station to recharge at. Beating one drops a Warden Core, worth a fortune, and a rare device.',
         techniques: [
             {
                 name: 'myData.wardens and m.warden', text: 'The names of the Wardens on this level. Monsters that are Wardens have warden set.',

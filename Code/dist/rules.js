@@ -12,7 +12,7 @@ const DescentRules = {
     waitTicksPerEnergy: 10, // Wait costs 1 energy per this many ticks
     maxWait: 500, // the longest Wait
     stationEvery: 5, // a Station on every 5th level
-    extraStations: [3], // ... and on these depths too (the first Station)
+    extraStations: [3, 21], // ... and on these depths too (the first Station; a Station just past The Foreman)
     stationCharge: 25, // energy per tick while on a Station
     stationFills: 1, // a Station holds this many full batteries for each robot on each level (repairs draw on it too)
     stationRepairCost: 20, // reserve used per armor point repaired
@@ -38,7 +38,8 @@ const DescentRules = {
     treasureChanceStart: 0.2, // at Depth 1
     treasureChancePerLevel: 0.03,
     treasureChanceMax: 0.8,
-    depthScore: 10, // score = wealth + depthScore × depth²
+    depthScore: 10, // score = wealth + depthScore × depth² + wardenBonus × Wardens passed
+    wardenBonus: 2000, // score for each Warden level a robot gets below
     minShaftDistance: 20, // walking steps from Landing to Drop Shaft, at least
     typicalCrossing: 38, // steps from Landing to Drop Shaft on a typical level, if you knew the way
     typicalSearch: 140, // steps (counting scans) to find the Drop Shaft on a level you haven't seen (measured by tools/measure.js)
