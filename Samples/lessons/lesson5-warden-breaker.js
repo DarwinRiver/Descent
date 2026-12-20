@@ -41,11 +41,13 @@
 //     any other monster. How often does The Foreman end the run now?
 //   - Buy 4 Battery Cells on every Shop level instead of 2 once monsters are
 //     about. Deeper, or slower and easier to catch?
-//   - It sells all its loot, so it banks nothing. Set BANK_BEST = 1 (as in
-//     Lesson 3) to keep its most valuable item and bank it at the next
-//     Station: what does that do to the score, and to the depth?
-//   - Past The Foreman, most of its runs end with a flat battery on Depth 22-25. Watch one: where
-//     does the energy go? (The results show it.)
+//   - It sells its loot at Shops, so all it banks is a Warden Core it picks
+//     up. Set BANK_BEST = 1 (as in Lesson 3) to keep its most valuable item
+//     and bank it at the next Station. Try at least 3 dungeons: it often
+//     wins a few hundred points, but now and then the extra weight runs the
+//     battery flat before a Station and costs thousands. Worth it?
+//   - Past The Foreman, most of its runs end with a flat battery on
+//     Depth 22-25. Watch one: where does the energy go? (The results show it.)
 
 // Kept, not sold or banked: Battery Cells, and Repair Kits once monsters are about.
 function handy(myData) {

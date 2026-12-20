@@ -13,7 +13,8 @@
 //   robot standing in Water (unless it has an Insulated Hull). It fires in
 //   volleys of 3, then stops to count what it took: read its code to time a
 //   dash. It keeps to its vault; shot from beyond its own range, it ducks out
-//   of the shooter's line of fire, or if there's no cover, comes after the
+//   of the shooter's line of fire and stays out of it for a while. Shot from
+//   out of range again, or with no cover to duck behind, it comes after the
 //   shooter until it can shoot back.
 //
 // It shoots from where it is; it only moves to keep the robot in range.
@@ -25,8 +26,17 @@ const COUNT = 4;
 
 function run(my) {
     const m = my.memory;
+    // Remember a shooter that hit it from out of its reach.
+    const hit = my.lastHit;
+    if (hit && hit.time !== m.snipeTime && !canShoot(my, hit.from)) {
+        m.snipeTime = hit.time; m.snipeAt = hit.from;
+        m.snipeHits = (m.snipeHits || 0) + 1;
+    }
+    const sniped = m.snipeAt && m.snipeTime - my.time < 150;
+    // Shot from beyond its reach twice: leave the vault and go after the shooter.
+    if (sniped && m.snipeHits >= 2 && !canShoot(my, m.snipeAt)) return goTo(my, m.snipeAt);
     // Shot from out of its reach: step out of the line of fire if it can.
-    if (my.lastHit && my.lastHit.time - my.time < 30 && !canShoot(my, my.lastHit.from)) {
+    if (hit && hit.time - my.time < 30 && !canShoot(my, hit.from)) {
         const h = here(my);
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
             const p = new Vector(h.x + dx, h.y + dy);
@@ -48,6 +58,11 @@ function run(my) {
         if (step && distance(step, my.shaft) <= 4) return new Move(step);
         return new Wait(3);
     }
-    if (distance(here(my), my.shaft) > 1.5) return goTo(my, my.shaft);
+    if (distance(here(my), my.shaft) > 1.5) {
+        // Recently sniped: don't walk back into the shooter's sight.
+        const step = findPath(my, my.shaft)[0];
+        if (sniped && step && inSight(my, step, m.snipeAt)) return new Wait(5);
+        return goTo(my, my.shaft);
+    }
     return new Wait(5);
 }

@@ -176,7 +176,7 @@ const SCROLLS = [
     {
         id: 'warden-teller', depth: 25, title: 'Warden: The Teller', kind: 'warden', calm: false,
         arrives: ['The Teller guards the Shaft, in a flooded room'],
-        intro: 'The Teller fights from the water, where its EM shots hit twice as hard, and every hit drains your battery. But it fires in volleys of three, then stops to count what it took for about 32 ticks. Arrive charged, read its program in the Bestiary, and time your dash past it along the driest path. Sniping it from out of its range does not work: it ducks out of sight, or comes after you.',
+        intro: 'The Teller fights from the water, where its EM shots hit twice as hard, and every hit drains your battery. But it fires in volleys of three, then stops to count what it took for about 32 ticks. Arrive charged, read its program in the Bestiary, and time your dash past it along the driest path. Sniping it from out of its range does not work: it ducks out of sight and stays hidden, and if you hit it again, or it has no cover, it comes after you.',
         techniques: [
             {
                 name: 'Dash, don\'t trade', text: 'While it counts it doesn\'t shoot. A robot that keeps moving towards the shaft, instead of stopping to shoot back, crosses its room in a volley or two.',

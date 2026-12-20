@@ -152,6 +152,8 @@ function renderSlots() {
         text.value = slot.code;
         error.textContent = slot.error;
         div.insertBefore(CodeEditor.attach(text), error);   // attach() moves the textarea into the editor
+        const errorLine = /\bline (\d+)\b/.exec(slot.error);
+        if (errorLine) requestAnimationFrame(() => CodeEditor.goToLine(text, +errorLine[1]));   // show the line the error names
         text.addEventListener('input', () => {
             slot.code = text.value; slot.error = ''; error.textContent = '';
             name.textContent = robotName(slot.code, i);
@@ -447,7 +449,7 @@ function renderView(r: Runner, showPlans: boolean, showLabels: boolean) {
         const { lines, tip: jsTip } = e.recap();
         const tip = isPython(r.code) ? pythonize(jsTip) : jsTip;
         recap.innerHTML = `<div class="ended">${escapeHTML(say(e.ended.text))}</div>
-            <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.deepest}²${e.wardensPassed ? ` + ${e.rules.wardenBonus} × ${e.wardensPassed} Warden${e.wardensPassed > 1 ? 's' : ''} passed` : ''})${e.wardensUnpaid ? ` <span class="muted">· no Warden bonus for the last Warden it got past: it didn't reach the Station below it${e.depth <= 25 ? ' (on Depth 21)' : ''}</span>` : ''}</div>
+            <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.deepest}²${e.wardensPassed ? ` + ${e.rules.wardenBonus} × ${e.wardensPassed} Warden${e.wardensPassed > 1 ? 's' : ''} passed` : ''})${e.unpaidWarden ? ` <span class="muted">· no Warden bonus for ${escapeHTML(e.unpaidWarden.names)} (Depth ${e.unpaidWarden.depth}): it didn't reach the Station below it, on Depth ${e.unpaidWarden.station}</span>` : ''}</div>
             ${lines.map(l => `<div>${escapeHTML(l)}</div>`).join('')}
             <div class="tip">Tip: ${escapeHTML(tip)}</div>`;
         recap.hidden = false;
@@ -473,7 +475,7 @@ function showResults() {
     const how = runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
     box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
-        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(isPython(r.code) ? pythonize(r.expedition.ended!.text) : r.expedition.ended!.text)}</td></tr>`).join('')}</table>
+        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = seedText; launch(); });
@@ -481,10 +483,25 @@ function showResults() {
     $('results-back').addEventListener('click', backToWorkshop);
 }
 
+/** How a run ended, for the results table: a program error is only named (its robot's summary below quotes it). */
+function endedBrief(r: Runner): string {
+    const e = r.expedition, line = /\bline (\d+)\b/.exec(e.lastFailure);
+    if (e.ended!.reason === 'halted') return `Stopped on Depth ${e.depth}: a program error${line ? ` on line ${line[1]}` : ''}, every turn (see its summary)`;
+    return isPython(r.code) ? pythonize(e.ended!.text) : e.ended!.text;
+}
+
 function backToWorkshop() {
     stopAll();
     $('arena').hidden = true;
     $('setup').hidden = false;
+    // A robot whose program raised an error: show the error under its code, at the line it names.
+    let shown = false;
+    for (const r of runners) {
+        const e = r.expedition, error = e.ended?.reason === 'halted' ? e.lastFailure : e.firstError;
+        const slot = slots.find(s => s.code === r.code);
+        if (slot && error && /\bline \d+\b/.test(error)) { slot.error = `${e.name}: ${error}`; shown = true; }
+    }
+    if (shown) renderSlots();
 }
 
 // --------------------------------------------------------------- tutorials

@@ -25,7 +25,7 @@ function loadGame() {
 
 // A trusted robot, run in its own context (as the worker would run it).
 function localBot(game, code, seed) {
-    const context = vm.createContext({ console: { log() {} } });
+    const context = vm.createContext({ console: { log() {} }, performance: { now: () => 0 } });   // as in a worker; the loader freezes it
     vm.runInContext(game.get('botApiSource()') + game.get('botLoaderSource()'), context);
     context.__code = code;
     context.__seed = seed;

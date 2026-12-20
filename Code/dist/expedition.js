@@ -218,6 +218,14 @@ class Expedition {
         const below = d <= r.firstWardenDepth ? 0 : Math.floor((d - 1 - r.firstWardenDepth) / r.stationEvery) + 1;
         return Math.max(0, below - this.wardensPassed);
     }
+    /** For the results: the last Warden it got past without its bonus, and the Station that would have paid it. */
+    get unpaidWarden() {
+        if (!this.wardensUnpaid)
+            return null;
+        const r = this.rules;
+        const depth = r.firstWardenDepth + r.stationEvery * Math.floor((this.depth - 1 - r.firstWardenDepth) / r.stationEvery);
+        return { names: wardensFor(this.seed, depth).join(' and '), depth, station: stationDepthFrom(depth + 1) };
+    }
     get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest + this.rules.wardenBonus * this.wardensPassed; }
     get carriedWorth() { return this.items.filter(i => !i.isEquipped).reduce((sum, i) => sum + i.stats.worth, 0); }
     get nextStation() {
@@ -1773,8 +1781,11 @@ class Expedition {
                 this.items = this.items.filter(i => i.isEquipped);
             }
         }
-        this.addLog(text);
-        this.addFeed(text, 'end');
+        // The log already shows the error that stopped it, just above.
+        const repeated = reason === 'halted' && this.lastFailure === this.lastError;
+        const brief = `Stopped on Depth ${this.depth}: the same program error, ${this.rules.failLimit} turns in a row`;
+        this.addLog(repeated ? brief : text);
+        this.addFeed(repeated ? brief : text, 'end');
         this.bot.stop();
     }
     addLog(text) {
@@ -1811,6 +1822,13 @@ class Expedition {
             if (this.wardensBeaten.length)
                 lines.push(`Wardens it beat: ${this.wardensBeaten.join(', ')}.`);
         }
+        const r = this.rules, slipped = [];
+        for (let d = r.firstWardenDepth; d < this.depth; d += r.stationEvery)
+            for (const w of wardensFor(this.seed, d))
+                if (!this.wardensBeaten.includes(w))
+                    slipped.push(`${w} (Depth ${d})`);
+        if (slipped.length)
+            lines.push(`Wardens it got past without beating: ${slipped.join(', ')}.`);
         const used = Object.entries(this.used);
         if (used.length)
             lines.push(`Devices used: ${used.map(([name, n]) => `${n} ${name}${n > 1 ? 's' : ''}`).join(', ')}.`);
@@ -1846,7 +1864,7 @@ class Expedition {
             tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
         else if ((this.ended?.reason === 'stranded' || this.ended?.reason === 'stuck') && this.bumpStreak >= 50) {
             const [kind, n] = Object.entries(this.bumps).sort((a, b) => b[1] - a[1])[0];
-            tip = `It spent its last ${this.bumpStreak} turns walking into ${aName(kind)} that blocked its way (${n} bumps in all)${this.ended?.reason === 'stuck' ? ', so the expedition ended there' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData), or new Attack(pos)), wait for it to move, or go another way.`;
+            tip = `It spent its last ${this.bumpStreak} turns walking into ${aName(kind)} that blocked its way (${n} bumps in all)${this.ended?.reason === 'stuck' ? ', so the expedition ended there' : ', until the battery ran flat'}. A monster in the way doesn't move aside, and goTo only ever takes one step: check me(myData).lastAction.reason, then shoot it (defend(myData) does that: Lesson 4 teaches it), wait for it to move, or go another way.`;
         }
         else if (this.ended?.reason === 'stranded' && this.energyUse.move === 0)
             tip = `It never moved: every turn it ${this.energyUse.scan > 0 ? 'scanned' : 'acted'} where it stood until the battery ran flat. Does run return a Move (or a helper like headDown(myData)) when there's nothing else to do? Check that every path through run ends in a return.`;
