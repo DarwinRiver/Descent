@@ -26,8 +26,8 @@ def run(my):
     if gear:
         return gear
 
-    # 1. On a Station with the battery not full: wait there to charge.
-    if on_station(my) and my.energy < my.maxEnergy:
+    # 1. On a Station with the battery not full, and charge left in the Station: wait there to charge.
+    if on_station(my) and my.energy < my.maxEnergy and my.stationCharge > 0:
         return Wait(100)
 
     # 2. This level has a Station we haven't visited: find it and go there.

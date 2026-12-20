@@ -20,12 +20,12 @@ def run(my):                 # the game calls this every turn
 
 ## Lesson 1: numbers and comparisons
 ```python
-if on_station(my) and my.energy < my.maxEnergy:
+if on_station(my) and my.energy < my.maxEnergy and my.stationCharge > 0:
     return Wait(100)
 ```
 - `and`, `or`, `not` combine conditions. `<`, `>`, `<=`, `>=`, `==` (equal), `!=` (not equal) compare.
 - Names are case-sensitive: `my.maxEnergy` is not `my.maxenergy`.
-- `my.stationCharge` is a number too: what this level's Station still holds for the robot (10,000 when it arrives). Charging uses it up, so a Station gives one full charge per level.
+- `my.stationCharge` is a number too: what this level's Station still holds for the robot (one full battery when it arrives). Charging uses it up, so a Station gives one full charge per level.
 
 ## Lesson 2: `or` chains
 ```python

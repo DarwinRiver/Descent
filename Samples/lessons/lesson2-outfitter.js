@@ -36,7 +36,7 @@ function run(myData) {
     if (action) return action;
 
     // 2. On a Station with the battery not full: charge (Lesson 1).
-    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+    if (onStation(myData) && myData.energy < myData.maxEnergy && myData.stationCharge > 0) return new Wait(100);
 
     // 3. To the Station (if this level has one), then down.
     return headDown(myData);

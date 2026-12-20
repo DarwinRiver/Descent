@@ -179,7 +179,7 @@ function run(myData) {
         if (look) return look;
     }
     // 4. Charge, trade, down (Lessons 1-3).
-    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+    if (onStation(myData) && myData.energy < myData.maxEnergy && myData.stationCharge > 0) return new Wait(100);
     if (myData.hasShop) {
         if (myData.shop == null) return explore(myData);
         // Battery Cells (fewer once monsters are about: weight slows it),

@@ -23,8 +23,8 @@ function run(myData) {
     const gear = gearUp(myData) || fetchGear(myData) || defend(myData);
     if (gear) return gear;
 
-    // 1. On a Station with the battery not full: wait there to charge.
-    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+    // 1. On a Station with the battery not full, and charge left in the Station: wait there to charge.
+    if (onStation(myData) && myData.energy < myData.maxEnergy && myData.stationCharge > 0) return new Wait(100);
 
     // 2. This level has a Station we haven't visited: find it and go there.
     if (myData.nextStation == myData.depth) {

@@ -54,7 +54,7 @@ function run(myData) {
     if (action) return action;
 
     // 2. Charge at Stations (Lesson 1).
-    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+    if (onStation(myData) && myData.energy < myData.maxEnergy && myData.stationCharge > 0) return new Wait(100);
 
     // 3. A Shop level: find the Shop, trade, and collect loot to sell.
     if (myData.hasShop) {

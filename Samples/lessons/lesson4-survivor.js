@@ -81,7 +81,7 @@ function run(myData) {
     }
 
     // 4. Charge at Stations, trade at Shops (Lessons 1 and 3), then down.
-    if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);
+    if (onStation(myData) && myData.energy < myData.maxEnergy && myData.stationCharge > 0) return new Wait(100);
     if (myData.hasShop) {
         if (myData.shop == null) return explore(myData);
         const trade = visitShop(myData, HANDY, ['Battery Cell'], 3);

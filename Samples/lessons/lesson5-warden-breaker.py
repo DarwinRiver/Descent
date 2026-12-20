@@ -213,7 +213,7 @@ def run(my):
             return look
 
     # 4. Charge, trade, down (Lessons 1-3).
-    if on_station(my) and my.energy < my.maxEnergy:
+    if on_station(my) and my.energy < my.maxEnergy and my.stationCharge > 0:
         return Wait(100)
     if my.hasShop:
         if my.shop is None:

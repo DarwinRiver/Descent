@@ -1,8 +1,8 @@
 # Descent reference card
 
-**The goal:** go as deep as you can and bank as much as you can. **Score = banked wealth + 4 × depth².** The expedition ends when the robot is destroyed, its battery runs flat, a monster blocks its way 100 turns in a row ("Stuck"), or its program fails 100 turns in a row ("Stopped"). Loot only counts once it's sent up from a Station.
+**The goal:** go as deep as you can and bank as much as you can. **Score = banked wealth + 10 × depth².** The expedition ends when the robot is destroyed, its battery runs flat, a monster blocks its way 100 turns in a row ("Stuck"), or its program fails 100 turns in a row ("Stopped"). Loot only counts once it's sent up from a Station.
 
-**The dungeon:** each level has a **Landing** (where you arrive) and a **Drop Shaft** `>` (down, never up). Depth 3 and every 5th level (5, 10, 15…) have a **Station** ◆ (charge, repair, bank). Each Station holds 10,000 energy for your robot on that level: one full charge and repairs, not more. You start with a Scanner and a battery of 4,500, and every step costs more the deeper you are. A **Capacitor** (+4,000 battery) waits in the Landing room of Depth 5. From Depth 9 some levels have a **Shop** `$` (Battery Cells: +6,000 energy). A Blaster, Armor and a Kinetic Shield wait in the Landing room of Depth 15, and monsters arrive on Depth 16. From Depth 20, each Station level has a **Warden** guarding its shaft. You start each level knowing nothing: scan and explore to find the way.
+**The dungeon:** each level has a **Landing** (where you arrive) and a **Drop Shaft** `>` (down, never up). Depth 3 and every 5th level (5, 10, 15…) have a **Station** ◆ (charge, repair, bank). Each Station holds one full battery for your robot on that level (charging and repairs both use it): one full charge, not more. Station levels carry half the usual loot. You start with a Scanner and a battery of 4,500, and every step costs more the deeper you are. A **Capacitor** (+4,000 battery) waits in the Landing room of Depth 5. From Depth 9 some levels have a **Shop** `$` (Battery Cells: +6,000 energy). A Blaster, Armor and a Kinetic Shield wait in the Landing room of Depth 15, and monsters arrive on Depth 16. From Depth 20, each Station level has a **Warden** guarding its shaft. You start each level knowing nothing: scan and explore to find the way.
 
 ## Your program
 ```python
@@ -39,7 +39,7 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `my.shaft`, `my.station`, `my.shop` | Where they are, or `None` until seen |
 | `my.nextStation` | Depth of the next Station to visit |
 | `my.hasStation`, `my.hasShop` | This level has a Station / a Shop |
-| `my.stationCharge` | What this level's Station still holds for you (10,000 when you arrive; 0 on levels without one) |
+| `my.stationCharge` | What this level's Station still holds for you (one full battery when you arrive; 0 on levels without one) |
 | `my.gameTime` | Time left: it counts down, so ticks since something happened = `thing.time - my.gameTime` |
 | `my.monsters`, `my.noises`, `my.wardens` | What you've seen, and the monsters you've heard (robots don't hear each other) |
 | `my.credits`, `my.stock` | Shop money and price list |

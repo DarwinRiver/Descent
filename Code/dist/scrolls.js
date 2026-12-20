@@ -95,8 +95,8 @@ const SCROLLS = [
             },
             {
                 name: 'Wait to charge', text: 'On the Station, Wait(ticks) charges the battery. headDown() visits this level\'s Station for you on the way to the Shaft.',
-                js: 'if (onStation(myData) && myData.energy < myData.maxEnergy) return new Wait(100);\nreturn headDown(myData);',
-                py: 'if on_station(my) and my.energy < my.maxEnergy:\n    return Wait(100)\nreturn head_down(my)',
+                js: 'if (onStation(myData) && myData.energy < myData.maxEnergy && myData.stationCharge > 0) return new Wait(100);\nreturn headDown(myData);',
+                py: 'if on_station(my) and my.energy < my.maxEnergy and my.stationCharge > 0:\n    return Wait(100)\nreturn head_down(my)',
             },
         ],
         tryThis: 'Watch myData.energy on the Station levels. Where does the robot run flat, and how far is that from the next Station?',

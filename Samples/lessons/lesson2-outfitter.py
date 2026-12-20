@@ -40,7 +40,7 @@ def run(my):
         return action
 
     # 2. On a Station with the battery not full: charge (Lesson 1).
-    if on_station(my) and my.energy < my.maxEnergy:
+    if on_station(my) and my.energy < my.maxEnergy and my.stationCharge > 0:
         return Wait(100)
 
     # 3. To the Station (if this level has one), then down.

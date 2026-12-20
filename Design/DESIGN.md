@@ -65,7 +65,7 @@ A Station is the only safe place in the dungeon. Standing on it:
 - every equipped Armor **repairs** 1 point per 5 ticks;
 - `Send(item)` puts an item in the **cargo lift**: it goes up to the vault and is **banked** for good.
 
-A Station holds **10,000 energy for each robot on each level** (`rules.stationReserve`; `my.stationCharge` shows what's left, and is 0 on levels without a Station). Charging draws on it, and so do repairs, at 20 per armor point (`rules.stationRepairCost`). That's one full charge (8,500 with the Capacitor) and a repair, but not a level's worth of round trips (§16). Once it's used up, `Wait` on that Station fails with "this Station has no charge left for this robot on this level (myData.stationCharge is 0): move on", and `recharge(my)` stops; 100 failures in a row stop the program.
+A Station holds **one full battery for each robot on each level** (`rules.stationFills` = 1), counted against the battery the robot has while it's there: a robot that equips the Capacitor on the Depth 5 Station level can still fill its 8,500 battery. Charging draws on it, and so do repairs, at 20 per armor point (`rules.stationRepairCost`). `my.stationCharge` shows what's left (battery size × `stationFills`, less what the robot has drawn; 0 on levels without a Station). That's one full charge, or a little less and a repair, but not a level's worth of round trips (§16). (It was a flat 10,000, `rules.stationReserve`, until the scoring change in §16.) Once it's used up, `Wait` on that Station fails with "this Station has no charge left for this robot on this level (myData.stationCharge is 0): move on", and `recharge(my)` stops; 100 failures in a row stop the program.
 
 Stations are what make depth possible. The starting battery (4,500) gets a careful robot from Depth 3 to 5 but not from 5 to 10; with the Capacitor (8,500) it gets from 5 to 10 but not from 10 to 15, and from there it needs Battery Cells bought at Shops. A robot that reaches a Station with loot banks it, charges up, and sets off on the next stretch.
 
@@ -177,7 +177,7 @@ New complexities arrive at set depths, each with the coding idea that handles it
 
 ### 4.5 Loot by depth
 
-- Each level starts with **1 + 0.7 × (depth − 1)** items (rounded down, at most 12), plus what monsters carry and the supply caches on Depth 5 and 15.
+- Each level starts with **1 + 0.7 × (depth − 1)** items (rounded down, at most 12), plus what monsters carry and the supply caches on Depth 5 and 15. A Station level gets half as many (`rules.stationLoot` = 0.5); its layout, rooms and traps are the same as any level's (§16).
 - Item worth scales with depth: **worth × (1 + 0.5 × depth)**. A Ruby (25) is worth 38 on Depth 1, 150 on Depth 10, 275 on Depth 20. (0.3 until the balance pass.)
 - Deeper levels are more often treasure (20% at Depth 1, rising 3% a level to 80%) and more often the valuable kinds.
 - Each band adds new items to the pool (§6), so the best gear is only found deep.
@@ -404,7 +404,7 @@ Combat uses Advolition's rules unchanged (§ "Fighting" in its README): per-elem
 - **Range and energy.** Each weapon has a range (Blaster 8, Railgun 12, Ion Gun 6; distances are straight-line) and an energy cost per shot (2, 4, 1). `Attack(target)` fires every equipped weapon that reaches the target, and only those cost energy; beyond every weapon's range it fails with `out of range`. A shot needs a clear line. A Railgun shot goes on through its target to the next monster in line.
 - **Being shot reveals the shooter.** A robot always learns where a shot came from (`my.lastHit`), and the shooter appears in `my.monsters`. Monsters learn the same.
 - **Robots start with only a Scanner** (equipped). *As built (gear):* two supply caches lie in Landing rooms: a Capacitor on Depth 5, and a Blaster, Armor and a Kinetic Shield on Depth 15, a level before monsters arrive (the combat cache was on Depth 2, then 6, as the ladder moved). A robot must find (Scan), take and equip them (`fetch_gear`, `gear_up`); one that skips the combat cache meets monsters unarmed, and its end-of-run tip says so. The Gear tutorial (Depth 5) and Lesson 2 teach this; the Monsters tutorial (Depth 15) and Lesson 4 use the combat cache, which `fetch_gear` already takes.
-- *As built (playtest fixes, after the gear change):* robots that dropped their Scanner went 0.5–1.4 levels deeper, because a robot without one still felt the 8 tiles around it after every step, and the helpers path through unknown tiles: it groped its way down without paying for scans or the Scanner's 3 bulk. Sensing the tiles around the robot is now the Scanner's job: without one equipped, the robot learns a tile only by bumping into it. The Scanner can still be unequipped, dropped or sold, and two better ones (Long-range Scanner, range 9, from Depth 11; Deep Scanner, range 12, from Depth 27) are found as loot and in Shops; `gear_up` equips the best one carried. `goTo` only ever returns one `Move` (one step; the program decides again every turn). Robots used to walk into a Rust Mite thousands of times until the battery ran flat: now 100 bumps into monsters in a row end the expedition (at first as a stopped program; now as **Stuck**, §3.1), and the tip names the monster and suggests `defend` or `Attack`. `canHit` counts unseen tiles as possible walls. Station repair carries leftover ticks over, so short actions repair too. A shared dungeon has a supply cache for every robot. `gear_up` unequips a lower-priority item to make room. Python players see Python names in tutorials and end-of-run tips.
+- *As built (playtest fixes, after the gear change):* robots that dropped their Scanner went 0.5–1.4 levels deeper, because a robot without one still felt the 8 tiles around it after every step, and the helpers path through unknown tiles: it groped its way down without paying for scans or the Scanner's 3 bulk. Sensing the tiles around the robot is now the Scanner's job: without one equipped, the robot learns a tile only by bumping into it. The Scanner can still be unequipped, dropped or sold, and two better ones (Long-range Scanner, range 9, from Depth 11; Deep Scanner, range 12, from Depth 27) are found as loot and in Shops; `gear_up` equips the best one carried. `goTo` only ever returns one `Move` (one step; the program decides again every turn). Robots used to walk into a Rust Mite thousands of times until the battery ran flat: now 100 bumps into monsters in a row end the expedition (at first as a stopped program; now as **Stuck**, §3.1), and the tip names the monster and suggests `defend` or `Attack`. `canHit` counts unseen tiles as possible walls. Station repair carries leftover ticks over, so short actions repair too. A shared dungeon's supply caches hold one copy of each item for every robot (and, since the scoring change in §16, each robot can take only one copy of each: §11). `gear_up` unequips a lower-priority item to make room. Python players see Python names in tutorials and end-of-run tips.
 - **Destroyed means destroyed.** When the robot's armor runs out and damage gets through, the expedition ends. There is no respawn.
 - **Monster drops.** A destroyed monster drops what it carried plus its `@loot`.
 - **Repair** happens on Stations and with Repair Kits, and nowhere else.
@@ -444,14 +444,14 @@ A Descent robot is a Python (or JavaScript) file with a `run(my)` function that 
 | `lastScanPos` | Vector or None | Where the robot last scanned on this level |
 | `nextStation` | number | The depth of the next Station the robot hasn't visited, at or below this level |
 | `hasStation`, `hasShop` | boolean | This level has a Station (Depth 3 and every 5th level) / a Shop |
-| `stationCharge` | number | What this level's Station still holds for this robot: 10,000 on arrival, used up by charging and repairs; 0 on levels without a Station (§3.2) |
+| `stationCharge` | number | What this level's Station still holds for this robot: one full battery (`maxEnergy` × `rules.stationFills`) less what it has drawn, used up by charging and repairs; 0 on levels without a Station (§3.2) |
 | `vault` | Item[] | Items banked so far |
 | `monsterMap[x][y]` | number | ID of the monster last seen at x, y, or -1 |
 | `monsters[n]` | MonsterData | The monsters the robot has seen on this level: `id`, `name`, `pos`, `stats`, `isAlive`, `stationary`, `lastSeen` (where and when it last saw them) |
 | `noises` | Noise[] | Noises heard in the last 500 ticks, newest first: `pos` (rounded), `time`, `loudness` |
 | `lastHit` | object or None | The last time the robot was hit: `time`, `attackerID`, `kind`, `from`, `direction`, `damage` |
 | `lastScanTime` | number | When the robot last scanned on this level (game time), or -1 |
-| `rules` | object | The game's settings: `maxEnergy`, `scanEnergy`, `stationEvery`, `stationCharge`, `waitEnergy`, `typicalCrossing`, `depthWorthBonus`, … |
+| `rules` | object | The game's settings: `maxEnergy`, `scanEnergy`, `stationEvery`, `stationCharge`, `stationFills`, `depthScore`, `waitEnergy`, `typicalCrossing`, `depthWorthBonus`, … |
 
 `robots` holds only the robot itself, so `me(my)` reads the same as in Advolition.
 
@@ -561,7 +561,7 @@ When an expedition ends:
 
 - **Depth** = the deepest level reached.
 - **Wealth** = the total worth of the items in the vault.
-- **Descent score** = Wealth + 4 × Depth². The square makes each level worth more than the last: Depth 10 is worth 400, Depth 20 is worth 1,600. Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows. (Draft 2 had 25 × Depth², and Milestone 1 showed that this made banking almost worthless next to depth, so a robot that never picked anything up won; it was 10 × Depth² until the balance pass, §16.)
+- **Descent score** = Wealth + 10 × Depth² (`rules.depthScore`). The square makes each level worth more than the last: Depth 10 is worth 1,000, Depth 20 is worth 4,000, Depth 25 is worth 6,250. Since loot is worth more deeper down too, a robot can't lead by being careful in the shallows. (Draft 2 had 25 × Depth², and Milestone 1 showed that this made banking almost worthless next to depth, so a robot that never picked anything up won; it was 10 × Depth² until the balance pass, 4 × Depth² from then until a playtest showed looting beating depth, and 10 × Depth² again since, §16.)
 
 Measured in Milestone 1 (no monsters, the old battery, 10 × Depth²):
 
@@ -596,6 +596,8 @@ One checkbox next to Launch, **Share one dungeon**, chooses between them. It is 
 There are no upgrades bought between expeditions. **Robots go deeper by getting better code**, so every result says something about the program.
 
 *As built (Milestone 6):* a `World` holds a dungeon's floors (each depth's level, monsters, noises and shots) and its robots. In a World with several robots, the robots and every monster on an occupied floor take turns on one clock (`World.step()`); a floor nobody is on stands still until a robot arrives. Robots can share a tile (so a Station or Shop never jams); monsters see, chase, shoot and rob whichever robot they see (`my.robots` for monsters, `my.robot` the nearest). Robots see each other by scanning or next to each other (`myData.robots[i]`, `otherRobots`, `myData.shared`), but don't hear each other (only monsters' noises are heard). Robots can't shoot each other: their shots pass over other robots. A destroyed or stranded robot's carried loot stays on its tile, for anyone to take.
+
+*As built (one supply-cache copy per robot, after a playtest):* the supply caches (the Capacitor on Depth 5; the Blaster, Armor and Kinetic Shield on Depth 15) hold one copy of each item for each robot in a shared dungeon, but any robot used to be able to take every copy: in a playtest, Sneak took all three Capacitors and left Lesson 5 stranded on Depth 7. Now each robot takes one copy of each item. Once it has, it no longer sees the other copies, and `Take` on one fails with "the supply cache holds one Capacitor for each robot, and this robot has taken its own".
 
 *History:* until the workshop was simplified, there were more modes. **Race** gave each robot its own copy of the seed's dungeon, side by side, and **Play: Race or Shared** chose between that and a shared dungeon. **Trials** (Advolition's Test against) ran a robot on 10 or 50 seeds made from a trial phrase and compared it seed by seed with its previous version ("a clear improvement", "clearly worse", "no clear difference yet"), with **Watch** to replay a seed. The **Class tournament** ran every robot loaded from files or cards on 10, 25 or 50 seeds and ranked them by average score ± its uncertainty, with CSV downloads. And any of these could be played in a **calm dungeon**, with no monsters or traps, for Lessons 0–4. All of them were removed to keep the workshop small: the challenge ladder (§4.4) gives the early lessons a quiet stretch in the normal dungeon, and a robot is compared with its old version, or with classmates' robots, by launching them side by side on the same seed (§11.2). For a while after that, two or more robots always shared one dungeon; separate copies came back as the default after a playtest (§11.2).
 
@@ -653,18 +655,24 @@ The gates are set in `rules.ts` (`maxEnergy`, `extraStations`, `cacheDepth`, `sh
 
 ### 14.2 Measured
 
-On 20 seeds (`trial-1` to `trial-20`), headless, score = banked + 4 × depth²:
+On 20 seeds (`trial-1` to `trial-20`), headless, alone, score = banked + 10 × depth²:
 
-| Lesson | Average depth | Median | What usually ends it |
-|---|---|---|---|
-| 0. First steps | 4.8 | 5 | Battery flat around Depth 4–5 (it never recharges) |
-| 1. Recharger | 8.8 | 9 | Flat between the Stations on 5 and 10 |
-| 2. Outfitter | 13.5 | 15 | Flat between the Stations on 10 and 15 |
-| 3. Trader | 15.7 | 16 | The first monsters on Depth 16: it has no answer, so it ends Stuck behind a Rust Mite or a Sentry Turret (15 of 20 runs) |
-| 4. Survivor | 18.6 | 20 | The Foreman on Depth 20 (11 of 20 runs) |
-| 5. Warden-breaker | 19.9 | 22 | Past the Foreman in 14 of 20 runs; then mostly stranded on Depth 21–24, or Rust Hounds and turrets; The Foreman ends only 2 |
+| Robot | Average depth | Median | Average banked | Average score | What usually ends it |
+|---|---|---|---|---|---|
+| Lesson 0. First steps | 4.8 | 5 | 0 | 238 | Battery flat around Depth 4–5 (it never recharges) |
+| Lesson 1. Recharger | 8.8 | 9 | 0 | 791 | Flat between the Stations on 5 and 10 |
+| Lesson 2. Outfitter | 13.5 | 15 | 0 | 1,907 | Flat between the Stations on 10 and 15 |
+| Lesson 3. Trader | 15.7 | 16 | 0 | 2,534 | The first monsters on Depth 16: it has no answer, so it ends Stuck behind a Rust Mite or a Sentry Turret (15 of 20 runs) |
+| Lesson 4. Survivor | 18.6 | 20 | 0 | 3,616 | The Foreman on Depth 20 (11 of 20 runs) |
+| Lesson 5. Warden-breaker | 19.7 | 21.5 | 0 | 4,082 | Past the Foreman in 14 of 20 runs; then mostly stranded on Depth 22–23, or Rust Hounds and turrets; The Foreman ends only 2 |
+| Sneak | 14.9 | 16 | 898 | 3,322 | Stranded |
+| Delver | 14.7 | 16 | 542 | 2,854 | Mostly stranded; a few Sentry Turrets and Rust Mites |
+| Diver | 12.7 | 15 | 356 | 2,086 | Stranded |
+| Brawler | 13.0 | 15 | 619 | 2,592 | Stranded |
+| First Steps (sample) | 13.8 | 15 | 0 | 2,009 | Stranded |
+| A playtester's Station looter | 20.1 | | 4,207 | 8,244 | |
 
-About 3 of the 20 seeds end every lesson from 2 up early (Depth 9–10), because those levels take unusually long to explore. All six lessons bank nothing: the Trader and the lessons after it sell all their loot at Shops, so a lesson's score is its depth alone (Lesson 3's TRY THIS asks students to keep and bank their best item). For comparison, the sample robots on the same 20 seeds: Sneak Depth 15.7 with 1,032 banked (score 2,069), Delver 14.8 with 583 (1,533); Diver (13.3) and Brawler (10.7) were measured earlier, on 10 seeds.
+A few seeds end the lessons early whatever they do (`trial-5` and `trial-11` on Depth 9 from Lesson 2 up, `trial-12` on Depth 10 from Lesson 3 up), because those levels take unusually long to explore. All six lessons bank nothing: the Trader and the lessons after it sell all their loot at Shops, so a lesson's score is its depth alone (Lesson 3's and Lesson 5's TRY THIS ask students to keep and bank their best item). Lesson 2 and the First Steps sample end "Stopped" on 2 seeds each: they charge to full, cross the Station again while exploring for the shaft, and wait to top up on a Station that has no charge left for them (§3.2). Under the previous rules (a Station held 10,000, full loot on Station levels, 4 × depth²) Lesson 2 reached 13.5 and Lesson 5 19.9, and the looter scored 9,865 (8,246 banked) against Lesson 5's 1,660, six times as much; now it scores about twice as much, and its banked wealth is about half its score (§16).
 
 *History:* before the ladder there were nine lessons, with a 20,000 battery, monsters from Depth 7 and the first Warden on Depth 10. Monsters ended every early lesson's runs on Depth 7–8 whatever its code did (Lessons 0 and 1 scored the same on every seed), so most lessons' ideas didn't show in their results, and some lessons had to play calm dungeons for a while. The ladder replaced them with six lessons whose results each go up one gate.
 
@@ -698,7 +706,7 @@ About 3 of the 20 seeds end every lesson from 2 up early (Depth 9–10), because
 
 ## 16. Balance targets
 
-*As built (balance pass, after the playtests):* the score is **banked wealth + 4 × depth²** (it was 10 × depth², and banked wealth was only 10–15% of a strong robot's score, so diving and dying always won); loot gains worth faster with depth (0.5 per level, was 0.3); depth pressure is 0.05 a level (was 0.1; 0.03 since the lesson ladder); the Sentry Turret takes a turn every 10 ticks (was 7), so a robot that steps aside between its look and its shot is missed, as its description says (turrets had done 46% of all armor damage); the fighting lessons and Delver no longer flee a turret, which only walked them back into its range. The race pauses only for scrolls the player hasn't read before, and the tournament ranking updates as each expedition ends (the tournament was later removed, §11).
+*As built (balance pass, after the playtests):* the score is **banked wealth + 4 × depth²** (it was 10 × depth², and banked wealth was only 10–15% of a strong robot's score, so diving and dying always won; a later playtest showed the opposite problem, and it is 10 × depth² again: see the end of this section); loot gains worth faster with depth (0.5 per level, was 0.3); depth pressure is 0.05 a level (was 0.1; 0.03 since the lesson ladder); the Sentry Turret takes a turn every 10 ticks (was 7), so a robot that steps aside between its look and its shot is missed, as its description says (turrets had done 46% of all armor damage); the fighting lessons and Delver no longer flee a turret, which only walked them back into its range. The race pauses only for scrolls the player hasn't read before, and the tournament ranking updates as each expedition ends (the tournament was later removed, §11).
 
 Measured in Milestone 1 (no monsters), on 20 seeds (`node tools/run.js Samples/delver.js`):
 
@@ -730,7 +738,7 @@ Measured in Milestone 4 (devices, traps and special rooms), on 20 seeds:
 
 Traps and guarded rooms made the dungeon harder, and devices win most of it back: using Repair Kits and Battery Cells and opening vaults is worth about half a level and 30% more score over the same robot without them. Rust Hounds and Sentry Turrets still do most of the damage; traps finish off about one expedition in ten.
 
-Those milestones were measured in older dungeons (monsters from Depth 1, then 7; a bigger battery). With the lesson ladder (§14), on 20 seeds, the lessons reach Depth 4.8, 8.8, 13.5, 15.7, 18.6 and 19.9 (§14.2), and on 20 seeds the samples reach Sneak 15.7 (1,032 banked) and Delver 14.8 (583); Diver 13.3 and Brawler 10.7 on 10 seeds, measured earlier. The targets:
+Those milestones were measured in older dungeons (monsters from Depth 1, then 7; a bigger battery). With the lesson ladder (§14), on 20 seeds, the lessons reach Depth 4.8, 8.8, 13.5, 15.7, 18.6 and 19.7 (§14.2), and the samples reach Sneak 14.9 (898 banked), Delver 14.7 (542), Brawler 13.0 (619) and Diver 12.7 (356). The targets:
 
 | Robot | Average depth | How it usually ends |
 |---|---|---|
@@ -738,7 +746,14 @@ Those milestones were measured in older dungeons (monsters from Depth 1, then 7;
 | Lesson 5 (Warden-breaker) | 20+ | Past the Foreman, then stranded or destroyed in the Flooded Vaults |
 | A strong player robot | 25+ | Stranded deep |
 
-*As built (the Station limit, after a playtest):* a Station used to charge without end. A playtester's robot looted whole Station levels in repeated round trips to the Station, charging up after each one (and wore Wardens down with repeated repairs between fights), and scored 11,124 against Lesson 5's 1,660. Now a Station holds 10,000 for each robot on each level (§3.2): one full charge and a repair, not a level's worth of round trips. With the limit, the same robot scores 2,433. One full charge per level is unaffected, so the six lessons score exactly as before.
+*As built (the Station limit, after a playtest):* a Station used to charge without end. A playtester's robot looted whole Station levels in repeated round trips to the Station, charging up after each one (and wore Wardens down with repeated repairs between fights), and scored 11,124 against Lesson 5's 1,660. Now a Station holds 10,000 for each robot on each level (§3.2): one full charge and a repair, not a level's worth of round trips. With the limit, the same robot scores 2,433. One full charge per level is unaffected, so the six lessons score exactly as before. (The limit is now one full battery: see the next note.)
+
+*As built (one battery per Station, half loot on Station levels, 10 × depth², after another playtest):* a playtester's robot showed the opposite of the problem the balance pass fixed. It looted the Station levels, banked at each Station, and then ran down on Depth 20: going on from Depth 20 to 25 would have added only 900 points (4 × (625 − 400)), less than one Station level's loot. It scored 9,865 (8,246 banked) against Lesson 5's 1,660, six times as much. Three changes, together:
+- A Station holds **one full battery** for each robot on each level (`rules.stationFills` = 1, was a flat 10,000, `rules.stationReserve`), counted against the battery the robot has while it's there, so a robot that equips the Capacitor on the Depth 5 Station level can still fill its 8,500. Repairs draw on it too (§3.2).
+- **Station levels carry half the usual loot** (`rules.stationLoot` = 0.5); their layout, rooms and traps are unchanged (§4.5).
+- The score is **banked wealth + 10 × depth²** again (`rules.depthScore`), so Depth 20 to 25 is now worth 2,250.
+
+On the same 20 seeds (§14.2), the looter now scores 8,244 (4,207 banked) against Lesson 5's 4,082: about twice as much, with banked wealth about half its score. The lessons go about as deep as before (Lesson 2 13.5, unchanged; Lesson 5 19.7, was 19.9), and their scores rise with the formula. A robot that charges to full, crosses the Station again while exploring and stops to top up can now find it empty before its battery is full: Lesson 2 and the First Steps sample ended "Stopped" that way on 2 of the 20 seeds, so every lesson's charging line now also checks `stationCharge > 0`. In the answer key, keeping and banking Lesson 5's best item moved from a likely win (it would have been better on 13 of 20 seeds under 4 × depth²) to mixed (better on 10, worse on 8): it costs about two levels, and each level near Depth 20 is now worth about 400. In the same change, a shared dungeon's supply caches give each robot one copy of each item (§11).
 
 Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank nothing, and score below one that banks well; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
 
