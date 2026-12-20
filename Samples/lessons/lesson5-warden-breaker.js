@@ -41,7 +41,7 @@
 //   - It sells all its loot, so it banks nothing. Set BANK_BEST = 1 (as in
 //     Lesson 3) to keep its most valuable item and bank it at the next
 //     Station: what does that do to the score, and to the depth?
-//   - Its runs mostly end with a flat battery on Depth 21-24. Watch one: where
+//   - Past The Foreman, half its runs end with a flat battery on Depth 21-27. Watch one: where
 //     does the energy go? (The results show it.)
 
 // Kept, not sold or banked: Battery Cells, and Repair Kits once monsters are about.

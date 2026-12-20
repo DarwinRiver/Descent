@@ -14,7 +14,7 @@ This folder has what you need to teach a unit with it:
 ## Who it's for
 - **Course:** an introductory programming course after a few weeks of Python (or JavaScript), or AP Computer Science Principles. Lesson 0 is a dozen lines of plain code (a function, `if`, `return`). Later lessons add the game's helper functions, `None`, `or` chains, lists, a dictionary and the odd `lambda`; the [primer](python-primer.md) covers them.
 - **Age:** about 13 and up. The text reads at around grade 6 to 8; the code is the hard part.
-- **Content:** robots fire Blasters at "monsters" (other programs, drawn as letters on a grid) and can be "destroyed". There's no blood or gore. Death ends the expedition: the score is what the robot banked plus how deep it got.
+- **Content:** robots fire Blasters at "monsters" (other programs, drawn as letters on a grid) and can be "destroyed". There's no blood or gore. Death ends the expedition: the score is what the robot banked plus how deep it got, plus a bonus for each Warden it got past.
 
 ## What students learn
 | Idea | Where |
@@ -35,11 +35,11 @@ The lessons are a ladder. Each one is the lesson before it plus one new skill, a
 | Lesson | New skill | Average depth (20 seeds) | What usually ends it |
 |---|---|---|---|
 | 0 First steps | explore, find the shaft, descend | 4.8 | battery flat around Depth 4–5: it never recharges |
-| 1 Recharger | charge at Stations (Depth 3, then every 5th level) | 8.8 | flat between the Stations on 5 and 10 |
+| 1 Recharger | charge at Stations (Depth 3, then every 5th level, and 21) | 8.8 | flat between the Stations on 5 and 10 |
 | 2 Outfitter | find, take and equip the Capacitor (Depth 5) | 13.5 | flat between the Stations on 10 and 15 |
 | 3 Trader | Shops: sell loot, buy and use Battery Cells | 15.7 | the first monsters, on Depth 16: it doesn't fight |
-| 4 Survivor | fight or flee; the combat cache on Depth 15 | 18.6 | The Foreman, the Warden on Depth 20 |
-| 5 Warden-breaker | Wardens, shields, Repair Kits | 19.7 | past the Foreman in 14 of 20 runs; then mostly stranded on Depth 21–24 |
+| 4 Survivor | fight or flee; the combat cache on Depth 15 | 18.8 | The Foreman, the Warden on Depth 20 |
+| 5 Warden-breaker | Wardens, shields, Repair Kits | 20.7 | past the Foreman in 14 of 20 runs; then stranded, or destroyed by Rust Hounds and turrets, on Depth 21–27 |
 
 The dungeon also teaches as it goes: each time a robot first reaches a depth with something new (Stations on 3, the Capacitor on 5, Shops on 9, the combat cache on 15, Rust Hounds on 19, the Foreman on 20, Water on 21…), it unlocks that part of the **Tutorials** page, which explains what is new, with code in the robot's own language. So each lesson unlocks the tutorial for the next gate. Tutorials unlock quietly: the arena's feed notes each one ("Unlocked a tutorial: …"), and the Tutorials page keeps every tutorial a student's robots have unlocked. The **Bestiary** works the same way: a monster's entry and its code appear once one of the student's robots has met it, or has reached the level above where it first lives (Depth 15 for Rust Mites and Sentry Turrets, Depth 19 for The Foreman), so students can read up on a monster before they meet it.
 
