@@ -20,9 +20,9 @@ Each lesson is the one before it plus one skill, and that skill gets it past one
 | 2 Outfitter | 13.5 | 15 | 1,907 | better on all 20 | 15 stranded (8 on Depth 14–15, 7 on Depth 9–10); 5 reach the monsters on Depth 16–18 and end Stuck behind one |
 | 3 Trader | 15.7 | 16 | 2,534 | better on 13, worse on 1, same on 6 | 15 Stuck: a monster blocked its way for 100 turns in a row (12 a Rust Mite, 3 a Sentry Turret), 14 of them on Depth 16–18; 5 stranded |
 | 4 Survivor | 18.6 | 20 | 3,616 | better on 16, worse on 1, same on 3 | 11 destroyed by The Foreman on Depth 20; 6 stranded; 3 by Sentry Turrets or a Rust Hound |
-| 5 Warden-breaker | 19.7 | 21.5 | 4,082 | better on 12, worse on 1, same on 7 | 12 stranded (8 of them on Depth 22–23, past the Foreman); 3 Rust Hounds, 2 The Foreman, 2 Sentry Turrets, 1 Leech Drone |
+| 5 Warden-breaker | 19.7 | 21.5 | 4,082 | better on 12, worse on 1, same on 7 | 12 stranded (8 of them on Depth 22–23, past the Foreman); 3 Rust Hounds, 3 Sentry Turrets, 1 The Foreman, 1 Leech Drone |
 
-On a few seeds the lessons end early whatever they do, because those levels take unusually long to explore: on `trial-5` and `trial-11` every lesson from 2 up ends on Depth 9, and on `trial-12` every lesson from 3 up ends on Depth 10. That's why some lessons are "the same" as the one before on a few seeds.
+On a few seeds the lessons end early whatever they do, because those levels take unusually long to explore: on `trial-5` and `trial-11` every lesson from 2 up ends on Depth 9, and on `trial-12` every lesson from 3 up ends on Depth 10. That's why some lessons are "the same" as the one before on a few seeds. For a class worksheet, use seeds where every lesson shows its step: see [Recommended class seeds](#recommended-class-seeds) at the end.
 
 For comparison, the sample robots on the same 20 seeds: Sneak Depth 14.9 with 898 banked (score 3,322), Delver 14.7 with 542 (2,854), Brawler 13.0 with 619 (2,592), Diver 12.7 with 356 (2,086), First Steps 13.8 with nothing banked (2,009).
 
@@ -110,7 +110,7 @@ For comparison, the sample robots on the same 20 seeds: Sneak Depth 14.9 with 89
 Context: the first Shop is on Depth 9, then one level in each stretch of five (Depth 12–14, 17–19…). Monsters arrive on Depth 16, and Lesson 3 doesn't fight, so most of its runs end there whatever the change: "Stuck", with a Rust Mite or a Sentry Turret in its way for 100 turns in a row.
 
 **"Buy 1 Battery Cell, or 6, instead of 3: how deep does it get, and how much does it bank?"**
-- Change: the `3` in Python `visit_shop(my, HANDY, ['Battery Cell'], 3)` (JavaScript `visitShop(myData, HANDY, ['Battery Cell'], 3)`).
+- Change: the `3` in Python `visit_shop(my, keep_list(my), ['Battery Cell'], 3)` (JavaScript `visitShop(myData, keepList(myData), ['Battery Cell'], 3)`).
 - 1 Battery Cell: Depth 15.8 against 15.7, score 2,581 against 2,534. Better on 5 seeds, worse on 1, the same on 14. **Mixed**, but it leans better.
 - 6 Battery Cells: Depth 15.7, score 2,547. Better on 4, worse on 2, the same on 14. **Mixed.** More of its runs end destroyed by Rust Mites and Sentry Turrets (9 runs) instead of Stuck (5).
 - It banks nothing either way.
@@ -139,19 +139,9 @@ Context: the first Shop is on Depth 9, then one level in each stretch of five (D
 - 6 runs strand far earlier than the lesson does (2 on Depth 3, 2 on Depth 5, 1 on 8, 1 on 9), weighed down by loot.
 - Why: loot picked up on ordinary levels reaches a Station before it reaches a Shop, and `bank_loot` sends it up there, so it's banked instead of sold. Banked loot counts in the score; credits don't. A good discussion: depth went down and the score went up, but only on 13 seeds. On the other 7, the early strandings cost more depth than the loot was worth (Depth 16 alone is worth 2,560). Which matters more, and why does the score formula say so?
 
-**"It sells all its loot, so it banks nothing: its score is depth alone. Keep its most valuable item (add it to the keep list) and bank it at the next Station: does the score go up, or does the weight cost depth?"**
-- Code (in step 3, instead of the plain `visit_shop` line), Python:
-  ```python
-  loot = [i for i in loot_items(my) if i.name not in HANDY]
-  loot.sort(key=lambda i: -i.stats.worth)
-  keep = HANDY + [loot[0].name] if loot else HANDY
-  trade = visit_shop(my, keep, ['Battery Cell'], 3)
-  ```
-  JavaScript:
-  ```js
-  const top = lootItems(myData).filter(i => !HANDY.includes(i.name)).sort((a, b) => b.stats.worth - a.stats.worth)[0];
-  const trade = visitShop(myData, top ? HANDY.concat([top.name]) : HANDY, ['Battery Cell'], 3);
-  ```
+**"It sells all its loot, so it banks nothing: its score is depth alone. Set BANK_BEST = 1: it keeps its most valuable item instead of selling it, and banks it at the next Station. Does the score go up, or does the weight cost depth? (Adding a name to HANDY won't do it: HANDY items are never sold, but never banked either.)"**
+- Change: Python `BANK_BEST = 1` (it's `0` in the lesson). JavaScript `const BANK_BEST = 1;`. `keep_list` then keeps its most valuable loot item out of the sale at each Shop, and `bank_loot` sends it up at the next Station.
+- Adding the item's name to `HANDY` doesn't work: `HANDY` items are kept for the robot's own use, so they are never sold, but `bank_loot` never sends them up either. A student who tries that banks nothing (a playtester did). Earlier versions of this TRY THIS said "add it to the keep list", which led there; `BANK_BEST` replaced it.
 - What happens: the score goes up, and the weight costs a little depth. Depth 15.4 against 15.7, banked 949, score 3,421 against 2,534. Better on 16 seeds, worse on 2, the same on 2.
 - Why: one item kept at each Shop is light, and `bank_loot` sends it up at the next Station. Loot is worth more the deeper it's found, and a Shop pays only half its worth in credits, so banking the best item is worth more to the score than the energy its credits would have bought.
 
@@ -175,7 +165,7 @@ Context: monsters arrive on Depth 16 (Rust Mites, Sentry Turrets), then Scavenge
 **"The Foreman guards the shaft on Depth 20. Read it in the Bestiary: why does this robot so often stop there?"** (a reading task)
 - It does: The Foreman ends 11 of the 20 runs.
 - What students should find in its program: armor 60 and a kinetic attack of 4 at range 1; when it's hit, it calls two Rust Mites (at most once every 80 ticks, up to 4 alive); it fights a robot within 5 steps of the shaft and otherwise goes back to its post.
-- Why Lesson 4 stops there (likely): the Foreman stands on the way to the shaft, so `headDown` walks right up to it. `defend` only shoots monsters it would beat, and fleeing only steps away, so the robot keeps coming back to the shaft and trading hits, and every shot brings more Rust Mites. Lesson 5 makes a plan instead: charge and repair at the Station first, then make for the shaft without stopping to fight. It's destroyed by The Foreman in only 2 of 20 runs.
+- Why Lesson 4 stops there (likely): the Foreman stands on the way to the shaft, so `headDown` walks right up to it. `defend` only shoots monsters it would beat, and fleeing only steps away, so the robot keeps coming back to the shaft and trading hits, and every shot brings more Rust Mites. Lesson 5 makes a plan instead: charge and repair at the Station first, then make for the shaft without stopping to fight. It's destroyed by The Foreman in only 1 of 20 runs.
 
 **Not in the TRY THIS (for teachers): no `look_around`.** Deleting step 3 (listening and looking around): Depth 18.4 against 18.6. Better on 2 seeds, worse on 5, the same on 13. **Mixed.**
 
@@ -187,32 +177,17 @@ Context: 16 of the 20 runs reach The Foreman on Depth 20 and 14 get past it. The
 
 **"Take the plan out (plan = None): it then treats The Foreman like any other monster. How often does The Foreman end the run now?"**
 - Change: Python `plan = None` instead of `plan = warden_plan(my)`. JavaScript `const plan = null;` instead of `const plan = wardenPlan(myData);`.
-- What happens: worse on some seeds, and never better. Depth 19.1 (median 20) against 19.7, score 3,851 against 4,082. Worse on 6 seeds, the same on 14. **Mixed** by this key's rule, but it can only lose. The Foreman ends 8 runs instead of 2.
+- What happens: worse on some seeds, and never better. Depth 19.1 (median 20) against 19.7, score 3,851 against 4,082. Worse on 6 seeds, the same on 14. **Mixed** by this key's rule, but it can only lose. The Foreman ends 8 runs instead of 1.
 - Why (likely): without the plan, nothing treats The Foreman as special. `danger` skips Wardens, so the robot doesn't keep away from it, and `defend` shoots it only when it would win. The plan's Repair Kit before facing it, its dash for the shaft without stopping, and its shot at a Warden standing on the shaft are gone. (It still charges at the Station first on a Warden level: that's step 2, before the plan.) On the seeds that never reach Depth 20, nothing changes.
 
 **"Buy 4 Battery Cells on every Shop level instead of 2 once monsters are about. Deeper, or slower and easier to catch?"**
-- Change: Python `trade = visit_shop(my, handy(my), ['Battery Cell'], 4 if monsters else 3)`. JavaScript `visitShop(myData, handy(myData), ['Battery Cell'], monsters ? 4 : 3)`.
-- What happens: worse, but **mixed**. Depth 19.2 (median 20) against 19.7, score 3,880 against 4,082. Better on 1 seed, worse on 6, the same on 13. The Foreman ends 4 runs instead of 2.
+- Change: Python `trade = visit_shop(my, keep_list(my), ['Battery Cell'], 4 if monsters else 3)`. JavaScript `visitShop(myData, keepList(myData), ['Battery Cell'], monsters ? 4 : 3)`.
+- What happens: worse, but **mixed**. Depth 19.2 (median 20) against 19.7, score 3,880 against 4,082. Better on 1 seed, worse on 6, the same on 13. The Foreman ends 4 runs instead of 1.
 - It never actually carries 4. "Up to 3" (`3 if monsters else 3`) plays exactly the same moves on all 20 seeds. Once monsters are about, the robot carries its Scanner, Capacitor, Blaster, Armor and Kinetic Shield, and with 3 Battery Cells that's 8 items, as many as it can carry; on some seeds it also runs out of credits first. So the edit really means "3 Battery Cells instead of 2", and the third cell takes the slot a Repair Kit would have had.
 - Why it's worse (likely): with no room left, it can't buy Repair Kits, and the plan's Repair Kit before facing The Foreman is gone. Each Battery Cell also weighs something, so every step costs a little more. A good discussion: `my.items` and its length show the carry limit; what would students drop to make room?
 
-**"It sells all its loot, so it banks nothing. Keep its most valuable item and send it up at the next Station (Lesson 3's TRY THIS): what does that do to the score?"**
-- Code (in step 4, instead of the two `visit_shop` lines), Python:
-  ```python
-  loot = [i for i in loot_items(my) if i.name not in handy(my)]
-  loot.sort(key=lambda i: -i.stats.worth)
-  keep = handy(my) + [loot[0].name] if loot else handy(my)
-  trade = visit_shop(my, keep, ['Battery Cell'], 2 if monsters else 3)
-  if not trade and monsters:
-      trade = visit_shop(my, keep, ['Repair Kit'], 2)
-  ```
-  JavaScript:
-  ```js
-  const top = lootItems(myData).filter(i => !handy(myData).includes(i.name)).sort((a, b) => b.stats.worth - a.stats.worth)[0];
-  const keep = top ? handy(myData).concat([top.name]) : handy(myData);
-  const trade = visitShop(myData, keep, ['Battery Cell'], monsters ? 2 : 3)
-      || (monsters ? visitShop(myData, keep, ['Repair Kit'], 2) : null);
-  ```
+**"It sells all its loot, so it banks nothing. Set BANK_BEST = 1 (as in Lesson 3) to keep its most valuable item and bank it at the next Station: what does that do to the score, and to the depth?"**
+- Change: Python `BANK_BEST = 1` (it's `0` in the lesson). JavaScript `const BANK_BEST = 1;`. As in Lesson 3, adding a name to the handy items doesn't bank it: those are never sold and never banked.
 - What happens: the score goes up a little on average, but it costs a lot of depth, and it's **mixed**. Depth 17.4 (median 19) against 19.7, banked 1,082 against 0, score 4,282 against 4,082. Better on 10 seeds, worse on 8, the same on 2.
 - How runs end: 14 stranded (8 of them on Depth 15–19, where the lesson got further), 3 Sentry Turrets, 1 Rust Hound, 1 The Foreman, 1 Stuck. Only 4 runs get past the Foreman, against 14.
 - Why (likely): the best item is usually a large share of what the Shop would have paid, so the robot has fewer credits for Battery Cells and Repair Kits, and it runs flat sooner. The kept item also takes one of the 8 carry slots until the next Station. In Lesson 3 the same idea cost only 0.2 levels because Lesson 3 stops at Depth 16 anyway; Lesson 5 needs those Battery Cells to get from 15 to 20 and past.
@@ -222,3 +197,50 @@ Context: 16 of the 20 runs reach The Foreman on Depth 20 and 14 get past it. The
 - The recap under each robot's map says "Energy went on: walking …, scanning …, waiting …" as percentages. Walking is usually most of it.
 - What students should find: past the Station on Depth 20, the next one is on 25. Depth 21–25 is the Flooded Vaults: Water takes twice as long to cross, depth pressure is about 1.6 there, and Leech Drones drain energy when they hit. The robot carries only 2 Battery Cells once monsters are about, and the Station on 20 gives one full charge at most (it holds one full battery, 8,500, for the robot, and repairs draw on it too).
 - Good follow-ups: carry more Battery Cells past Depth 20 (compare the "4 Battery Cells" item above: there's only room for 3, and weight has a cost too), or scan less.
+
+---
+
+## Recommended class seeds
+
+The worksheet asks for three seeds, and the seed matters: on some seeds the lessons end early whatever they do, so a student sees "the same" where the key says "better". These six seeds were picked from `class1` … `class80` (every lesson, and each TRY THIS change below, run on each) so that every step of the ladder shows:
+
+| Seed | L0 | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|---|
+| `class23` | 5 | 9 | 14 | 16 | 22 | 28 |
+| `class25` | 6 | 10 | 14 | 16 | 20 | 22 |
+| `class28` | 4 | 14 | 18 | 19 | 20 | 22 |
+| `class42` | 5 | 9 | 15 | 16 | 20 | 22 |
+| `class67` | 4 | 9 | 15 | 17 | 20 | 25 |
+| `class77` | 5 | 9 | 15 | 17 | 20 | 23 |
+
+(Depth reached by each unmodified lesson; the same robot on the same seed always plays the same way.)
+
+- **Every lesson gets deeper than the one before on all six.** Lesson 5 beats Lesson 4 by 2 to 6 levels; on trial-1 … trial-20 it beats it on only 12 of 20.
+- **The TRY THIS items the key calls clear show on all six** (depth, unless it says score):
+
+| Seed | L1 delete the Wait | L2 delete `gear_up` | L3 `BANK_BEST = 1`: score | L4 take out `defend` | L5 `plan = None` |
+|---|---|---|---|---|---|
+| `class23` | 9 → 5 | 14 → 8 | 2,560 → 4,315 | 22 → 16 | 28 → 20, The Foreman |
+| `class25` | 10 → 6 | 14 → 8 | 2,560 → 4,175 | 20 → 16 | 22 → 20, The Foreman |
+| `class28` | 14 → 5 | 18 → 9 | 3,610 → 4,776 | 20 → 19 | 22 → 20, The Foreman |
+| `class42` | 9 → 6 | 15 → 8 | 2,560 → 3,545 | 20 → 19 | 22 → 20, The Foreman |
+| `class67` | 9 → 5 | 15 → 8 | 2,890 → 3,258 | 20 → 17 | 25 → 20, The Foreman |
+| `class77` | 9 → 5 | 15 → 8 | 2,890 → 4,060 | 20 → 17 | 23 → 20, The Foreman |
+
+- Without the plan, The Foreman ends the run on all six; Lesson 5 itself never dies to it on these seeds.
+- **What still doesn't separate much.** Lesson 3 beats Lesson 2 by only one level on `class28` and `class42` (it stops at the first monsters on Depth 16–19 either way). Taking out `defend` costs only one level on `class28` and `class42` (it still loses: 20 → 19). `BANK_BEST = 1` raises the score on all six, but costs a level of depth on `class28` (19 → 18) and `class67` (17 → 16), so the "does the weight cost depth?" question has a real answer. Lesson 4 meets The Foreman's end on only 2 of the six (`class28`, `class77`); on the others it ends on Depth 20 or 22 another way (Rust Hounds, a flat battery), so for the Lesson 4 Bestiary task use `class28` or `class77`. The items the key calls **mixed** stay mixed: don't expect these seeds to settle them.
+- **For a three-seed worksheet**, `class23`, `class67` and `class77` show the biggest steps; add the others for more.
+
+**Seeds to avoid for comparing lessons** (each measured with the current lessons):
+
+| Seed | L0 | L1 | L2 | L3 | L4 | L5 | Why |
+|---|---|---|---|---|---|---|---|
+| `trial-5` | 4 | 7 | 9 | 9 | 9 | 9 | Lessons 2–5 all strand on Depth 9 |
+| `trial-11` | 5 | 8 | 9 | 9 | 9 | 9 | Lessons 2–5 all strand on Depth 9 |
+| `trial-12` | 5 | 9 | 16 | 10 | 10 | 10 | Lessons 3–5 strand on Depth 10, shallower than Lesson 2 |
+| `maya1` | 4 | 8 | 9 | 9 | 9 | 9 | Lessons 2–5 all strand on Depth 9 |
+| `period3` | 5 | 9 | 10 | 16 | 16 | 16 | Lessons 3–5 all end on Depth 16 (Lessons 4 and 5 destroyed by a Sentry Turret) |
+
+Those levels take unusually long to explore (or hold a turret in an awkward place), so the battery or the first monster decides the run whatever the code does. They are fine for the project and the competition, where robots differ more than the lessons do; just don't use them to show that a lesson helps. Among `class1` … `class80`, `class7`, `class17`, `class19` and `class24` are duds of the same kind (Lessons 3–5, or 2–5, end on the same depth, 8 to 10).
+
+**Lesson 5 against Lesson 4 is the pair to watch.** Lesson 5's plan only matters where Lesson 4 meets trouble at The Foreman, and on many seeds it doesn't: Lesson 4 gets past the Foreman on its own, or something else ends both on the same level. On a playtester's seeds `period1` … `period8`, Lesson 5 went deeper than Lesson 4 only on `period1` (26 against 25). On the other seven both ended on the same depth, the same way: a Sentry Turret on Depth 16 (`period3`), The Foreman on Depth 20 (`period2`, `period8`: there the plan doesn't save it), a flat battery on Depth 20 (`period6`), or a Sentry Turret, Rust Hound or Leech Drone on Depth 21 (`period4`, `period5`, `period7`). That's why the six seeds above were chosen for this pair in particular.
