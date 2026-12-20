@@ -9,7 +9,7 @@ Descent builds on the engine, rules and robot API of [Advolition](https://github
 
 ## Playing
 
-Play it at https://ludocia.github.io/Descent/, or open `index.html` from a local web server (`python3 -m http.server` in this folder, then http://localhost:8000). The page loads the sample robots with `fetch`, so opening the file directly won't load them.
+Play it at https://darwinriver.github.io/Descent/, or open `index.html` from a local web server (`python3 -m http.server` in this folder, then http://localhost:8000). The page loads the sample robots with `fetch`, so opening the file directly won't load them.
 
 The header links the four pages: the **Workshop**, the **Tutorials** (a gold dot on the link means a new one has unlocked), the **Bestiary** and the **Reference** (its code switches between Python and JavaScript).
 
