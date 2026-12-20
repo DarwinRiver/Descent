@@ -20,13 +20,13 @@
   </header>
 
   <main>
-    <!-- The workshop: robots and the seed -->
+    <!-- The workshop: robots and the dungeon (the seed) -->
     <section id="setup">
       <div id="slots"></div>
       <div class="row launch-row">
         <button id="add-robot">Add robot</button>
-        <label for="seed">Seed</label>
-        <input id="seed" type="text" spellcheck="false" autocomplete="off" placeholder="random" title="The same seed always makes the same dungeon. Leave it empty for a new one.">
+        <label for="seed">Dungeon</label>
+        <span class="dungeon-box"><input id="seed" type="text" spellcheck="false" autocomplete="off" placeholder="random" title="The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter. Leave it empty for a new one."><button id="dice" type="button" class="dice" title="A new random dungeon name" aria-label="A new random dungeon name"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="8" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="8" cy="16" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/></svg></button></span>
         <label class="check" title="Off: each robot goes down its own copy of the dungeon, so the robots are compared fairly. On: they go down one dungeon together, on one clock, competing for its loot."><input id="together" type="checkbox"> Share one dungeon</label>
         <button id="launch" class="primary big">Launch</button>
         <span id="launch-status" class="muted"></span>
@@ -48,7 +48,7 @@
         <label><input id="show-labels" type="checkbox" checked> Show labels</label>
         <button id="stop" class="danger">Stop</button>
         <button id="back">Back to the workshop</button>
-        <span class="seed-label">Seed <strong id="arena-seed"></strong></span>
+        <span class="seed-label">Dungeon <strong id="arena-seed"></strong></span>
         <button id="copy-link">Copy link</button>
         <span id="tick" class="muted"></span>
       </div>

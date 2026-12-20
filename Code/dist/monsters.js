@@ -369,6 +369,8 @@ function mFleeFrom(my, pos) {
 function mCanShoot(my, target) {
     return my.stats.range > 0 && mDistance(my.pos, target) <= my.stats.range + 0.5 && clearLine(my.tileMap, my.tiles, my.pos, target);
 }
+/** True if nothing blocks the straight line between a and b (whatever the range). */
+function mInSight(my, a, b) { return clearLine(my.tileMap, my.tiles, a, b); }
 /** Monsters of its own kind that it can see. */
 function mFriends(my) { return my.friends; }
 /** True if nothing blocks the straight line between a and b (either way round, as shots do). */
@@ -398,8 +400,8 @@ function compassDirection(from, to) {
 }
 // The names monster programs use (Move, Attack, here, goTo, ...), and their values.
 const MONSTER_API_NAMES = ['Vector', 'Move', 'Attack', 'Wait', 'Take', 'Drop', 'Say', 'Ability', 'Scan',
-    'here', 'samePlace', 'distance', 'seenRobot', 'loudestNoise', 'canWalk', 'findPath', 'goTo', 'wander', 'fleeFrom', 'canShoot', 'friends'];
+    'here', 'samePlace', 'distance', 'seenRobot', 'loudestNoise', 'canWalk', 'findPath', 'goTo', 'wander', 'fleeFrom', 'canShoot', 'inSight', 'friends'];
 function MONSTER_API_VALUES() {
     return [Vector, Move, Attack, Wait, Take, Drop, Say, Ability, Scan,
-        mHere, mSamePlace, mDistance, mSeenRobot, mLoudestNoise, mCanWalk, mFindPath, mGoTo, mWander, mFleeFrom, mCanShoot, mFriends];
+        mHere, mSamePlace, mDistance, mSeenRobot, mLoudestNoise, mCanWalk, mFindPath, mGoTo, mWander, mFleeFrom, mCanShoot, mInSight, mFriends];
 }

@@ -68,13 +68,6 @@ def handy(my):
 BANK_BEST = 0       # how many of its most valuable loot items to keep from the Shop, to bank at the next Station
 
 
-def keep_list(my):
-    """What not to sell: handy items, and its BANK_BEST most valuable loot items."""
-    loot = [i for i in loot_items(my) if i.name not in handy(my)]
-    loot.sort(key=lambda i: -i.stats.worth)
-    return handy(my) + [i.name for i in loot[:BANK_BEST]]
-
-
 def wanted_shield(my):
     """The shield it wants on: the one for this level's Warden; otherwise the
     one that blocks the most of what the monsters it has seen lately hit with."""
@@ -192,8 +185,8 @@ def warden_plan(my):
 
 def run(my):
     # 1. Gear and shields, devices when needed, banking at Stations.
-    action = (gear_up(my) or fetch_gear(my) or swap_shield(my)
-              or use_when_needed(my) or bank_loot(my))
+    action = (gear_up(my) or bank_loot(my) or fetch_gear(my)
+              or swap_shield(my) or use_when_needed(my))
     if action:
         return action
 
@@ -234,9 +227,9 @@ def run(my):
         # Battery Cells (fewer once monsters are about: weight slows it),
         # then Repair Kits.
         monsters = my.depth >= my.rules.monstersFrom
-        trade = visit_shop(my, keep_list(my), ['Battery Cell'], 2 if monsters else 3)
+        trade = visit_shop(my, handy(my), ['Battery Cell'], 2 if monsters else 3, BANK_BEST)
         if not trade and monsters:
-            trade = visit_shop(my, keep_list(my), ['Repair Kit'], 2)
+            trade = visit_shop(my, handy(my), ['Repair Kit'], 2, BANK_BEST)
         if trade:
             return trade
         take = pick_up_here(my)

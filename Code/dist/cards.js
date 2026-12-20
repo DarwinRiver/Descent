@@ -636,9 +636,9 @@ var Cards;
             }
         }
     }
-    /** The record line: "Depth 14 · 3,120 banked · score 5,400 · seed ember-falls (calm)". */
+    /** The record line: "Depth 14 · 3,120 banked · score 5,400 · Sunken Copper Crypt (calm)". */
     function recordText(r) {
-        return `Depth ${r.depth} · ${r.banked.toLocaleString()} banked · score ${r.score.toLocaleString()} · seed ${r.seed}${r.calm ? ' (calm)' : ''}`;
+        return `Depth ${r.depth} · ${r.banked.toLocaleString()} banked · score ${r.score.toLocaleString()} · ${r.seed}${r.calm ? ' (calm)' : ''}`;
     }
     Cards.recordText = recordText;
     async function draw(canvas, code, options = {}) {

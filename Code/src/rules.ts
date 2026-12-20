@@ -107,7 +107,7 @@ const DescentRules = {
     broodEvery: 300, broodMax: 6,
     lairRadius: 4,              // a Warden guards the tiles within this many steps of the Drop Shaft
     firstWardenDepth: 20,       // the first Warden guards this Station level (none on the Stations above it)
-    wardenCoreWorth: 150,       // a Warden Core is worth this × the band
+    wardenCoreWorth: 500,       // a Warden Core is worth this × the band
     callMax: 4,                 // the Foreman calls Rust Mites, up to this many at once
     flareDamage: 5,             // Crucible's heat, thermal, per flare
 };

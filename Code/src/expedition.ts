@@ -161,6 +161,7 @@ class Expedition {
     energy: number;
     vault: Item[] = [];
     stationVisited = false;   // stood on this level's Station yet
+    deepestStation = 0;       // the deepest Station it has stood on
     stationUsed = 0;          // charge this robot has drawn from this level's Station, repairs included
     cacheTaken = new Map<string, Item>();   // in a shared dungeon: the copy of each supply-cache item this robot took (depth:name)
     credits = 0;              // from selling at Shops, to spend at Shops (not part of the score)
@@ -171,7 +172,8 @@ class Expedition {
     itemMap: Item[][][] = [];
     scanTime: number[][] = [];
     lastScanPos: Vector | null = null;
-    lastScanTime: number | null = null;   // game time of the last scan on this level
+    lastScanTime: number | null = null;
+    lastError = '';                     // the last turn's program error, so a repeat isn't logged again   // game time of the last scan on this level
 
     // What the robot knows of the monsters (and other robots) on the current level.
     knownMonsters = new Map<number, any>();
@@ -245,10 +247,10 @@ class Expedition {
     get gameTime() { return this.rules.duration - this.time; }
     get deepest() { return this.depth; }
     get wealth() { return this.vault.reduce((sum, item) => sum + item.stats.worth, 0); }
-    /** Warden levels this robot has got below (Depths 20, 25, 30 ...). */
+    /** Warden levels (Depths 20, 25, 30 ...) above the deepest Station this robot has stood on. */
     get wardensPassed() {
-        const r = this.rules;
-        return this.deepest <= r.firstWardenDepth ? 0 : Math.floor((this.deepest - 1 - r.firstWardenDepth) / r.stationEvery) + 1;
+        const r = this.rules, d = this.deepestStation;
+        return d <= r.firstWardenDepth ? 0 : Math.floor((d - 1 - r.firstWardenDepth) / r.stationEvery) + 1;
     }
     get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest + this.rules.wardenBonus * this.wardensPassed; }
     get carriedWorth() { return this.items.filter(i => !i.isEquipped).reduce((sum, i) => sum + i.stats.worth, 0); }
@@ -383,6 +385,7 @@ class Expedition {
         this.noticeFinds();
         if (this.level.station && this.pos.isEqualTo(this.level.station)) {
             this.stationVisited = true;
+            this.deepestStation = Math.max(this.deepestStation, this.depth);
             // A Station identifies every Unknown Device the robot carries.
             for (const item of this.items) if (item.hidden) { identify(item); this.addLog(`The Station identifies an Unknown Device: ${this.describe(item)}`); }
         }
@@ -502,10 +505,13 @@ class Expedition {
         if (decision.error !== undefined) {
             this.errors++;
             if (!this.firstError) this.firstError = decision.error;
-            this.addLog(`Program error: ${decision.error}`);
+            // The same error turn after turn is logged once.
+            if (decision.error !== this.lastError) this.addLog(`Program error: ${decision.error}`);
+            this.lastError = decision.error;
             this.fail('error', decision.error, false);
             return;
         }
+        this.lastError = '';
         this.carryOut(decision.action);
     }
 
@@ -1641,7 +1647,7 @@ class Expedition {
         else if (this.ended?.reason === 'destroyed' && !this.stats().attack.some(a => a > 0)) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it had no weapon equipped. ${this.items.length >= this.stats().maxCarry ? `It carried ${this.items.length} items, as many as it can, so it had no room to take the Blaster, Armor and Kinetic Shield from the supply cache on Depth ${this.rules.gearCacheDepth}: carry less (fewer Battery Cells?) until it has them.` : `Its Blaster, Armor and Kinetic Shield wait in the supply cache on Depth ${this.rules.gearCacheDepth}, in the Landing's room: put gearUp(myData) || fetchGear(myData) first in run, so it takes and equips them before monsters arrive on Depth ${this.rules.monstersFrom}.`}`;
         else if (this.ended?.reason === 'destroyed' && trapKill) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} finished it off. Traps are hidden until found: a Sensor's scans find them (myData.traps), and goTo walks around the ones you know. Repair Kits keep armor up between Stations: useWhenNeeded(myData) uses one at half armor.`;
         else if (this.ended?.reason === 'destroyed' && scansHere === 0) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it, and it never scanned, so it never saw it coming. Scan now and then: myData.monsters then lists the monsters it has seen, and threat(myData, monster) says whether it would win a fight.`;
-        else if (this.ended?.reason === 'destroyed' && !this.items.some(i => i.isEquipped && i.name === 'Armor')) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. gearUp(myData) equips it.`;
+        else if (this.ended?.reason === 'destroyed' && !this.items.some(i => i.isEquipped && i.name === 'Armor')) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it with no Armor equipped: without armor, the first hit that gets through is the last. ${this.items.some(i => i.name === 'Armor') ? 'It carried Armor: gearUp(myData) equips it.' : `It never took the Armor from the supply cache on Depth ${this.rules.gearCacheDepth}: fetchGear(myData) fetches it, if the robot has room to carry it${this.items.length >= this.stats().maxCarry ? ' (its bag was full)' : ''}.`}`;
         else if (this.ended?.reason === 'destroyed' && !this.used['Repair Kit'] && this.items.some(i => i.name === 'Repair Kit')) tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it while it carried a Repair Kit it never used. Keep them rather than banking them, and use one when armor runs low: useWhenNeeded(myData) does it at half armor. Read the ${this.killer}'s program in the Bestiary too: how does it hunt?`;
         else if (this.ended?.reason === 'destroyed') tip = `${this.killerA[0].toUpperCase() + this.killerA.slice(1)} destroyed it. Read its program in the Bestiary: how does it hunt? Then fight only what threat(myData, monster) says you can beat, and keep away from the rest: flee(myData, monster) steps away, and goTo walks around monsters it has seen.`;
         else if ((this.ended?.reason === 'stranded' || this.ended?.reason === 'stuck') && this.bumpStreak >= 50) {
@@ -1655,7 +1661,7 @@ class Expedition {
         else if (this.ended?.reason === 'stranded' && thorough) tip = 'It ran flat after exploring the last levels thoroughly. Exploring costs energy: once it knows where the Drop Shaft is, does it need to see the rest of the level?';
         else if (this.wealth === 0 && this.depth > stationDepthFrom(1)) tip = 'It passed a Station but banked nothing, so its score is depth alone. Loot only counts once it\'s banked: on a Station, new Send(name) sends a carried item up to base (in Lesson 3 and 5, set BANK_BEST).';
         else if (this.ended?.reason === 'stranded') tip = `Depth pressure ends every expedition: on Depth ${this.depth}, each action costs ${this.drain.toFixed(1)}× as much energy as on Depth 1. To get deeper, carry less bulk and reach each Station with energy to spare.`;
-        else tip = 'Try another seed, or race this robot against an earlier version of itself.';
+        else tip = 'Try another dungeon, or race this robot against an earlier version of itself.';
         return { lines, tip };
     }
 }

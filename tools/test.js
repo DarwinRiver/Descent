@@ -227,13 +227,15 @@ async function check(name, fn) {
         assert.strictEqual(e.score, e.wealth + R.depthScore * 25);
     });
 
-    await check('each Warden level a robot gets below adds the Warden bonus', async () => {
+    await check('each Warden with a Station below it that the robot reached adds the Warden bonus', async () => {
         const e = new Expedition('t', 'wardens', localBot(game, 'function run(d){ return new Wait(1); }', 1));
-        const at = d => { e.depth = d; return [e.wardensPassed, e.score - e.wealth - R.depthScore * d * d]; };
-        assert.deepStrictEqual(at(20), [0, 0]);
-        assert.deepStrictEqual(at(21), [1, R.wardenBonus]);
-        assert.deepStrictEqual(at(25), [1, R.wardenBonus]);
-        assert.deepStrictEqual(at(26), [2, 2 * R.wardenBonus]);
+        // A Warden counts once the robot has stood on a Station below it.
+        const at = (d, s) => { e.depth = d; e.deepestStation = s; return [e.wardensPassed, e.score - e.wealth - R.depthScore * d * d]; };
+        assert.deepStrictEqual(at(20, 20), [0, 0]);
+        assert.deepStrictEqual(at(21, 20), [0, 0], 'arriving on 21 is not enough');
+        assert.deepStrictEqual(at(21, 21), [1, R.wardenBonus]);
+        assert.deepStrictEqual(at(26, 25), [1, R.wardenBonus]);
+        assert.deepStrictEqual(at(30, 30), [2, 2 * R.wardenBonus]);
         assert.ok(game.get('isStationDepth')(21), 'a Station just past The Foreman');
     });
 
@@ -739,6 +741,23 @@ async function check(name, fn) {
         const script = 'import json, sys\nbad = []\nfor s in json.load(sys.stdin):\n    body = "\\n".join("    " + line for line in s["code"].split("\\n"))\n    try:\n        compile("def f(my, item, m, boss, nxt, x, y):\\n" + body, s["id"], "exec")\n    except SyntaxError as e:\n        bad.append(s["id"] + ": " + str(e))\nprint(json.dumps(bad))';
         const out = require('child_process').execFileSync('python3', ['-c', script], { input: JSON.stringify(py) }).toString();
         assert.deepStrictEqual(JSON.parse(out), []);
+    });
+
+    await check('a dungeon name ignores case, spaces and punctuation, and replays exactly', async () => {
+        const seedKey = game.get('seedKey'), hashSeed = game.get('hashSeed'), randomSeedText = game.get('randomSeedText');
+        assert.strictEqual(seedKey('Sunken Copper-Crypt!'), 'sunkencoppercrypt');
+        assert.strictEqual(hashSeed('Sunken Copper Crypt'), hashSeed('sunken_copper.crypt'));
+        assert.notStrictEqual(hashSeed('Sunken Copper Crypt'), hashSeed('Sunken Copper Forge'));
+        assert.ok(/^[A-Z][a-z]+ [A-Z][a-z]+ [A-Z][a-z]+$/.test(randomSeedText()));
+        // The same robot (one that uses Math.random) in the same dungeon does exactly the same.
+        const code = 'function run(d) { if (Math.random() < 0.3) return new Wait(1 + Math.floor(Math.random() * 5)); return d.shaft ? headDown(d) : explore(d); }';
+        const runs = [];
+        for (const name of ['Sunken Copper Crypt', 'sunken  copper crypt!', 'Sunken Copper Crypt'])
+            runs.push(await runExpedition(game, code, name, 'r'));
+        for (const e of runs.slice(1)) {
+            assert.deepStrictEqual([e.depth, e.time, e.energy, e.score], [runs[0].depth, runs[0].time, runs[0].energy, runs[0].score]);
+            assert.deepStrictEqual(e.log.map(l => l.text), runs[0].log.map(l => l.text));
+        }
     });
 
     await check('a solo expedition plays exactly as before: its own World, one robot', async () => {

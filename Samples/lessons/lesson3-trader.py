@@ -25,14 +25,15 @@
 # New helpers:
 #   pick_up_here(my)                 the best item on this tile
 #   best_item(my, max_steps=15)      the best loot it knows, close by
-#   visit_shop(my, keep, wants, up_to)  sells loot (except keep), buys up to
-#                                    up_to of each of wants
+#   visit_shop(my, keep, wants, up_to, keep_best)  sells loot (except keep,
+#                                    and its keep_best most valuable items),
+#                                    buys up to up_to of each of wants
 #   use_when_needed(my)              uses a Battery Cell when it's low
 #   loot_items(my)                   carried items that aren't equipped
 #
 # TRY THIS
-#   - Buy 1 Battery Cell, or 6, instead of 3: how deep does it get, and
-#     how much does it bank?
+#   - Buy no Battery Cells (change the 3 to 0): how much shallower does it
+#     end? Then try 6.
 #   - Collect on every level, not only Shop levels. Deeper, or flat sooner?
 #   - It sells all its loot, so it banks nothing: its score is depth alone.
 #     Set BANK_BEST = 1: it keeps its most valuable item instead of selling
@@ -46,13 +47,6 @@ HANDY = ['Battery Cell']      # kept for the robot's own use: never sold or bank
 BANK_BEST = 0                 # how many of its most valuable loot items to keep from the Shop, to bank at the next Station
 
 
-def keep_list(my):
-    """What not to sell: HANDY, and its BANK_BEST most valuable loot items."""
-    loot = [i for i in loot_items(my) if i.name not in HANDY]
-    loot.sort(key=lambda i: -i.stats.worth)
-    return HANDY + [i.name for i in loot[:BANK_BEST]]
-
-
 def bank_loot(my):
     """On a Station: sends its loot up to base, best first, keeping HANDY items."""
     if not on_station(my):
@@ -64,7 +58,7 @@ def bank_loot(my):
 
 def run(my):
     # 1. Gear (Lesson 2), Battery Cells when low, banking at Stations.
-    action = gear_up(my) or fetch_gear(my) or use_when_needed(my) or bank_loot(my)
+    action = gear_up(my) or bank_loot(my) or fetch_gear(my) or use_when_needed(my)
     if action:
         return action
 
@@ -76,7 +70,7 @@ def run(my):
     if my.hasShop:
         if my.shop is None:
             return explore(my)
-        trade = visit_shop(my, keep_list(my), ['Battery Cell'], 3)
+        trade = visit_shop(my, HANDY, ['Battery Cell'], 3, BANK_BEST)
         if trade:
             return trade
         take = pick_up_here(my)

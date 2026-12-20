@@ -59,7 +59,7 @@ __all__ = [
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
     # shops
-    'sell_loot', 'shop_pick', 'visit_shop',
+    'for_sale', 'sell_loot', 'shop_pick', 'visit_shop',
     'go_to', 'look_around', 'defend', 'flee', 'fetch_gear', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
     'INFINITY', 'to_py',
 ]
@@ -837,9 +837,16 @@ def _names(names):
     return js.Array.of(*[_name(n) for n in (names or [])])
 
 
-def sell_loot(my, keep=()):
-    """On a Shop: sell the most valuable unequipped item whose name isn't in keep, or None."""
-    return _call('sell_loot', js.sellLoot, my, _names(keep))
+def for_sale(my, keep=(), keep_best=0):
+    """The loot it would sell: unequipped items whose names aren't in keep, most valuable first,
+    leaving out the keep_best most valuable of them."""
+    return _call('for_sale', js.forSale, my, _names(keep), keep_best)
+
+
+def sell_loot(my, keep=(), keep_best=0):
+    """On a Shop: sell the most valuable unequipped item whose name isn't in keep, keeping its
+    keep_best most valuable loot items unsold; or None."""
+    return _call('sell_loot', js.sellLoot, my, _names(keep), keep_best)
 
 
 def shop_pick(my, wants, up_to=2, credits=None):
@@ -849,10 +856,11 @@ def shop_pick(my, wants, up_to=2, credits=None):
     return _call('shop_pick', js.shopPick, my, _names(wants), up_to, credits)
 
 
-def visit_shop(my, keep=(), wants=('Repair Kit', 'Battery Cell'), up_to=2):
-    """Trade at this level's Shop: go there if it's worth it and affordable, sell loot (except keep),
-    then buy from wants (up to up_to of each). None when there's nothing worth doing here."""
-    return _call('visit_shop', js.visitShop, my, _names(keep), _names(wants), up_to)
+def visit_shop(my, keep=(), wants=('Repair Kit', 'Battery Cell'), up_to=2, keep_best=0):
+    """Trade at this level's Shop: go there if it's worth it and affordable, sell loot (except keep,
+    and its keep_best most valuable loot items), then buy from wants (up to up_to of each).
+    None when there's nothing worth doing here."""
+    return _call('visit_shop', js.visitShop, my, _names(keep), _names(wants), up_to, keep_best)
 
 
 def open_vault(my):

@@ -50,12 +50,6 @@ function handy(myData) {
 }
 // How many of its most valuable loot items to keep from the Shop, to bank at the next Station.
 const BANK_BEST = 0;
-// What not to sell: handy items, and its BANK_BEST most valuable loot items.
-function keepList(myData) {
-    const loot = lootItems(myData).filter(i => !handy(myData).includes(i.name))
-        .sort((a, b) => b.stats.worth - a.stats.worth);
-    return handy(myData).concat(loot.slice(0, BANK_BEST).map(i => i.name));
-}
 const SHIELDS = ['Kinetic Shield', 'Thermal Shield', 'EM Shield'];
 const WIN_MARGIN = 1.5, READY_ARMOR = 1;
 const SHIELD_FOR = {
@@ -162,7 +156,7 @@ function wardenPlan(myData) {
 
 function run(myData) {
     // 1. Gear and shields, devices when needed, banking at Stations.
-    const action = gearUp(myData) || fetchGear(myData) || swapShield(myData) || useWhenNeeded(myData) || bankLoot(myData);
+    const action = gearUp(myData) || bankLoot(myData) || fetchGear(myData) || swapShield(myData) || useWhenNeeded(myData);
     if (action) return action;
     // 2. Wardens: on their level, the Station comes first; then the plan.
     if (myData.wardens.length > 0) {
@@ -194,8 +188,8 @@ function run(myData) {
         // Battery Cells (fewer once monsters are about: weight slows it),
         // then Repair Kits.
         const monsters = myData.depth >= myData.rules.monstersFrom;
-        const trade = visitShop(myData, keepList(myData), ['Battery Cell'], monsters ? 2 : 3)
-            || (monsters ? visitShop(myData, keepList(myData), ['Repair Kit'], 2) : null);
+        const trade = visitShop(myData, handy(myData), ['Battery Cell'], monsters ? 2 : 3, BANK_BEST)
+            || (monsters ? visitShop(myData, handy(myData), ['Repair Kit'], 2, BANK_BEST) : null);
         if (trade) return trade;
         const take = pickUpHere(myData);
         if (take) return take;

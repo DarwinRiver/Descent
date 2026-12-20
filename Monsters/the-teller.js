@@ -12,7 +12,8 @@
 //   Shaft. Its EM bolts drain 200 energy a hit, and do double damage to a
 //   robot standing in Water (unless it has an Insulated Hull). It fires in
 //   volleys of 3, then stops to count what it took: read its code to time a
-//   dash. It never leaves its vault.
+//   dash. It never leaves its vault, and shot from beyond its own range, it
+//   ducks out of the shooter's line of fire.
 //
 // It shoots from where it is; it only moves to keep the robot in range.
 // After every 3 bolts it counts for COUNT turns (bulk 7: a turn every 8
@@ -23,6 +24,14 @@ const COUNT = 4;
 
 function run(my) {
     const m = my.memory;
+    // Shot from out of its reach: step out of the line of fire if it can.
+    if (my.lastHit && my.lastHit.time - my.time < 30 && !canShoot(my, my.lastHit.from)) {
+        const h = here(my);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const p = new Vector(h.x + dx, h.y + dy);
+            if ((dx || dy) && canWalk(my, p.x, p.y) && distance(p, my.shaft) <= 4 && !inSight(my, p, my.lastHit.from)) return new Move(p);
+        }
+    }
     if (m.counting > 0) { m.counting--; return new Wait(8); }
     const robot = seenRobot(my);
     if (robot && canShoot(my, robot.pos)) {

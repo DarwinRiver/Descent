@@ -1,13 +1,19 @@
 "use strict";
 /**
- * Seeds. A seed is any text (a word, a phrase or a number). The same seed
- * always makes the same dungeon. Each level is made from the seed and its
+ * Seeds. A seed is any text (a word, a phrase or a number): the dungeon's
+ * name in the workshop. The same seed always makes the same dungeon, and the
+ * same robot in it always does the same: levels, monsters and the robot's own
+ * Math.random all come from it. Each level is made from the seed and its
  * depth alone, so it doesn't depend on what the robot did before.
  */
-/** Turns seed text into a 32-bit number (FNV-1a, then mixed). */
+/** The part of a seed that counts: letters and digits, in lower case ("Ember Falls!" is "emberfalls"). */
+function seedKey(text) {
+    return String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+}
+/** Turns seed text into a 32-bit number (FNV-1a, then mixed). Case, spaces and punctuation don't matter. */
 function hashSeed(text) {
     let h = 0x811c9dc5;
-    const s = String(text).trim().toLowerCase();
+    const s = seedKey(text);
     for (let i = 0; i < s.length; i++) {
         h ^= s.charCodeAt(i);
         h = Math.imul(h, 0x01000193) >>> 0;
@@ -26,15 +32,20 @@ function mix32(h) {
 function levelSeed(seed, depth, attempt = 0) {
     return mix32((seed ^ Math.imul(depth + 1, 0x9e3779b1) ^ Math.imul(attempt + 1, 0x85ebca77)) >>> 0) || 1;
 }
-const SEED_WORDS_A = ['ember', 'iron', 'hollow', 'silent', 'copper', 'sunken', 'molten', 'broken', 'deep', 'pale',
-    'rusted', 'crystal', 'shadow', 'amber', 'frozen', 'hidden', 'ancient', 'twisted', 'glowing', 'lost'];
-const SEED_WORDS_B = ['falls', 'vault', 'mine', 'forge', 'crypt', 'well', 'gate', 'spire', 'pit', 'hall',
-    'tunnel', 'shaft', 'cavern', 'warren', 'reach', 'hold', 'depths', 'works', 'core', 'maze'];
-/** A new random seed, easy to read out and type: such as "ember-falls-417". */
+// Dungeon names: an adjective, a thing and a place, such as "Sunken Copper Crypt".
+const SEED_WORDS_A = ['Silent', 'Sunken', 'Molten', 'Broken', 'Hollow', 'Rusted', 'Frozen', 'Hidden', 'Ancient', 'Twisted',
+    'Glowing', 'Lost', 'Crooked', 'Whispering', 'Shattered', 'Forgotten', 'Burning', 'Drowned', 'Endless', 'Haunted',
+    'Gilded', 'Smoking', 'Restless', 'Crumbling', 'Humming', 'Echoing', 'Bitter', 'Silver', 'Black', 'Grinning'];
+const SEED_WORDS_B = ['Copper', 'Iron', 'Ember', 'Crystal', 'Shadow', 'Amber', 'Clockwork', 'Granite', 'Cobalt', 'Bone',
+    'Lantern', 'Gear', 'Spider', 'Dragon', 'Moth', 'Raven', 'Serpent', 'Engine', 'Mirror', 'Thunder',
+    'Salt', 'Ash', 'Velvet', 'Quartz', 'Ghost', 'Beetle', 'Owl', 'Wolf', 'Signal', 'Static'];
+const SEED_WORDS_C = ['Crypt', 'Forge', 'Mine', 'Vault', 'Halls', 'Warren', 'Spire', 'Depths', 'Works', 'Maze',
+    'Caverns', 'Pits', 'Tunnels', 'Hold', 'Keep', 'Labyrinth', 'Catacombs', 'Foundry', 'Mines', 'Abyss',
+    'Sewers', 'Grotto', 'Archive', 'Barrows', 'Shafts', 'Reach', 'Undercroft', 'Workings', 'Galleries', 'Hollows'];
+/** A new random dungeon name, easy to say and remember: such as "Sunken Copper Crypt" (27,000 of them). */
 function randomSeedText(random = Math.random) {
-    const a = SEED_WORDS_A[Math.floor(random() * SEED_WORDS_A.length)];
-    const b = SEED_WORDS_B[Math.floor(random() * SEED_WORDS_B.length)];
-    return `${a}-${b}-${100 + Math.floor(random() * 900)}`;
+    const pick = (words) => words[Math.floor(random() * words.length)];
+    return `${pick(SEED_WORDS_A)} ${pick(SEED_WORDS_B)} ${pick(SEED_WORDS_C)}`;
 }
 /** A short hash of a program's text, to tell versions apart. */
 function codeHash(code) {

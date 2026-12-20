@@ -305,8 +305,9 @@ async function launch() {
     const typed = $('seed').value.trim();
     seedText = typed || randomSeedText();
     const url = new URL(location.href);
-    url.searchParams.set('seed', seedText);
-    for (const old of ['dungeon', 'mode', 'rivals'])
+    url.searchParams.delete('seed');
+    url.searchParams.set('dungeon', seedText);
+    for (const old of ['mode', 'rivals'])
         url.searchParams.delete(old);
     const share = $('together').checked;
     if (share)
@@ -535,10 +536,10 @@ function showResults() {
     const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
     const headline = runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
     const how = runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
-    box.innerHTML = `<h3>${headline} on seed <code>${escapeHTML(seedText)}</code></h3>${how ? `<p class="muted">${how}</p>` : ''}
+    box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
         ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(isPython(r.code) ? pythonize(r.expedition.ended.text) : r.expedition.ended.text)}</td></tr>`).join('')}</table>
-        <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
+        <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => { $('seed').value = seedText; launch(); });
     $('again-new').addEventListener('click', () => { $('seed').value = ''; launch(); });
@@ -565,9 +566,10 @@ const monstersReady = loadMonsters();
 async function start() {
     markNewTutorials();
     const params = new URL(location.href).searchParams;
-    const fromURL = params.get('seed');
+    const fromURL = params.get('dungeon') || params.get('seed');
     if (fromURL)
         $('seed').value = fromURL;
+    $('dice').addEventListener('click', () => { $('seed').value = randomSeedText(); });
     const box = $('together');
     try {
         box.checked = params.has('together') ? params.get('together') === '1' : localStorage.getItem(TOGETHER_STORE) === '1';
@@ -634,7 +636,8 @@ async function start() {
     $('show-labels').addEventListener('change', render);
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
-        url.searchParams.set('seed', seedText);
+        url.searchParams.delete('seed');
+        url.searchParams.set('dungeon', seedText);
         try {
             await navigator.clipboard.writeText(url.toString());
             $('copy-link').textContent = 'Copied';

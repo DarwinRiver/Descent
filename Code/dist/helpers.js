@@ -548,9 +548,11 @@ function goTo(myData, target, note = '') {
 }
 /** Scans if you haven't scanned on this level for `every` ticks (to see what's moving around). */
 function lookAround(myData, every = 80) {
-    if (me(myData).stats.scanRange <= 0)
+    const stats = me(myData).stats;
+    if (stats.scanRange <= 0)
         return null;
-    return myData.lastScanTime === null || myData.lastScanTime - myData.gameTime >= every ? new Scan() : null;
+    // At most one action in three is a scan, however heavy (slow) the robot is.
+    return myData.lastScanTime === null || myData.lastScanTime - myData.gameTime >= Math.max(every, 3 * stats.bulk) ? new Scan() : null;
 }
 /**
  * Fights back: fires at the nearest monster seen in the last maxAge ticks
@@ -780,13 +782,22 @@ function sellPrice(myData, item) { return Math.round(item.stats.worth * myData.r
 /** This level's price list entry for `name`, if the Shop has one left. */
 function offer(myData, name) { return (myData.stock || []).find((o) => o.name == name && o.count > 0) || null; }
 /**
- * On a Shop: sells the most valuable unequipped item whose name isn't in
- * `keep`. Returns null off a Shop, or with nothing to sell.
+ * The loot it would sell: unequipped items whose names aren't in `keep`,
+ * most valuable first, leaving out the `keepBest` most valuable of them.
  */
-function sellLoot(myData, keep = []) {
+function forSale(myData, keep = [], keepBest = 0) {
+    return lootItems(myData).filter((i) => !keep.includes(i.name))
+        .sort((a, b) => b.stats.worth - a.stats.worth).slice(Math.max(0, keepBest));
+}
+/**
+ * On a Shop: sells the most valuable unequipped item whose name isn't in
+ * `keep`, keeping its `keepBest` most valuable loot items unsold. Returns
+ * null off a Shop, or with nothing to sell.
+ */
+function sellLoot(myData, keep = [], keepBest = 0) {
     if (!onShop(myData))
         return null;
-    const loot = lootItems(myData).filter((i) => !keep.includes(i.name)).sort((a, b) => b.stats.worth - a.stats.worth);
+    const loot = forSale(myData, keep, keepBest);
     return loot.length > 0 ? new Sell(loot[0].name) : null;
 }
 /**
@@ -812,24 +823,24 @@ function shopPick(myData, wants, upTo = 2, credits = myData.credits) {
  * sells loot (except names in `keep`), then buys from `wants` (up to `upTo`
  * of each). Returns null when there's nothing worth doing here.
  */
-function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], upTo = 2) {
+function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], upTo = 2, keepBest = 0) {
     if (!myData.shop) {
         // This level has a Shop it hasn't found yet: look for it if there's loot to sell.
-        const selling = myData.hasShop && lootItems(myData).some((i) => !keep.includes(i.name));
+        const selling = myData.hasShop && forSale(myData, keep, keepBest).length > 0;
         return selling && !shouldMoveOn(myData) ? explore(myData) : null;
     }
     if (onShop(myData)) {
-        const sell = sellLoot(myData, keep);
+        const sell = sellLoot(myData, keep, keepBest);
         if (sell)
             return sell;
         const pick = shopPick(myData, wants, upTo);
         return pick ? new Buy(pick) : null;
     }
-    const forSale = lootItems(myData).filter((i) => !keep.includes(i.name));
-    const credits = myData.credits + forSale.reduce((s, i) => s + sellPrice(myData, i), 0);
+    const selling = forSale(myData, keep, keepBest);
+    const credits = myData.credits + selling.reduce((s, i) => s + sellPrice(myData, i), 0);
     const robot = me(myData);
-    const room = robot.items.length - forSale.length < robot.stats.maxCarry;
-    const worthIt = forSale.length > 0 || (room && shopPick(myData, wants, upTo, credits) !== null);
+    const room = robot.items.length - selling.length < robot.stats.maxCarry;
+    const worthIt = selling.length > 0 || (room && shopPick(myData, wants, upTo, credits) !== null);
     // Selling makes the robot lighter, so it goes whenever it can reach the Shop at all.
     if (!worthIt || energyTo(myData, myData.shop) * 1.3 > myData.energy)
         return null;
@@ -841,4 +852,4 @@ const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, loo
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
     knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
     goTo, lookAround, defend, flee, fetchGear, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
-    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, sellLoot, shopPick, visitShop];
+    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, forSale, sellLoot, shopPick, visitShop];

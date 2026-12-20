@@ -25,14 +25,15 @@
 // New helpers:
 //   pickUpHere(myData)                the best item on this tile
 //   bestItem(myData, { maxSteps })    the best loot it knows, close by
-//   visitShop(myData, keep, wants, upTo)  sells loot (except keep), buys
-//                                     up to upTo of each of wants
+//   visitShop(myData, keep, wants, upTo, keepBest)  sells loot (except
+//                                     keep, and its keepBest most valuable
+//                                     items), buys up to upTo of each of wants
 //   useWhenNeeded(myData)             uses a Battery Cell when it's low
 //   lootItems(myData)                 carried items that aren't equipped
 //
 // TRY THIS
-//   - Buy 1 Battery Cell, or 6, instead of 3: how deep does it get, and
-//     how much does it bank?
+//   - Buy no Battery Cells (change the 3 to 0): how much shallower does it
+//     end? Then try 6.
 //   - Collect on every level, not only Shop levels. Deeper, or flat sooner?
 //   - It sells all its loot, so it banks nothing: its score is depth alone.
 //     Set BANK_BEST = 1: it keeps its most valuable item instead of selling
@@ -42,13 +43,6 @@
 
 const HANDY = ['Battery Cell'];      // kept for the robot's own use: never sold or banked
 const BANK_BEST = 0;                 // how many of its most valuable loot items to keep from the Shop, to bank at the next Station
-
-// What not to sell: HANDY, and its BANK_BEST most valuable loot items.
-function keepList(myData) {
-    const loot = lootItems(myData).filter(i => !HANDY.includes(i.name))
-        .sort((a, b) => b.stats.worth - a.stats.worth);
-    return HANDY.concat(loot.slice(0, BANK_BEST).map(i => i.name));
-}
 
 // On a Station: sends its loot up to base, best first, keeping HANDY items.
 function bankLoot(myData) {
@@ -60,7 +54,7 @@ function bankLoot(myData) {
 
 function run(myData) {
     // 1. Gear (Lesson 2), Battery Cells when low, banking at Stations.
-    const action = gearUp(myData) || fetchGear(myData) || useWhenNeeded(myData) || bankLoot(myData);
+    const action = gearUp(myData) || bankLoot(myData) || fetchGear(myData) || useWhenNeeded(myData);
     if (action) return action;
 
     // 2. Charge at Stations (Lesson 1).
@@ -69,7 +63,7 @@ function run(myData) {
     // 3. A Shop level: find the Shop, trade, and collect loot to sell.
     if (myData.hasShop) {
         if (myData.shop == null) return explore(myData);
-        const trade = visitShop(myData, keepList(myData), ['Battery Cell'], 3);
+        const trade = visitShop(myData, HANDY, ['Battery Cell'], 3, BANK_BEST);
         if (trade) return trade;
         const take = pickUpHere(myData);
         if (take) return take;

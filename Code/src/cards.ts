@@ -526,9 +526,9 @@ namespace Cards {
     /** A robot's best expedition, shown on the front of its card. */
     export interface Record { depth: number, banked: number, score: number, seed: string, calm: boolean }
 
-    /** The record line: "Depth 14 · 3,120 banked · score 5,400 · seed ember-falls (calm)". */
+    /** The record line: "Depth 14 · 3,120 banked · score 5,400 · Sunken Copper Crypt (calm)". */
     export function recordText(r: Record): string {
-        return `Depth ${r.depth} · ${r.banked.toLocaleString()} banked · score ${r.score.toLocaleString()} · seed ${r.seed}${r.calm ? ' (calm)' : ''}`;
+        return `Depth ${r.depth} · ${r.banked.toLocaleString()} banked · score ${r.score.toLocaleString()} · ${r.seed}${r.calm ? ' (calm)' : ''}`;
     }
 
     export async function draw(canvas: HTMLCanvasElement, code: string, options: { record?: Record | null, colour?: string } = {}) {

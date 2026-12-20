@@ -104,7 +104,7 @@ function treasuresAt(depth) {
 // Dropped by monsters, never found lying around.
 const SALVAGE = [
     { name: 'Scrap', worth: 8, bulk: 1, treasure: true },
-    { name: 'Warden Core', worth: 150, bulk: 3, treasure: true }, // worth 150 × the band (see makeItem)
+    { name: 'Warden Core', worth: 150, bulk: 3, treasure: true }, // worth rules.wardenCoreWorth × the band (see makeItem)
 ];
 const ALL_KINDS = [...GEAR, ...DEVICES, ...TREASURE, ...SALVAGE];
 const ITEM_NAMES = ALL_KINDS.map(k => k.name);

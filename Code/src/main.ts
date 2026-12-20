@@ -276,8 +276,8 @@ async function launch() {
     const typed = ($('seed') as HTMLInputElement).value.trim();
     seedText = typed || randomSeedText();
     const url = new URL(location.href);
-    url.searchParams.set('seed', seedText);
-    for (const old of ['dungeon', 'mode', 'rivals']) url.searchParams.delete(old);
+    url.searchParams.delete('seed'); url.searchParams.set('dungeon', seedText);
+    for (const old of ['mode', 'rivals']) url.searchParams.delete(old);
     const share = ($('together') as HTMLInputElement).checked;
     if (share) url.searchParams.set('together', '1'); else url.searchParams.delete('together');
     history.replaceState(null, '', url.toString());
@@ -471,10 +471,10 @@ function showResults() {
     const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
     const headline = runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
     const how = runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
-    box.innerHTML = `<h3>${headline} on seed <code>${escapeHTML(seedText)}</code></h3>${how ? `<p class="muted">${how}</p>` : ''}
+    box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
         ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(isPython(r.code) ? pythonize(r.expedition.ended!.text) : r.expedition.ended!.text)}</td></tr>`).join('')}</table>
-        <div class="row"><button id="again" class="primary">Again on the same seed</button><button id="again-new">Again on a new seed</button><button id="results-back">Back to the workshop</button></div>`;
+        <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = seedText; launch(); });
     $('again-new').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = ''; launch(); });
@@ -505,8 +505,9 @@ const monstersReady: Promise<void> = loadMonsters();
 async function start() {
     markNewTutorials();
     const params = new URL(location.href).searchParams;
-    const fromURL = params.get('seed');
+    const fromURL = params.get('dungeon') || params.get('seed');
     if (fromURL) ($('seed') as HTMLInputElement).value = fromURL;
+    $('dice').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = randomSeedText(); });
     const box = $('together') as HTMLInputElement;
     try { box.checked = params.has('together') ? params.get('together') === '1' : localStorage.getItem(TOGETHER_STORE) === '1'; } catch (e) { /* storage may be off */ }
     box.addEventListener('change', () => { try { localStorage.setItem(TOGETHER_STORE, box.checked ? '1' : '0'); } catch (e) { /* storage may be off */ } });
@@ -545,7 +546,7 @@ async function start() {
     $('show-labels').addEventListener('change', render);
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
-        url.searchParams.set('seed', seedText);
+        url.searchParams.delete('seed'); url.searchParams.set('dungeon', seedText);
         try { await navigator.clipboard.writeText(url.toString()); $('copy-link').textContent = 'Copied'; }
         catch (e) { prompt('Copy this link:', url.toString()); }
         setTimeout(() => { $('copy-link').textContent = 'Copy link'; }, 1500);
