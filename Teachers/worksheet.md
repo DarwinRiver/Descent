@@ -8,13 +8,15 @@ Use one row per change, and change one thing at a time. Before you change anythi
 
 | # | What I changed (line and old → new) | My prediction: better, worse or the same? Why? | Depth in each dungeon | Score in each dungeon | Better in / worse in (dungeons) | Keep or undo? |
 |---|---|---|---|---|---|---|
-| e.g. | *Battery Cells bought: `3` → `6`* | *Better: more energy for the way down* | *16, 18, 9* | *2,560, 3,240, 810* | *1 / 0* | *try more dungeons* |
+| e.g. | *Lesson 3, Battery Cells bought: `3` → `6`* | *Better: more energy for the way down* | *16, 16, 17* | *2,560, 2,560, 2,890* | *0 / 1* | *undo: it was 16, 17, 17 before* |
 | 0 | *Nothing: the robot as it was* | | | | | |
 | 1 | | | | | | |
 | 2 | | | | | | |
 | 3 | | | | | | |
 | 4 | | | | | | |
 | 5 | | | | | | |
+
+(The example row is a real result: Lesson 3 in the dungeons `class23`, `class67` and `class77`. The prediction was wrong: the extra Battery Cells weigh something, and the monsters on Depth 16–17 end the run however much energy it carries.)
 
 **Better in / worse in**: one dungeon is only one test. If the new version wins in some dungeons and loses in others, try a few more dungeons before you decide.
 
