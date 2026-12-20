@@ -451,10 +451,11 @@ async function advance(dt) {
 }
 function render() {
     const showPlans = $('show-plans').checked;
+    const showLabels = $('show-labels').checked;
     const shownTick = runners.length ? Math.min(...runners.map(r => r.expedition.ended ? Infinity : r.expedition.time)) : 0;
     $('tick').textContent = Number.isFinite(shownTick) ? `Tick ${Math.round(shownTick).toLocaleString()}` : 'Finished';
     for (const r of runners)
-        renderView(r, showPlans);
+        renderView(r, showPlans, showLabels);
     checkTutorials();
     renderLeaderboard();
     const finished = runners.length > 0 && runners.every(r => r.expedition.ended);
@@ -470,10 +471,10 @@ function statusOf(e) {
         return 'On a Station';
     return `Depth ${e.depth}`;
 }
-function renderView(r, showPlans) {
+function renderView(r, showPlans, showLabels) {
     const e = r.expedition, v = r.view;
     const fast = speedSetting() === 'max' || skipUntil !== null;
-    drawLevel(v.querySelector('canvas.level'), e, r.colour, showPlans, fast ? Infinity : target);
+    drawLevel(v.querySelector('canvas.level'), e, r.colour, showPlans, fast ? Infinity : target, showLabels);
     drawGauge(v.querySelector('canvas.gauge'), e, r.colour);
     const say = (text) => isPython(r.code) ? pythonize(text) : text;
     const status = v.querySelector('.status');
@@ -631,6 +632,7 @@ async function start() {
     $('back').addEventListener('click', backToWorkshop);
     $('skip-level').addEventListener('click', () => { skipUntil = runners.map(r => r.expedition.depth + 1); });
     $('show-plans').addEventListener('change', render);
+    $('show-labels').addEventListener('change', render);
     $('copy-link').addEventListener('click', async () => {
         const url = new URL(location.href);
         url.searchParams.set('seed', seedText);

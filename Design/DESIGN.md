@@ -615,7 +615,7 @@ For a class competition, a teacher puts up to four students' robots in the works
 
 ## 12. Watching an expedition
 
-- **The level map**, as it really is, with the robot, every monster (in a colour per type), items (treasure with the gold diamond), noises as fading rings, and shots. Tiles the robot hasn't scanned are dimmed, so a spectator sees what the robot knows. **Show plans** draws the robot's route and note, and each monster's plan too.
+- **The level map**, as it really is, with the robot, every monster (in a colour per type), items (treasure with the gold diamond), noises as fading rings, and shots. Tiles the robot hasn't scanned are dimmed, so a spectator sees what the robot knows. **Show plans** draws the robot's route and note, and each monster's plan too. **Show labels** names what the robot knows of: the Station, the Shop, and each pile of loot (its most valuable item, and how many more lie there); a label that would cover another is left out.
 - **The depth gauge**, down the side: every level reached, with Stations marked, and the robot's position.
 - **The robot panel**: energy bar with a marker for `energy_to_station` (when the bar's end gets close to the marker, the robot is cutting it fine), armor, load and speed, carried worth, vault, equipment, and its log.
 - **The feed**: new depths, banks, finds over 100 worth, kills, near misses ("Reached the Station with 140 energy to spare"), and how it ended.

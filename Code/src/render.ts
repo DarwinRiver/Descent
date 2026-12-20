@@ -53,7 +53,7 @@ function robotDrawPos(e: Expedition, at: number): { x: number, y: number } {
     return e.pos;
 }
 
-function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, showPlan: boolean, at: number = Infinity) {
+function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, showPlan: boolean, at: number = Infinity, showLabels: boolean = true) {
     const drawn = robotDrawPos(e, at);
     const n = e.level.size;
     const px = TILE_PX;
@@ -169,6 +169,8 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         if (items.length > 1) { g.fillStyle = '#fff'; g.font = '9px system-ui'; g.fillText(String(items.length), x * px + px - 6, y * px + 9); }
     }
 
+    if (showLabels) drawLabels(g, e, canvas.width);
+
     // Noises: rings that fade (the robot's in its colour, monsters' in grey).
     // (Only the noises it made or heard.)
     for (const noise of e.noises) {
@@ -259,6 +261,45 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(bx, by, w, 15);
         g.fillStyle = '#fff'; g.fillText(e.shown.note, bx + 4, by + 11);
     }
+}
+
+/**
+ * Names on the map for what the robot knows of: each item pile (its most valuable
+ * item, and how many more), the Station and the Shop. A label goes under its tile,
+ * or above it if that's taken; one that fits neither way is left out.
+ */
+function drawLabels(g: CanvasRenderingContext2D, e: Expedition, width: number) {
+    const px = TILE_PX, n = e.level.size;
+    const labels: { x: number, y: number, text: string, colour: string, rank: number }[] = [];
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+        const tile = e.tileMap[x][y];
+        if (tile === STATION) labels.push({ x, y, text: 'Station', colour: '#3cc8e6', rank: 0 });
+        else if (tile === SHOP) labels.push({ x, y, text: 'Shop', colour: '#7fe0c0', rank: 0 });
+        const items = e.itemMap[x][y];
+        if (items.length === 0) continue;
+        const best = items.reduce((a, b) => (b.stats.worth > a.stats.worth ? b : a));
+        const text = best.name + (items.length > 1 ? ` +${items.length - 1}` : '');
+        const colour = best.isTreasure ? '#ffd34d' : best.name === UNKNOWN_DEVICE ? '#b48cff' : best.isDevice ? '#5fd3a8' : '#d5dbe3';
+        labels.push({ x, y, text, colour, rank: best.isTreasure ? 1 : 2 });
+    }
+    labels.sort((a, b) => a.rank - b.rank);   // Station and Shop first, then treasure
+    g.font = '9px system-ui';
+    g.textBaseline = 'middle';
+    const placed: { l: number, t: number, r: number, b: number }[] = [];
+    const overlaps = (box: { l: number, t: number, r: number, b: number }) => placed.some(p => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t);
+    for (const label of labels) {
+        const w = Math.ceil(g.measureText(label.text).width) + 4, h = 11;
+        const l = Math.min(Math.max(label.x * px + px / 2 - w / 2, 0), width - w);
+        for (const t of [label.y * px + px, label.y * px - h]) {
+            const box = { l, t, r: l + w, b: t + h };
+            if (t < 0 || box.b > width || overlaps(box)) continue;
+            placed.push(box);
+            g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(l, t, w, h);
+            g.fillStyle = label.colour; g.fillText(label.text, l + 2, t + h / 2 + 0.5);
+            break;
+        }
+    }
+    g.textBaseline = 'alphabetic';
 }
 
 /** The arena colour of robot i in e's dungeon. */
