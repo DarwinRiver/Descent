@@ -90,11 +90,11 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
             if (across) g.fillRect(X + px / 2 - 2, Y + 1, 4, px - 2);
             else g.fillRect(X + 1, Y + px / 2 - 2, px - 2, 4);
         } else if (tile === LANDING) {
-            glyph(g, '<', X, Y, '#8fb8ff');
+            arrow(g, X, Y, -1, '#8fb8ff');
         } else if (tile === SHAFT) {
             g.fillStyle = '#000';
             g.fillRect(X + 1, Y + 1, px - 2, px - 2);
-            glyph(g, '>', X, Y, '#ffcf5a');
+            arrow(g, X, Y, 1, '#ffcf5a');
         } else if (tile === STATION) {
             g.fillStyle = '#3cc8e6';
             g.beginPath();
@@ -313,6 +313,15 @@ function knownWalkable(e: Expedition, x: number, y: number): boolean {
     if (x < 0 || y < 0 || x >= e.level.size || y >= e.level.size) return false;
     const t = e.tileMap[x][y];
     return t >= 0 && WALKABLE.includes(TILES[t].name);
+}
+
+/** A shaft arrow: up (-1) for the Landing the robot came down, down (1) for the Drop Shaft. */
+function arrow(g: CanvasRenderingContext2D, X: number, Y: number, dir: number, colour: string) {
+    const p = TILE_PX, cx = X + p / 2, tip = Y + p / 2 + dir * (p / 2 - 2), base = Y + p / 2 - dir * (p / 2 - 2);
+    const head = tip - dir * (p * 0.42);
+    g.fillStyle = colour;
+    g.fillRect(cx - p * 0.1, Math.min(base, head), p * 0.2, Math.abs(head - base));
+    g.beginPath(); g.moveTo(cx, tip); g.lineTo(cx + p * 0.38, head); g.lineTo(cx - p * 0.38, head); g.closePath(); g.fill();
 }
 
 function glyph(g: CanvasRenderingContext2D, text: string, X: number, Y: number, colour: string) {
