@@ -303,7 +303,7 @@ A Warden always drops a **Warden Core** (treasure, worth 150 × the depth band; 
 |---|---|---|---|---|---|
 | The Foreman | 20 | 7 | 60 | Kinetic 4, range 1 | Hit, it calls two Rust Mites (every 80 ticks at most, 4 alive). Fights a robot within 5 steps of the shaft; shot from further off, it hunts the shooter for 60 ticks after the last hit, wherever it is |
 | The Teller | 25 | 7 | 50 | EM 2, range 4, drains 200 | Its lair is flooded (70% Water), so its hits do double unless the robot has an Insulated Hull. Fires in volleys of 3, then counts for 4 turns (about 32 ticks) without shooting. Keeps to its vault; shot from beyond its own range, it steps out of the shooter's line of fire (`inSight`) and stays out of the shooter's sight for 150 ticks rather than walking back to its post; hit from beyond its range a second time, or with no cover next to it, it leaves its vault and goes after the shooter until it can shoot back |
-| Crucible | 30 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn |
+| Crucible | 30 | 6 | 90 | Thermal 5 | Immune to Thermal. Flares heat (5 thermal) over a 3 × 3 patch two tiles north, east, south and west of the shaft, in that order, one a turn. Shot from beyond its bite, it leaves the shaft and hunts the shooter for 60 ticks after the last hit |
 | The Archivist | 35 | 6 | 60 | EM 3, range 6 | Cloaked. Teleports between three pedestals every 4 turns, and when hit |
 | Echoes | 40, 45, … | | | | Two of the four, picked by the seed, 5% stronger per level below their first depth |
 
@@ -796,6 +796,9 @@ On `trial-1` … `trial-20` (§14.2), Lesson 5 now averages depth 20.6 (was 20.8
 No lesson's numbers moved: Lesson 5 on `trial-1` … `trial-20` is still depth 20.6, score 5,397, banked 100.
 
 Rules of thumb: a robot that explores every level fully should strand before its second Station; a robot that only looks for shafts should get deep but bank nothing, and score below one that banks well; no single item should be worth always carrying; and every monster should have at least two counters a player can read from its code.
+
+
+**As built (after playtest 10).** The game moved to darwinriver.github.io/Descent (GitHub DarwinRiver/Descent); every link and the robot cards' printed address changed, and the teacher guide tells classes that browser storage doesn't follow the move (load robots from cards). Crucible, unchanged until now, could be sniped: a Railgun parked 3.7 tiles away killed it on 6 of 20 seeds without a scratch. Shot from beyond its bite, it now leaves the shaft and hunts the shooter for 60 ticks after the last hit (`ANGRY` in `Monsters/crucible.js`); the same sniper, at 3.7 or 2.5 tiles, killed it on none of 20. A playtester's 180 runs against the new Teller (parked, kiting and luring) never killed it. Launch refuses a race in which a robot can't play (a syntax error), naming it and putting the cursor on its line, instead of racing without it; jumping to an error now leaves the cursor at the end of the line rather than selecting it. For a robot that already shoots, the stuck-behind-a-monster tip explains what `defend` won't shoot. Lesson 3 says its runs usually end stuck behind a monster from Depth 16 (Lesson 4's job). No lesson's numbers changed.
 
 ## 17. Open questions
 

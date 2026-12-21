@@ -273,7 +273,7 @@ const SCROLLS: Scroll[] = [
     {
         id: 'warden-crucible', depth: 30, title: 'Warden: Crucible', kind: 'warden', calm: false,
         arrives: ['Crucible guards the Shaft'],
-        intro: 'Crucible burns the floor around the Shaft in a fixed pattern, and heat cannot hurt it. Watch where the flares land: the pattern repeats. Its program is in the Bestiary.',
+        intro: 'Crucible burns the floor around the Shaft in a fixed pattern, and heat cannot hurt it. Watch where the flares land: the pattern repeats. Shooting it from out of its reach does not work: it leaves the Shaft and comes after you. Its program is in the Bestiary.',
         techniques: [
             {
                 name: 'Learn the pattern', text: 'Note where flares (shots) land and when; step in after one has passed.',
