@@ -29,7 +29,7 @@ var Cards;
     Cards.SIDE = 750;
     Cards.WIDTH = 2 * Cards.SIDE, Cards.HEIGHT = 1050;
     Cards.LOAD_URL = 'https://darwinriver.github.io/Descent/';
-    Cards.ADVOLITION_URL = 'https://darozak.github.io/Advolition/';
+    Cards.ADVOLITION_URL = 'https://ludocia.github.io/Advolition/';
     const CELL = 3; // size of one strip block, in pixels
     const MIN_DATA_ROWS = 8;
     const layout = (width, x, bottom, maxHeight) => {

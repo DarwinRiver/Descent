@@ -363,6 +363,15 @@ async function launch() {
         $('launch-error').textContent = 'No robot could start: see the messages above.';
         return;
     }
+    // A race with a robot that can't play would quietly leave it out: fix it first.
+    const broken = slots.filter(s => s.code.trim() && s.error);
+    if (broken.length) {
+        for (const r of loaded)
+            r.expedition.bot.stop();
+        const names = broken.map(s => robotName(s.code, slots.indexOf(s)));
+        $('launch-error').textContent = `${names.join(' and ')} can't play (see ${broken.length > 1 ? 'their messages' : 'its message'} above). Fix ${broken.length > 1 ? 'them' : 'it'}, or clear ${broken.length > 1 ? 'their' : 'its'} code, then Launch again.`;
+        return;
+    }
     startArena(loaded);
 }
 function startArena(list) {

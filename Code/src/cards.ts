@@ -28,7 +28,7 @@ namespace Cards {
     export const SIDE = 750;
     export const WIDTH = 2 * SIDE, HEIGHT = 1050;
     export const LOAD_URL = 'https://darwinriver.github.io/Descent/';
-    export const ADVOLITION_URL = 'https://darozak.github.io/Advolition/';
+    export const ADVOLITION_URL = 'https://ludocia.github.io/Advolition/';
     const CELL = 3;                                   // size of one strip block, in pixels
     const MIN_DATA_ROWS = 8;
 
