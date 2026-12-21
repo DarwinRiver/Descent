@@ -319,7 +319,7 @@ var CodeEditor;
             textarea.dispatchEvent(new Event('input'));
         }
     }
-    /** Selects a line (counting from 1) and scrolls it into view. */
+    /** Puts the cursor at the end of a line (counting from 1) and scrolls it into view. */
     function goToLine(textarea, line) {
         const lines = textarea.value.split('\n');
         const n = Math.max(1, Math.min(line, lines.length));
@@ -327,7 +327,7 @@ var CodeEditor;
         for (let k = 0; k < n - 1; k++)
             start += lines[k].length + 1;
         textarea.focus();
-        textarea.setSelectionRange(start, start + lines[n - 1].length);
+        textarea.setSelectionRange(start + lines[n - 1].length, start + lines[n - 1].length); // the cursor at its end: typing doesn't replace the line
         const lineHeight = parseFloat(getComputedStyle(textarea).lineHeight) || 19;
         textarea.scrollTop = Math.max(0, (n - 1) * lineHeight - textarea.clientHeight / 3);
         syncScroll(textarea);
