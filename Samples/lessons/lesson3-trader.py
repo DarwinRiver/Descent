@@ -36,8 +36,9 @@
 #
 # TRY THIS
 #   - Buy no Battery Cells (change the 3 to 0): how much shallower does it
-#     end? Then try 6. (Race them in dungeons class14, class23 and class99,
-#     where it shows: in some other dungeons it makes no difference.)
+#     end? Then try 6. (Race them in dungeons class14, class83 and class99:
+#     buying none shows in all three, buying 6 only in class83 and class99.
+#     In some other dungeons it makes no difference.)
 #   - Collect on every level, not only Shop levels. Deeper, or flat sooner?
 #   - It sells all its loot, so it banks nothing: its score is depth alone.
 #     Set BANK_BEST = 1: it keeps its most valuable item instead of selling

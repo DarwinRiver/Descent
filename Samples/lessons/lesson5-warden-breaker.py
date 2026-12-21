@@ -44,11 +44,12 @@
 #   - It sells its loot at Shops, so all it banks is a Warden Core it picks
 #     up. Set BANK_BEST = 1 (as in Lesson 3) to keep its most valuable item
 #     and bank it at the next Station. Try at least 3 dungeons: it often
-#     wins a few hundred points, but in some dungeons the extra weight
-#     slows it and drains its battery, so it ends a few levels shallower
-#     and loses more than it gained. Worth it?
-#   - Past The Foreman, most of its runs end with a flat battery on
-#     Depth 22-25. Watch one: where does the energy go? (The results show it.)
+#     banks several hundred points more, and when it's short of credits it
+#     sells the kept item for a Battery Cell after all. But in some dungeons
+#     the extra weight slows it, so it ends shallower or misses the Station
+#     past The Foreman, and loses more than it gained. Worth it?
+#   - Past The Foreman, many of its runs end with a flat battery on
+#     Depth 22-27. Watch one: where does the energy go? (The results show it.)
 
 from descent import *
 

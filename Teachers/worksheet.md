@@ -6,6 +6,10 @@ Dungeons (the names you type in the **Dungeon** box; keep them the same all the 
 
 Use one row per change, and change one thing at a time. Before you change anything, press **Save card**. After the change, **Load card** that card into a second slot and **Launch** both in each of your dungeons: the old and new versions go down identical copies of the dungeon side by side. Write the new version's results, and how many dungeons it did better or worse in. In row 0, write the robot as it was.
 
+To tell the two robots apart in the results, change `@version` (or `@name`) at the top of the edited copy, for example `@version 1.1`.
+
+If the edited robot has a mistake that stops it running (a syntax error), **Launch** stays in the workshop for a few seconds, then shows a red message under the broken robot and under **Launch**, with the cursor at the end of the line to fix. Fix it and press **Launch** again.
+
 | # | What I changed (line and old → new) | My prediction: better, worse or the same? Why? | Depth in each dungeon | Score in each dungeon | Better in / worse in (dungeons) | Keep or undo? |
 |---|---|---|---|---|---|---|
 | e.g. | *Lesson 3, Battery Cells bought: `3` → `6`* | *Better: more energy for the way down* | *16, 16, 17* | *2,560, 2,560, 2,890* | *0 / 1* | *undo: it was 16, 17, 17 before* |
