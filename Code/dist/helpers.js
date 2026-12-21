@@ -834,7 +834,13 @@ function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], up
         if (sell)
             return sell;
         const pick = shopPick(myData, wants, upTo);
-        return pick ? new Buy(pick) : null;
+        if (pick)
+            return new Buy(pick);
+        // Short of credits for anything it wants: sell the loot it meant to keep, if that pays for it.
+        const kept = forSale(myData, keep, 0);
+        const all = myData.credits + kept.reduce((s, i) => s + sellPrice(myData, i), 0);
+        const affordable = wants.some((name) => { const o = offer(myData, name); return o && o.price <= all && me(myData).items.filter((i) => i.name == name).length < upTo; });
+        return keepBest > 0 && kept.length && affordable ? sellLoot(myData, keep, 0) : null;
     }
     const selling = forSale(myData, keep, keepBest);
     const credits = myData.credits + selling.reduce((s, i) => s + sellPrice(myData, i), 0);

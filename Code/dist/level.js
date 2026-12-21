@@ -75,7 +75,7 @@ function nextShopDepth(seed, depth) {
 /** What a Shop on this depth has for sale: always Repair Kits and Battery Cells, and a few kinds of gear and devices. */
 function shopStock(depth, random) {
     const r = DescentRules;
-    const price = (name) => Math.round(makeItem(name, depth).stats.worth * r.buyMarkup);
+    const price = (name) => Math.round(makeItem(name, depth).stats.worth * (name === 'Battery Cell' ? r.cellMarkup : r.buyMarkup));
     const stock = [
         { name: 'Repair Kit', price: price('Repair Kit'), count: 3 },
         { name: 'Battery Cell', price: price('Battery Cell'), count: 4 },

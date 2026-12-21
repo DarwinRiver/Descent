@@ -84,6 +84,7 @@ const DescentRules = {
     shopEvery: 5,               // one Shop in each stretch of this many levels, on a level without a Station
     shopFirst: 2,               // ... no shallower than this in its stretch (Depth 12, 13 or 14; then 17-19, ...)
     shopFrom: 9,                // the first Shop is on this depth (the Shops challenge)
+    cellMarkup: 1.4,            // Battery Cells cost this many times their worth
     sellRate: 0.5,              // a Shop pays this share of an item's worth, in credits
     buyMarkup: 1.6,             // and charges this many times an item's worth
     shopRandomStock: 4,         // kinds of item on sale besides Repair Kits and Battery Cells
@@ -109,7 +110,7 @@ const DescentRules = {
     firstWardenDepth: 20,       // the first Warden guards this Station level (none on the Stations above it)
     wardenCoreWorth: 500,       // a Warden Core is worth this × the band
     callMax: 4,                 // the Foreman calls Rust Mites, up to this many at once
-    flareDamage: 5,             // Crucible's heat, thermal, per flare
+    flareDamage: 20,            // Crucible's heat, thermal, per flare
 };
 
 type Rules = typeof DescentRules;

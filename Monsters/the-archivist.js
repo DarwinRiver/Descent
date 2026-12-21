@@ -4,7 +4,7 @@
 // @where lair
 // @bulk 6
 // @armor 60
-// @attack em 3, range 6
+// @attack em 5, range 6
 // @cloaked
 // @senses sight 7, hearing 10
 // @loot Warden Core, device

@@ -150,6 +150,8 @@ function renderSlots() {
             slot.code = text.value;
             slot.error = '';
             error.textContent = '';
+            if (!slots.some(s => s.code.trim() && s.error))
+                $('launch-error').textContent = ''; // its "can't play" summary is out of date
             name.textContent = robotName(slot.code, i);
             showLanguage();
             document.querySelectorAll('#slots .slot').forEach((d, k) => d.style.setProperty('--slot-colour', slotColour(k)));

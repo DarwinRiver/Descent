@@ -226,6 +226,8 @@ class Expedition {
         const depth = r.firstWardenDepth + r.stationEvery * Math.floor((this.depth - 1 - r.firstWardenDepth) / r.stationEvery);
         return { names: wardensFor(this.seed, depth).join(' and '), depth, station: stationDepthFrom(depth + 1) };
     }
+    /** What a Battery Cell costs at a Shop on this depth. */
+    cellPrice(depth) { return Math.round(makeItem('Battery Cell', depth).stats.worth * this.rules.cellMarkup); }
     get score() { return this.wealth + this.rules.depthScore * this.deepest * this.deepest + this.rules.wardenBonus * this.wardensPassed; }
     get carriedWorth() { return this.items.filter(i => !i.isEquipped).reduce((sum, i) => sum + i.stats.worth, 0); }
     get nextStation() {
@@ -520,6 +522,10 @@ class Expedition {
             return;
         }
         this.lastError = '';
+        // Shooting: the plan shown on the map is the fight, not where it last meant to walk.
+        const act = decision.action;
+        if (act && act.command === 'attack' && act.target)
+            this.shown = { target: { x: act.target.x, y: act.target.y }, note: 'fight' };
         this.carryOut(decision.action);
     }
     /** A Vent fires every so often, burning whatever stands on it (not in a calm dungeon). */
@@ -1328,7 +1334,7 @@ class Expedition {
         const info = this.knownMonsters.get(m.id);
         if (info)
             info.stats.armor = m.stats.armor;
-        this.addLog(`${what || 'Hits'} ${m.called} for ${total}${m.kind.immune.length && attack.some((a, e) => a > 0 && m.kind.immune.includes(e)) ? ` (immune to ${m.kind.immune.map(e => ELEMENTS[e]).join(' and ')})` : ''} (armor ${m.stats.armor} left)`);
+        this.addLog(`${what || 'Hits'} ${m.called} for ${total}${m.kind.immune.length && attack.some((a, e) => a > 0 && m.kind.immune.includes(e)) ? ` (immune to ${m.kind.immune.map(e => ELEMENTS[e]).join(' and ')})` : ''} (its armor ${m.stats.armor} left)`);
     }
     killMonster(m) {
         m.alive = false;
@@ -1420,7 +1426,7 @@ class Expedition {
             remaining -= absorbed;
         }
         if (total > 0)
-            this.addLog(`Hit by ${what} for ${total} (armor ${this.stats().armor} left)`);
+            this.addLog(`Hit by ${what} for ${total} (its own armor ${this.stats().armor} left)`);
         if (remaining > 0) {
             this.killer = killer;
             this.killerA = what;
@@ -1872,6 +1878,10 @@ class Expedition {
             tip = sameError ? 'Its program raised the same error every turn. Fix it at the line the error names, then Launch again.' : `Its program kept failing: "${this.lastFailure}". Check lastAction (me(myData).lastAction.reason) and the log.`;
         else if (this.errors > this.turns / 10)
             tip = `Many turns ended in a program error (first: ${this.firstError}). Each one wastes a tick and energy.`;
+        else if (this.ended?.reason === 'stranded' && this.shopsFound.length && this.trade.bought === 0 && this.credits < this.cellPrice(Math.max(...this.shopsFound))) {
+            const d = Math.max(...this.shopsFound);
+            tip = `It ran flat with ${this.credits} credits, short of the ${this.cellPrice(d)} a Battery Cell costs at the Shop on Depth ${d}${this.carriedWorth > 0 ? `, while carrying ${this.carriedWorth} worth of loot it didn't sell` : ''}. Sell more at the Shop (or keep less: BANK_BEST), and pick up loot on the way to it.`;
+        }
         else if (this.ended?.reason === 'stranded' && carriedBulk >= 6 && this.carriedWorth > 0)
             tip = `It ran flat carrying ${this.carriedWorth} worth (bulk ${carriedBulk}). Every item it carries makes each step cost more energy, until it's banked: is the loot worth carrying that far?`;
         else if (this.ended?.reason === 'stranded' && thorough)
