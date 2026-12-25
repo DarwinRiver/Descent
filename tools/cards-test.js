@@ -18,7 +18,7 @@ const write = process.argv.includes('--write');
     const page = await browser.newPage({ acceptDownloads: true });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(`http://localhost:${port}/index.html`);
+    await page.goto(`http://localhost:${port}/index.html#workshop`);
     await page.waitForFunction(() => typeof Cards !== 'undefined');
 
     const files = [];

@@ -9,17 +9,122 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="logo" href="index.html">DESCENT</a>
-    <nav>
-      <a href="index.html" aria-current="page">Workshop</a>
+    <a class="logo" href="#home">DESCENT</a>
+    <nav class="site-nav">
+      <a href="#home" data-screen="home">Home</a>
+      <a href="#workshop" data-screen="workshop">The Workshop</a>
+      <a href="#dungeon" data-screen="dungeon">The Dungeon</a>
+      <a href="#help" data-screen="help">How to play</a>
       <a href="tutorials.html">Tutorials</a>
       <a href="bestiary.html">Bestiary</a>
-      <a href="reference.html">Reference</a>
       <a href="teachers.html">For teachers</a>
     </nav>
   </header>
 
   <main>
+    <!-- Home -->
+    <section id="screen-home" class="screen">
+      <div class="hero">
+        <div class="hero-text">
+          <h1>Code a robot.<br>Send it down the dungeon.</h1>
+          <p>Descent is a game about programming a robot. Its brain is a short program, written in Python (JavaScript works too). It drops into a dungeon that goes down without end, collects loot, gear and devices, charges at Stations and deals with monsters that are programs too.</p>
+          <p>The shafts only go down, the battery drains faster the deeper it goes, and death ends the expedition. How deep can your code go, and how much can it bank on the way?</p>
+          <p>No coding is needed to watch. To make a robot of your own, start from Lesson 0 in the workshop and change one thing at a time: each lesson adds one skill and gets the robot one gate deeper.</p>
+          <div class="cta">
+            <button id="watch" class="primary big">Watch a descent</button>
+            <a class="button big" href="#workshop">Enter the Workshop</a>
+            <a class="button big" href="#help">How to play</a>
+          </div>
+        </div>
+        <div class="hero-cards">
+          <a href="Samples/cards/delver-card.png" download><img src="Samples/cards/delver-card.png" alt="Delver robot card"></a>
+          <a href="Samples/cards/sneak-card.png" download><img src="Samples/cards/sneak-card.png" alt="Sneak robot card"></a>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <h3><span>1</span> Load a robot</h3>
+          <p>In the workshop, start from a lesson or a sample robot, in Python or JavaScript, or load a robot card. Up to four robots can go down side by side.</p>
+        </div>
+        <div class="step">
+          <h3><span>2</span> Change the code</h3>
+          <p>Read its notes, try a change, and save the robot as a card: the card carries its whole program, so anyone can load it.</p>
+        </div>
+        <div class="step">
+          <h3><span>3</span> Send it down</h3>
+          <p>Name a dungeon (the same name always makes the same dungeon) and launch. Watch it explore, charge, trade and fight, level after level.</p>
+        </div>
+      </div>
+
+      <div class="note">
+        <h3>Sample robots</h3>
+        <p>These cards are working robots, each with its own way down. Each card has two sides: the front shows the robot and its best run, and the back holds its code (hover over a card to turn it over). Download a card and press <strong>Load card</strong> in the workshop to play it, or read its script.</p>
+        <div class="samples">
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/first-steps-card.png" download title="Download the First steps card"><img src="Samples/cards/first-steps-card.png" alt="First steps robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>First steps</strong> <span class="sample-style">Beginner</span></div>
+              <p>The simplest robot: it charges at each Station, walks to each shaft and never picks anything up.</p>
+              <div class="sample-links"><a href="Samples/cards/first-steps-card.png" download>Download card</a> · <a href="Samples/first-steps.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/first-steps.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/diver-card.png" download title="Download the Diver card"><img src="Samples/cards/diver-card.png" alt="Diver robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Diver</strong> <span class="sample-style">Diver</span></div>
+              <p>Dives, fights what it can beat, and grabs loot on Station levels.</p>
+              <div class="sample-links"><a href="Samples/cards/diver-card.png" download>Download card</a> · <a href="Samples/diver.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/diver.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/delver-card.png" download title="Download the Delver card"><img src="Samples/cards/delver-card.png" alt="Delver robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Delver</strong> <span class="sample-style">Explorer</span></div>
+              <p>Fights or flees, listens, keeps Repair Kits and Battery Cells for the way down, and searches Station levels for loot.</p>
+              <div class="sample-links"><a href="Samples/cards/delver-card.png" download>Download card</a> · <a href="Samples/delver.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/delver.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/sneak-card.png" download title="Download the Sneak card"><img src="Samples/cards/sneak-card.png" alt="Sneak robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Sneak</strong> <span class="sample-style">Stealth</span></div>
+              <p>Never starts a fight: keeps quiet near monsters and throws Decoys.</p>
+              <div class="sample-links"><a href="Samples/cards/sneak-card.png" download>Download card</a> · <a href="Samples/sneak.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/sneak.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/brawler-card.png" download title="Download the Brawler card"><img src="Samples/cards/brawler-card.png" alt="Brawler robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Brawler</strong> <span class="sample-style">Fighter</span></div>
+              <p>Fights every monster it would beat, Wardens included.</p>
+              <div class="sample-links"><a href="Samples/cards/brawler-card.png" download>Download card</a> · <a href="Samples/brawler.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/brawler.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/lesson5-warden-breaker-card.png" download title="Download the Lesson 5: Warden-breaker card"><img src="Samples/cards/lesson5-warden-breaker-card.png" alt="Lesson 5: Warden-breaker robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Lesson 5: Warden-breaker</strong> <span class="sample-style">Lesson</span></div>
+              <p>The last lesson: Stations, gear, Shops, fighting, and a plan for each Warden.</p>
+              <div class="sample-links"><a href="Samples/cards/lesson5-warden-breaker-card.png" download>Download card</a> · <a href="Samples/lessons/lesson5-warden-breaker.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/lessons/lesson5-warden-breaker.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- The workshop -->
+    <section id="screen-workshop" class="screen" hidden>
+      <div class="workshop-head">
+        <div>
+          <h2>The Workshop</h2>
+          <p class="muted">Load up to four robots, edit their code, name a dungeon and launch.</p>
+        </div>
+        <div class="workshop-actions">
+          <a class="button" href="reference.html" title="Every action, helper and field your robot can use">Reference</a>
+          <a class="button" href="#help">How to play</a>
+        </div>
+      </div>
     <!-- The workshop: robots and the dungeon (the seed) -->
     <section id="setup">
       <div id="slots"></div>
@@ -32,8 +137,14 @@
         <span id="launch-error" class="error"></span>
       </div>
     </section>
+    </section>
 
-    <!-- The arena -->
+    <!-- The dungeon: the arena -->
+    <section id="screen-dungeon" class="screen" hidden>
+    <div id="arena-empty" class="message big" hidden>
+      No expedition yet. <a href="#workshop">Load robots in the workshop</a>, then press Launch, or <a href="#" id="watch-empty">watch the sample robots go down</a>.
+    </div>
+    <p id="arena-status" class="message big" hidden></p>
     <section id="arena" hidden>
       <div class="row controls">
         <button id="pause">Pause</button>
@@ -70,6 +181,86 @@
         <span class="muted">Grey: charted · dark: remembered · black: unknown</span>
       </div>
       <div id="results" hidden></div>
+    </section>
+    </section>
+
+    <!-- How to play -->
+    <section id="screen-help" class="screen" hidden>
+      <!-- how-to-play: made by tools/pages.js from Guide/how-to-play.md -->
+      <div class="help">
+        <aside class="help-side">
+          <h2>How to play</h2>
+          <nav class="help-toc" aria-label="Sections">
+          <a href="#help-quick-start">Quick start</a>
+          <a href="#help-the-workshop">The workshop</a>
+          <a href="#help-the-dungeon">The dungeon</a>
+          <a href="#help-monsters-and-wardens">Monsters and Wardens</a>
+          <a href="#help-scoring">Scoring</a>
+          <a href="#help-racing-robots">Racing robots</a>
+          <a href="#help-robot-cards">Robot cards</a>
+          <a href="#help-writing-a-robot">Writing a robot</a>
+          <a href="#help-lessons-and-tutorials">Lessons and tutorials</a>
+          <a href="#help-sample-robots">Sample robots</a>
+          <a href="#help-debugging-your-robot">Debugging your robot</a>
+          <a href="#help-for-teachers">For teachers</a>
+          </nav>
+          <a class="help-source" href="reference.html">Reference: every action and helper</a>
+        </aside>
+        <article class="help-content">
+<h2 id="help-quick-start">Quick start</h2>
+<p>Descent is a game about programming a robot. The robot drops into a dungeon that goes down without end, and your program decides everything it does. The challenge: how deep can your code go, and how much can it bank on the way?</p>
+<ol><li><strong>Watch a descent.</strong> On the home page, press <strong>Watch a descent</strong>: four sample robots go down side by side, each in its own copy of the same dungeon. Slow the <strong>Speed</strong> slider down to follow one.</li><li><strong>Load a lesson.</strong> In <strong>The Workshop</strong>, pick <strong>Load sample… → Lessons (Python) → Lesson 0: First steps</strong>. Its code opens in the slot, with notes at the top that explain what it does and a <strong>TRY THIS</strong> list.</li><li><strong>Launch.</strong> Press <strong>Launch</strong> and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.</li><li><strong>Change one thing.</strong> Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.</li></ol>
+<p>If something goes wrong, a red message under the robot's code names the line, and the robot's log under its map says what it tried and why it failed.</p>
+<h2 id="help-the-workshop">The workshop</h2>
+<ul><li><strong>Load sample…</strong> swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.</li><li><strong>Edit the code</strong> in place, with line numbers and colours. Enter keeps the indentation, and indents after <code>:</code> or <code>{</code>. Your robots are kept in this browser.</li><li><strong>Add robot</strong> adds a slot, up to four, each with its own colour. A robot whose code is empty doesn't play.</li><li><strong>Save card</strong> downloads the robot as a trading card; <strong>Load card</strong> loads one. See <a href="#help-robot-cards">Robot cards</a>.</li><li><strong>Dungeon</strong> names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See <a href="#help-racing-robots">Racing robots</a>.</li><li><strong>Launch</strong> sends the robots down. The page moves to <strong>The Dungeon</strong>.</li></ul>
+<h2 id="help-the-dungeon">The dungeon</h2>
+<p>Each level is a new map. The robot arrives on the <strong>Landing</strong> (↑) and goes down through the <strong>Drop Shaft</strong> (↓). The shafts only go down: there's no way back up.</p>
+<ul><li><strong>The robot starts each level knowing nothing.</strong> Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. Grey is charted, dark is remembered, black is unknown.</li><li><strong>Energy.</strong> The robot sets out with a Scanner and a battery of 4,500. Every action costs energy, and more the deeper it is (1 + 0.03 × (depth − 1) times as much). The bar under its map is its energy; the white line marks about what it needs to reach the next Station.</li><li><strong>Stations</strong> ◆ are on Depth 3, then every 5th level (5, 10, 15…), plus Depth 21. They charge the battery, repair Armor and bank loot. Each holds one full battery for each robot on each level (<code>my.stationCharge</code>).</li><li><strong>Items.</strong> A robot can equip 5 items and carry 8, and everything it carries slows it down. A cache on Depth 5 holds a <strong>Capacitor</strong> (+4,000 battery); a cache on Depth 15 holds a Blaster, Armor and a Kinetic Shield.</li><li><strong>Shops</strong> <code>$</code> (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.</li><li><strong>Devices</strong>: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.</li></ul>
+<p>The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each mark means; the labels name the best item in each pile.</p>
+<h2 id="help-monsters-and-wardens">Monsters and Wardens</h2>
+<p><strong>Monsters</strong> arrive on Depth 16. They are programs too: they see and hear (moving, scanning, shooting and descending all make noise). The map shows them as letters in their own colours, dim when the robot only remembers where they were. The <strong>Bestiary</strong> page lists every kind your robots have met, or have come within a level of, with its stats and its full code: reading it is how you find its weaknesses.</p>
+<p>From Depth 20, every Station level has a <strong>Warden</strong> guarding its Drop Shaft: The Foreman (20), The Teller (25), Crucible (30), The Archivist (35), then two at once from Depth 40. Beat one for a Warden Core, or slip past. Shooting a Warden from afar doesn't work: each has its own answer to a sniper.</p>
+<p><strong>Depth bands</strong> change the rules as the robot goes down:</p>
+<div class="table-wrap"><table><thead><tr><th>Depth</th><th>Band</th><th>What's new</th></tr></thead><tbody><tr><td>1–20</td><td>The Upper Workings</td><td>Stations, Shops, the first monsters and The Foreman</td></tr><tr><td>21–25</td><td>The Flooded Vaults</td><td>Water slows the robot and doubles EM damage</td></tr><tr><td>26–30</td><td>The Foundry</td><td>Vents that burn and Charging Pads that recharge</td></tr><tr><td>31–35</td><td>The Data Crypts</td><td>More vaults and traps</td></tr><tr><td>36+</td><td>The Deep</td><td>Everything</td></tr></tbody></table></div>
+<p>Traps and Shrines hide from Depth 25; vaults behind Locked Doors, Keycards and Unknown Devices from 29; turret rooms and nests from 33.</p>
+<h2 id="help-scoring">Scoring</h2>
+<p><strong>Score</strong> = banked wealth + 10 × depth² + 2,000 for each Warden the robot gets past.</p>
+<ul><li>Loot counts only once it's banked at a Station. Loot still in the robot's bag when it ends counts for nothing.</li><li>Depth counts more and more: Depth 10 is worth 1,000, Depth 20 is worth 4,000.</li><li>A Warden counts as passed once the robot stands on a Station below it: the one on Depth 21 for The Foreman, on 30 for The Teller, and so on.</li></ul>
+<p>An expedition ends when the robot is <strong>destroyed</strong>, <strong>stranded</strong> (its battery ran flat), <strong>Stuck</strong> (a monster blocked its way 100 turns in a row) or <strong>stopped</strong> (its program failed 100 turns in a row). Death stops the game: there's no second life.</p>
+<h2 id="help-racing-robots">Racing robots</h2>
+<p>Up to four robots go down side by side, on the same clock.</p>
+<ul><li><strong>Each in its own copy</strong> (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.</li><li><strong>Share one dungeon</strong> (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.</li></ul>
+<p>The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and <code>emberfalls</code> are the same dungeon. <strong>Copy link</strong> shares it.</p>
+<p>When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. <strong>Again in the same dungeon</strong> and <strong>Again in a new dungeon</strong> launch again.</p>
+<p><strong>In The Dungeon:</strong> the <strong>Speed</strong> slider runs from 0.05× (a robot step every few seconds) up to Max; the keys <code>-</code> and <code>+</code> halve and double it, and space pauses. <strong>Skip to next level</strong> plays on to the next depth. <strong>Show plans</strong> draws where each robot is heading, and <strong>Show labels</strong> names the loot, Stations and Shops on its map.</p>
+<p><strong>Testing a change:</strong> press <strong>Save card</strong> before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.</p>
+<h2 id="help-robot-cards">Robot cards</h2>
+<p><strong>Save card</strong> downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. <strong>Load card</strong> brings it back into a workshop slot. Set the lines <code>@name</code>, <code>@designer</code> and <code>@version</code> at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)</p>
+<h2 id="help-writing-a-robot">Writing a robot</h2>
+<p>A robot is a Python or JavaScript program with a function <code>run</code>. The game calls it every turn with everything the robot knows, and it returns one action.</p>
+<pre class="code-view"><span class="tok-keyword">from</span> descent <span class="tok-keyword">import</span> *
+
+<span class="tok-keyword">def</span> <span class="tok-function">run</span>(my):
+    <span class="tok-control">return</span> <span class="tok-function">gear_up</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">recharge</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">head_down</span>(my)</pre>
+<pre class="code-view"><span class="tok-keyword">function</span> <span class="tok-function">run</span>(myData) {
+    <span class="tok-control">return</span> <span class="tok-function">gearUp</span>(myData) || <span class="tok-function">recharge</span>(myData) || <span class="tok-function">headDown</span>(myData);
+}</pre>
+<ul><li><strong>Actions</strong> are what a robot can do in one turn: <code>Move</code>, <code>Scan</code>, <code>Take</code>, <code>Equip</code>, <code>Use</code>, <code>Attack</code>, <code>Buy</code>, <code>Sell</code>, <code>Send</code>, <code>Descend</code>, <code>Wait</code> and more.</li><li><strong>Helpers</strong> are ready-made functions that return an action, or nothing (<code>None</code> in Python, <code>null</code> in JavaScript) when they have nothing to do. Chain them with <code>or</code> (<code>||</code> in JavaScript): the first helper with something to do wins.</li><li><strong><code>my</code></strong> (<code>myData</code> in JavaScript) holds what the robot knows: its position, energy, items, the map, the monsters it has seen and more.</li></ul>
+<p>The <strong>Reference</strong> page lists every action, helper and field, in Python or JavaScript. Python robots run in the browser (the first one takes a few seconds to start), and a Python robot plays exactly as its JavaScript twin.</p>
+<h2 id="help-lessons-and-tutorials">Lessons and tutorials</h2>
+<p>The lessons are a ladder, in both languages. Each lesson is the one before it plus one new skill, and that skill gets the robot past one more gate:</p>
+<div class="table-wrap"><table><thead><tr><th>Lesson</th><th>New skill</th><th>Usually ends</th></tr></thead><tbody><tr><td>0 First steps</td><td>explore, find the shaft, descend</td><td>battery flat around Depth 5–6</td></tr><tr><td>1 Recharger</td><td>charge at Stations</td><td>flat between the Stations on 5 and 10</td></tr><tr><td>2 Outfitter</td><td>find, take and equip the Capacitor</td><td>flat between the Stations on 10 and 15</td></tr><tr><td>3 Trader</td><td>Shops: sell loot, buy and use Battery Cells</td><td>Stuck behind the first monsters on Depth 16–19</td></tr><tr><td>4 Survivor</td><td>fight or flee</td><td>The Foreman on Depth 20</td></tr><tr><td>5 Warden-breaker</td><td>Wardens, shields, Repair Kits</td><td>past The Foreman in many runs, then Depth 22–30</td></tr></tbody></table></div>
+<p>Reaching a new depth for the first time unlocks the matching <strong>tutorial</strong>, which explains what's new and the code that handles it, in your robot's language: Exploring (Depth 1), Stations (3), Gear (5), Shops (9), Monsters (15), Sound (19), The Foreman (20), Water (21), and more further down. Tutorials unlock quietly on the <strong>Tutorials</strong> page (a gold dot on the link means a new one), and the arena's feed notes each one.</p>
+<h2 id="help-sample-robots">Sample robots</h2>
+<p>The samples are commented, with things to try:</p>
+<ul><li><strong>First steps</strong>: the simplest robot. It charges at each Station, walks to each shaft and never picks anything up.</li><li><strong>Diver</strong>: dives, fights what it can beat, and grabs loot on Station levels.</li><li><strong>Delver</strong>: fights or flees, listens, keeps Repair Kits and Battery Cells for the way down, and searches Station levels for loot.</li><li><strong>Sneak</strong>: never starts a fight; keeps quiet near monsters and throws Decoys.</li><li><strong>Brawler</strong>: fights every monster it would beat, Wardens included.</li></ul>
+<h2 id="help-debugging-your-robot">Debugging your robot</h2>
+<ul><li><strong>An error with a line number:</strong> the code has a mistake there; the message says what, often with a hint. A syntax error found at <strong>Launch</strong> keeps you in the workshop and puts the cursor on its line.</li><li><strong><code>AttributeError: no field named …</code></strong> (Python): the fields of <code>my</code> keep the game's spelling (<code>my.stationCharge</code>, <code>my.maxEnergy</code>), while helpers use Python names (<code>go_to</code>). The message suggests the right name when it's close.</li><li><strong><code>'NoneType' object has no attribute …</code>:</strong> a helper found nothing and returned <code>None</code>. Check with <code>if thing is not None:</code> first.</li><li><strong>The robot stands still and scans:</strong> it has charted everything it can reach, or it's waiting at a Station to charge. Watch its log, or slow the speed down.</li><li><strong>"Stranded":</strong> the battery ran flat between Stations. Charge at every Station, carry less, or buy Battery Cells.</li><li><strong>The old and new versions swap places from dungeon to dungeon:</strong> one dungeon is one test. Try more before deciding.</li></ul>
+<h2 id="help-for-teachers">For teachers</h2>
+<p>The <strong>For teachers</strong> page has a teaching guide (pacing for about 12 periods and a lesson plan for each), an answer key for every lesson's TRY THIS, a worksheet, a rubric, a printable reference card and a Python primer. Nothing to install, no accounts and no tracking: the game runs in any up-to-date browser, Chromebooks included.</p>
+        </article>
+      </div>
+      <!-- /how-to-play -->
     </section>
 
   </main>

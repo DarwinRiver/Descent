@@ -64,7 +64,7 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 | `use_when_needed(my)` | `useWhenNeeded(myData)` | Repair Kit at half armor; Battery Cell when short of energy and most of it fits; EMP when worth it |
 | `visit_shop(my, keep, wants, up_to, keep_best)` | `visitShop(...)` | Sell loot (except `keep`, and the `keep_best` most valuable items), then buy up to `up_to` of each of `wants` |
 
-The full list is on the **Reference** page. Monsters' programs are on the **Bestiary** page (a monster shows up there once you've met it, or reached the level above where it first lives), and every tutorial your robots have unlocked is on the **Tutorials** page.
+The full list is on the **Reference** page (the **Reference** button in The Workshop). Monsters' programs are on the **Bestiary** page (a monster shows up there once you've met it, or reached the level above where it first lives), and every tutorial your robots have unlocked is on the **Tutorials** page.
 
 ## Testing a change
 1. **Save card** before you change your robot.

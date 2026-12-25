@@ -1,0 +1,130 @@
+# How to play
+
+## Quick start
+Descent is a game about programming a robot. The robot drops into a dungeon that goes down without end, and your program decides everything it does. The challenge: how deep can your code go, and how much can it bank on the way?
+
+1. **Watch a descent.** On the home page, press **Watch a descent**: four sample robots go down side by side, each in its own copy of the same dungeon. Slow the **Speed** slider down to follow one.
+2. **Load a lesson.** In **The Workshop**, pick **Load sample… → Lessons (Python) → Lesson 0: First steps**. Its code opens in the slot, with notes at the top that explain what it does and a **TRY THIS** list.
+3. **Launch.** Press **Launch** and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.
+4. **Change one thing.** Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.
+
+If something goes wrong, a red message under the robot's code names the line, and the robot's log under its map says what it tried and why it failed.
+
+## The workshop
+- **Load sample…** swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.
+- **Edit the code** in place, with line numbers and colours. Enter keeps the indentation, and indents after `:` or `{`. Your robots are kept in this browser.
+- **Add robot** adds a slot, up to four, each with its own colour. A robot whose code is empty doesn't play.
+- **Save card** downloads the robot as a trading card; **Load card** loads one. See [Robot cards](#robot-cards).
+- **Dungeon** names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See [Racing robots](#racing-robots).
+- **Launch** sends the robots down. The page moves to **The Dungeon**.
+
+## The dungeon
+Each level is a new map. The robot arrives on the **Landing** (↑) and goes down through the **Drop Shaft** (↓). The shafts only go down: there's no way back up.
+
+- **The robot starts each level knowing nothing.** Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. Grey is charted, dark is remembered, black is unknown.
+- **Energy.** The robot sets out with a Scanner and a battery of 4,500. Every action costs energy, and more the deeper it is (1 + 0.03 × (depth − 1) times as much). The bar under its map is its energy; the white line marks about what it needs to reach the next Station.
+- **Stations** ◆ are on Depth 3, then every 5th level (5, 10, 15…), plus Depth 21. They charge the battery, repair Armor and bank loot. Each holds one full battery for each robot on each level (`my.stationCharge`).
+- **Items.** A robot can equip 5 items and carry 8, and everything it carries slows it down. A cache on Depth 5 holds a **Capacitor** (+4,000 battery); a cache on Depth 15 holds a Blaster, Armor and a Kinetic Shield.
+- **Shops** `$` (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.
+- **Devices**: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.
+
+The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each mark means; the labels name the best item in each pile.
+
+## Monsters and Wardens
+**Monsters** arrive on Depth 16. They are programs too: they see and hear (moving, scanning, shooting and descending all make noise). The map shows them as letters in their own colours, dim when the robot only remembers where they were. The **Bestiary** page lists every kind your robots have met, or have come within a level of, with its stats and its full code: reading it is how you find its weaknesses.
+
+From Depth 20, every Station level has a **Warden** guarding its Drop Shaft: The Foreman (20), The Teller (25), Crucible (30), The Archivist (35), then two at once from Depth 40. Beat one for a Warden Core, or slip past. Shooting a Warden from afar doesn't work: each has its own answer to a sniper.
+
+**Depth bands** change the rules as the robot goes down:
+
+| Depth | Band | What's new |
+|---|---|---|
+| 1–20 | The Upper Workings | Stations, Shops, the first monsters and The Foreman |
+| 21–25 | The Flooded Vaults | Water slows the robot and doubles EM damage |
+| 26–30 | The Foundry | Vents that burn and Charging Pads that recharge |
+| 31–35 | The Data Crypts | More vaults and traps |
+| 36+ | The Deep | Everything |
+
+Traps and Shrines hide from Depth 25; vaults behind Locked Doors, Keycards and Unknown Devices from 29; turret rooms and nests from 33.
+
+## Scoring
+**Score** = banked wealth + 10 × depth² + 2,000 for each Warden the robot gets past.
+
+- Loot counts only once it's banked at a Station. Loot still in the robot's bag when it ends counts for nothing.
+- Depth counts more and more: Depth 10 is worth 1,000, Depth 20 is worth 4,000.
+- A Warden counts as passed once the robot stands on a Station below it: the one on Depth 21 for The Foreman, on 30 for The Teller, and so on.
+
+An expedition ends when the robot is **destroyed**, **stranded** (its battery ran flat), **Stuck** (a monster blocked its way 100 turns in a row) or **stopped** (its program failed 100 turns in a row). Death stops the game: there's no second life.
+
+## Racing robots
+Up to four robots go down side by side, on the same clock.
+
+- **Each in its own copy** (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.
+- **Share one dungeon** (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.
+
+The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and `emberfalls` are the same dungeon. **Copy link** shares it.
+
+When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
+
+**In The Dungeon:** the **Speed** slider runs from 0.05× (a robot step every few seconds) up to Max; the keys `-` and `+` halve and double it, and space pauses. **Skip to next level** plays on to the next depth. **Show plans** draws where each robot is heading, and **Show labels** names the loot, Stations and Shops on its map.
+
+**Testing a change:** press **Save card** before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.
+
+## Robot cards
+**Save card** downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. **Load card** brings it back into a workshop slot. Set the lines `@name`, `@designer` and `@version` at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)
+
+## Writing a robot
+A robot is a Python or JavaScript program with a function `run`. The game calls it every turn with everything the robot knows, and it returns one action.
+
+```python
+from descent import *
+
+def run(my):
+    return gear_up(my) or recharge(my) or head_down(my)
+```
+
+```js
+function run(myData) {
+    return gearUp(myData) || recharge(myData) || headDown(myData);
+}
+```
+
+- **Actions** are what a robot can do in one turn: `Move`, `Scan`, `Take`, `Equip`, `Use`, `Attack`, `Buy`, `Sell`, `Send`, `Descend`, `Wait` and more.
+- **Helpers** are ready-made functions that return an action, or nothing (`None` in Python, `null` in JavaScript) when they have nothing to do. Chain them with `or` (`||` in JavaScript): the first helper with something to do wins.
+- **`my`** (`myData` in JavaScript) holds what the robot knows: its position, energy, items, the map, the monsters it has seen and more.
+
+The **Reference** page lists every action, helper and field, in Python or JavaScript. Python robots run in the browser (the first one takes a few seconds to start), and a Python robot plays exactly as its JavaScript twin.
+
+## Lessons and tutorials
+The lessons are a ladder, in both languages. Each lesson is the one before it plus one new skill, and that skill gets the robot past one more gate:
+
+| Lesson | New skill | Usually ends |
+|---|---|---|
+| 0 First steps | explore, find the shaft, descend | battery flat around Depth 5–6 |
+| 1 Recharger | charge at Stations | flat between the Stations on 5 and 10 |
+| 2 Outfitter | find, take and equip the Capacitor | flat between the Stations on 10 and 15 |
+| 3 Trader | Shops: sell loot, buy and use Battery Cells | Stuck behind the first monsters on Depth 16–19 |
+| 4 Survivor | fight or flee | The Foreman on Depth 20 |
+| 5 Warden-breaker | Wardens, shields, Repair Kits | past The Foreman in many runs, then Depth 22–30 |
+
+Reaching a new depth for the first time unlocks the matching **tutorial**, which explains what's new and the code that handles it, in your robot's language: Exploring (Depth 1), Stations (3), Gear (5), Shops (9), Monsters (15), Sound (19), The Foreman (20), Water (21), and more further down. Tutorials unlock quietly on the **Tutorials** page (a gold dot on the link means a new one), and the arena's feed notes each one.
+
+## Sample robots
+The samples are commented, with things to try:
+
+- **First steps**: the simplest robot. It charges at each Station, walks to each shaft and never picks anything up.
+- **Diver**: dives, fights what it can beat, and grabs loot on Station levels.
+- **Delver**: fights or flees, listens, keeps Repair Kits and Battery Cells for the way down, and searches Station levels for loot.
+- **Sneak**: never starts a fight; keeps quiet near monsters and throws Decoys.
+- **Brawler**: fights every monster it would beat, Wardens included.
+
+## Debugging your robot
+- **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** keeps you in the workshop and puts the cursor on its line.
+- **`AttributeError: no field named …`** (Python): the fields of `my` keep the game's spelling (`my.stationCharge`, `my.maxEnergy`), while helpers use Python names (`go_to`). The message suggests the right name when it's close.
+- **`'NoneType' object has no attribute …`:** a helper found nothing and returned `None`. Check with `if thing is not None:` first.
+- **The robot stands still and scans:** it has charted everything it can reach, or it's waiting at a Station to charge. Watch its log, or slow the speed down.
+- **"Stranded":** the battery ran flat between Stations. Charge at every Station, carry less, or buy Battery Cells.
+- **The old and new versions swap places from dungeon to dungeon:** one dungeon is one test. Try more before deciding.
+
+## For teachers
+The **For teachers** page has a teaching guide (pacing for about 12 periods and a lesson plan for each), an answer key for every lesson's TRY THIS, a worksheet, a rubric, a printable reference card and a Python primer. Nothing to install, no accounts and no tracking: the game runs in any up-to-date browser, Chromebooks included.

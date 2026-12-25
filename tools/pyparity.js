@@ -54,7 +54,7 @@ if (require.main === module) {
         const browser = await chromium.launch();
         const page = await browser.newPage();
         page.on('pageerror', e => console.error('page error:', e.message));
-        await page.goto(`http://localhost:${server.address().port}/index.html`);
+        await page.goto(`http://localhost:${server.address().port}/index.html#workshop`);
         const jsCode = fs.readFileSync(jsFile, 'utf8'), pyCode = fs.readFileSync(pyFile, 'utf8');
         let same = 0;
         for (const seed of seeds) {

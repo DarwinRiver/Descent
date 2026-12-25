@@ -1,6 +1,9 @@
-// Builds teachers.html, the "For teachers" page, from the Markdown files in Teachers/.
-//   node tools/teachers.js           writes teachers.html
-//   node tools/teachers.js --check   exits 1 if teachers.html is out of date
+// Builds the pages made from Markdown, and keeps every page's header the same:
+//   teachers.html, the "For teachers" page, from the files in Teachers/;
+//   the How to play screen in index.html, from Guide/how-to-play.md;
+//   the header links of index, tutorials, bestiary, reference and teachers.
+//   node tools/pages.js           writes them
+//   node tools/pages.js --check   exits 1 if any is out of date
 // Edit the Markdown, then run this. It handles the Markdown the teacher pack uses:
 // headings, paragraphs, lists (nested by two spaces), tables, fenced code, **bold**,
 // *italic*, `code`, [links](...) and bare https:// addresses.
@@ -28,7 +31,9 @@ const escape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g,
 const slug = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^\w\- ]/g, '').trim().replace(/ /g, '-');
 
 /** A link in the pack: another .md file becomes its tab on this page; anything else stays as it is. */
+let anchorPrefix = '';   // set while rendering a page whose heading ids carry a prefix
 function href(target) {
+    if (target.startsWith('#')) return '#' + anchorPrefix + target.slice(1);
     const m = target.match(/^([\w-]+)\.md(#.*)?$/);
     if (m) return m[2] || '#' + docId(m[1] + '.md');
     if (/^[\w./-]+$/.test(target) && !target.startsWith('#')) return 'https://github.com/DarwinRiver/Descent/blob/main/Teachers/' + target;
@@ -48,11 +53,12 @@ function inline(text) {
 }
 
 /** One Markdown file to HTML. `ids` collects heading ids across the page, so each is used once. */
-function render(md, ids) {
+function render(md, ids, opts = {}) {
+    const shift = opts.shift ?? 1, prefix = opts.prefix || '';
     const lines = md.replace(/\r/g, '').split('\n');
     const out = [];
     let i = 0;
-    const headingId = text => { let id = slug(text), n = 1; while (ids.has(id)) id = `${slug(text)}-${++n}`; ids.add(id); return id; };
+    const headingId = text => { const base = prefix + slug(text); let id = base, n = 1; while (ids.has(id)) id = `${base}-${++n}`; ids.add(id); return id; };
     const isBlockStart = l => /^(#{1,6} |```|\|)/.test(l) || /^\s*([-*]|\d+\.) /.test(l);
 
     // A list starting at line i, with items indented by `indent` spaces.
@@ -98,7 +104,8 @@ function render(md, ids) {
         let m;
         if ((m = l.match(/^(#{1,6}) (.*)$/))) {
             const level = m[1].length, html = inline(m[2]);
-            out.push(level === 1 ? `<h2>${html}</h2>` : `<h${level + 1} id="${headingId(m[2].replace(/`/g, ''))}">${html}</h${level + 1}>`);
+            if (level === 1 && shift === 0) { i++; continue; }   // the page's own title is shown beside it
+            out.push(level === 1 ? `<h2>${html}</h2>` : `<h${level + shift} id="${headingId(m[2].replace(/`/g, ''))}">${html}</h${level + shift}>`);
             i++;
         } else if ((m = l.match(/^```(\w*)/))) {
             const lang = m[1], code = [];
@@ -121,7 +128,25 @@ function render(md, ids) {
     return out.join('\n');
 }
 
-function build() {
+// The header on every page. On index.html the first four are its screens.
+const NAV = [['home', 'Home'], ['workshop', 'The Workshop'], ['dungeon', 'The Dungeon'], ['help', 'How to play'],
+    ['tutorials.html', 'Tutorials'], ['bestiary.html', 'Bestiary'], ['teachers.html', 'For teachers']];
+function nav(page) {
+    const links = NAV.map(([to, label]) => {
+        const screen = !to.endsWith('.html');
+        const href = screen ? (page === 'index.html' ? `#${to}` : `index.html#${to}`) : to;
+        return `      <a href="${href}"${screen ? ` data-screen="${to}"` : ''}${to === page ? ' aria-current="page"' : ''}>${label}</a>`;
+    });
+    return `<nav class="site-nav">\n${links.join('\n')}\n    </nav>`;
+}
+const HEADER = page => `<header class="topbar">
+    <a class="logo" href="${page === 'index.html' ? '#home' : 'index.html#home'}">DESCENT</a>
+    ${nav(page)}
+  </header>`;
+const withHeader = (html, page) => html.replace(/<header class="topbar">[\s\S]*?<\/header>/, HEADER(page));
+
+function teachers() {
+    anchorPrefix = '';
     const ids = new Set(DOCS.map(([f]) => docId(f)));
     const sections = DOCS.map(([file, label]) => {
         const html = render(fs.readFileSync(path.join(ROOT, 'Teachers', file), 'utf8'), ids);
@@ -139,18 +164,9 @@ ${html}
   <meta name="description" content="Descent for teachers: a guide, answer key, worksheet, rubric, reference card and Python primer.">
   <link rel="stylesheet" href="Code/style.css">
 </head>
-<!-- Made by tools/teachers.js from the files in Teachers/: edit those, then run node tools/teachers.js. -->
+<!-- Made by tools/pages.js from the files in Teachers/: edit those, then run node tools/pages.js. -->
 <body class="teachers-page">
-  <header class="topbar">
-    <a class="logo" href="index.html">DESCENT</a>
-    <nav>
-      <a href="index.html">Workshop</a>
-      <a href="tutorials.html">Tutorials</a>
-      <a href="bestiary.html">Bestiary</a>
-      <a href="reference.html">Reference</a>
-      <a href="teachers.html" aria-current="page">For teachers</a>
-    </nav>
-  </header>
+  ${HEADER('teachers.html')}
 
   <main class="page teachers-body">
     <nav class="doc-tabs" aria-label="Teacher pack">
@@ -181,12 +197,44 @@ ${sections.join('\n')}
 `;
 }
 
-const html = build();
-const file = path.join(ROOT, 'teachers.html');
-if (process.argv.includes('--check')) {
-    const same = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === html;
-    console.log(same ? 'teachers.html is up to date' : 'teachers.html is out of date: run node tools/teachers.js');
-    process.exit(same ? 0 : 1);
+/** The How to play screen: a list of its sections beside the guide. */
+function howToPlay() {
+    anchorPrefix = 'help-';
+    const md = fs.readFileSync(path.join(ROOT, 'Guide/how-to-play.md'), 'utf8');
+    const html = render(md, new Set(), { shift: 0, prefix: 'help-' });
+    anchorPrefix = '';
+    const toc = [...html.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map(m => `          <a href="#${m[1]}">${m[2].replace(/<[^>]+>/g, '')}</a>`);
+    return `<!-- how-to-play: made by tools/pages.js from Guide/how-to-play.md -->
+      <div class="help">
+        <aside class="help-side">
+          <h2>How to play</h2>
+          <nav class="help-toc" aria-label="Sections">
+${toc.join('\n')}
+          </nav>
+          <a class="help-source" href="reference.html">Reference: every action and helper</a>
+        </aside>
+        <article class="help-content">
+${html}
+        </article>
+      </div>
+      <!-- /how-to-play -->`;
 }
-fs.writeFileSync(file, html);
-console.log('wrote teachers.html');
+
+function build() {
+    const out = { 'teachers.html': teachers() };
+    for (const page of ['index.html', 'tutorials.html', 'bestiary.html', 'reference.html']) {
+        let html = withHeader(fs.readFileSync(path.join(ROOT, page), 'utf8'), page);
+        if (page === 'index.html') html = html.replace(/<!-- how-to-play[\s\S]*?<!-- \/how-to-play -->/, () => howToPlay());
+        out[page] = html;
+    }
+    return out;
+}
+
+const pages = build();
+const stale = Object.keys(pages).filter(p => !fs.existsSync(path.join(ROOT, p)) || fs.readFileSync(path.join(ROOT, p), 'utf8') !== pages[p]);
+if (process.argv.includes('--check')) {
+    console.log(stale.length ? `out of date: ${stale.join(', ')}: run node tools/pages.js` : 'pages are up to date');
+    process.exit(stale.length ? 1 : 0);
+}
+for (const p of stale) fs.writeFileSync(path.join(ROOT, p), pages[p]);
+console.log(stale.length ? `wrote ${stale.join(', ')}` : 'pages are up to date');

@@ -77,7 +77,7 @@ Every period has the same shape:
 The [answer key](answer-key.md) gives the expected result of every TRY THIS, measured over 20 seeds where it can be, and says what to watch for where it can't. Students try only a few seeds, so their numbers will differ; the direction (better or worse) should match where the key calls a result clear. Each robot has its own copy of the dungeon (unless **Share one dungeon** is ticked), so it plays exactly as it would alone.
 
 ## Setting up
-- **Nothing to install.** The game runs in any up-to-date browser, including managed Chrome on Chromebooks, at https://darwinriver.github.io/Descent/ .
+- **Nothing to install.** The game runs in any up-to-date browser, including managed Chrome on Chromebooks, at https://darwinriver.github.io/Descent/ . It opens on a home page: students load and launch robots in **The Workshop**, watch them in **The Dungeon**, and **How to play** is the players' guide. The **Reference** page is a button in The Workshop.
 - **The game moved.** Until 20 December 2026 it was at ludocia.github.io/Descent, which no longer opens. A browser keeps robots, records, the Bestiary and unlocked tutorials for each web address separately, so at the new address everything starts afresh:
   - Students start with empty slots: they load their saved robot cards (cards saved at the old address load fine). A robot that was never saved as a card can't be recovered: restart from the lesson sample (**Load sample…**).
   - The Bestiary and the tutorials are locked again until a robot reaches each depth. For example, The Foreman's Bestiary entry stays locked until a robot reaches Depth 19, so have students run Lesson 4 once before period 8's "read The Foreman in the Bestiary".

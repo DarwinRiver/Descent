@@ -275,6 +275,8 @@ let together = false;   // how the robots on screen were launched
  * down one dungeon together, on one clock.
  */
 async function launch() {
+    again = seed => { ($('seed') as HTMLInputElement).value = seed; launch(); };
+    watching = false;
     $('launch-error').textContent = '';
     const typed = ($('seed') as HTMLInputElement).value.trim();
     seedText = typed || randomSeedText();
@@ -286,12 +288,12 @@ async function launch() {
     history.replaceState(null, '', url.toString());
 
     const ready = slots.filter(s => s.code.trim());
-    if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; return; }
+    if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; location.hash = 'workshop'; return; }
     together = share && ready.length > 1;
     const world = together ? new World(seedText, {}) : null;
     ($('launch') as HTMLButtonElement).disabled = true;
     $('launch-error').textContent = ''; $('launch-status').textContent = 'Starting…';
-    try { await monstersReady; } catch (e) { $('launch-status').textContent = ''; $('launch-error').textContent = `${(e as Error).message} (open the game from its web site, or a local web server)`; ($('launch') as HTMLButtonElement).disabled = false; return; }
+    try { await monstersReady; } catch (e) { $('launch-status').textContent = ''; $('launch-error').textContent = `${(e as Error).message} (open the game from its web site, or a local web server)`; ($('launch') as HTMLButtonElement).disabled = false; location.hash = 'workshop'; return; }
     stopAll();
     const loaded: Runner[] = [];
     for (let i = 0; i < slots.length; i++) {
@@ -311,16 +313,53 @@ async function launch() {
     renderSlots();
     ($('launch') as HTMLButtonElement).disabled = false;
     $('launch-error').textContent = ''; $('launch-status').textContent = '';
-    if (loaded.length === 0) { $('launch-error').textContent = 'No robot could start: see the messages above.'; return; }
+    if (loaded.length === 0) { $('launch-error').textContent = 'No robot could start: see the messages above.'; location.hash = 'workshop'; return; }
     // A race with a robot that can't play would quietly leave it out: fix it first.
     const broken = slots.filter(s => s.code.trim() && s.error);
     if (broken.length) {
         for (const r of loaded) r.expedition.bot.stop();
         const names = broken.map(s => robotName(s.code, slots.indexOf(s)));
         $('launch-error').textContent = `${names.join(' and ')} can't play (see ${broken.length > 1 ? 'their messages' : 'its message'} above). Fix ${broken.length > 1 ? 'them' : 'it'}, or clear ${broken.length > 1 ? 'their' : 'its'} code, then Launch again.`;
+        location.hash = 'workshop';
         return;
     }
     startArena(loaded);
+    location.hash = 'dungeon';
+}
+
+/** Launches the race again: the workshop's robots, or the sample robots after Watch a descent. */
+let again: (seed: string) => void = () => {};
+/** True while the arena shows the sample robots (they unlock no tutorials and keep no records). */
+let watching = false;
+const WATCH_SAMPLES = ['Samples/lessons/lesson5-warden-breaker.js', 'Samples/delver.js', 'Samples/sneak.js', 'Samples/brawler.js'];
+const WATCH_COLOURS = ['#4cc9f0', '#f4a261', '#b5e48c', '#e76f51'];
+
+/** Watch a descent: four sample robots, each in its own copy of a new dungeon, leaving the workshop as it is. */
+async function watchSamples(seed = '') {
+    again = s => watchSamples(s);
+    seedText = seed || randomSeedText();
+    location.hash = 'dungeon';
+    $('arena-empty').hidden = true;
+    $('arena-status').hidden = false;
+    $('arena-status').textContent = 'Starting the sample robots…';
+    try {
+        await monstersReady;
+        const codes = await Promise.all(WATCH_SAMPLES.map(fetchSample));
+        stopAll();
+        const loaded: Runner[] = [];
+        for (let i = 0; i < codes.length; i++) {
+            const bot = await SandboxedBot.load(codes[i], hashSeed(seedText));
+            const expedition = new Expedition(robotName(codes[i], i), seedText, bot, {});
+            expedition.colour = WATCH_COLOURS[i];
+            expedition.tutorialsInFeed = false;
+            loaded.push({ expedition, code: codes[i], colour: expedition.colour, view: document.createElement('div') });
+        }
+        watching = true;
+        together = false;
+        startArena(loaded);
+    } catch (e) {
+        $('arena-status').innerHTML = `The sample robots could not start: ${escapeHTML((e as Error).message)} (open the game from its web site, or a local web server). <a href="#workshop">Back to the workshop</a>`;
+    }
 }
 
 function startArena(list: Runner[]) {
@@ -346,7 +385,8 @@ function startArena(list: Runner[]) {
         (r.view.querySelector('h3') as HTMLElement).textContent = r.expedition.name;
         views.appendChild(r.view);
     }
-    $('setup').hidden = true;
+    $('arena-empty').hidden = true;
+    $('arena-status').hidden = true;
     $('arena').hidden = false;
     lastFrame = performance.now();
     render();
@@ -475,8 +515,8 @@ function renderLeaderboard() {
 }
 
 function showResults() {
-    for (const r of runners) noteMet(r.expedition.metKinds);
-    for (const r of runners) noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
+    if (!watching) for (const r of runners) noteMet(r.expedition.metKinds);
+    if (!watching) for (const r of runners) noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
     const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
@@ -487,8 +527,8 @@ function showResults() {
         ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>
         <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button><button id="results-back">Back to the workshop</button></div>`;
     box.hidden = false;
-    $('again').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = seedText; launch(); });
-    $('again-new').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = ''; launch(); });
+    $('again').addEventListener('click', () => again(seedText));
+    $('again-new').addEventListener('click', () => again(''));
     $('results-back').addEventListener('click', backToWorkshop);
 }
 
@@ -501,8 +541,12 @@ function endedBrief(r: Runner): string {
 
 function backToWorkshop() {
     stopAll();
-    $('arena').hidden = true;
-    $('setup').hidden = false;
+    location.hash = 'workshop';
+}
+
+/** Leaving The Dungeon pauses the race; a robot's program error shows under its code in the workshop. */
+function leftDungeon() {
+    if (!stopped && runners.some(r => !r.expedition.ended)) { paused = true; $('pause').textContent = 'Resume'; }
     // A robot whose program raised an error: show the error under its code, at the line it names.
     let shown = false;
     for (const r of runners) {
@@ -518,9 +562,33 @@ function backToWorkshop() {
 // page: the deepest level any of the player's robots has reached.
 
 function checkTutorials() {
+    if (watching) return;
     const before = deepestDepth();
     for (const r of runners) noteDepth(r.expedition.depth);
     if (deepestDepth() !== before) markNewTutorials();
+}
+
+// ---------------------------------------------------------------- screens
+// The page has four screens, picked by the address bar's #home, #workshop,
+// #dungeon or #help (or the id of something on one, such as a heading of How to play).
+
+const SCREENS = ['home', 'workshop', 'dungeon', 'help'];
+let currentScreen = '';
+
+function showScreen() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    let name = SCREENS.includes(hash) ? hash : hash === 'arena' ? 'dungeon' : '';
+    const target = !name && hash ? document.getElementById(hash) : null;
+    if (target) name = (target.closest('.screen') as HTMLElement | null)?.id.replace('screen-', '') || '';
+    if (!name) name = new URL(location.href).searchParams.has('dungeon') || new URL(location.href).searchParams.has('seed') ? 'workshop' : 'home';
+    if (currentScreen === 'dungeon' && name !== 'dungeon') leftDungeon();
+    document.querySelectorAll<HTMLElement>('.screen').forEach(s => s.hidden = s.id !== 'screen-' + name);
+    document.querySelectorAll<HTMLAnchorElement>('.site-nav a[data-screen]').forEach(a => a.toggleAttribute('aria-current', a.dataset.screen === name));
+    if (name === 'dungeon') { $('arena-empty').hidden = runners.length > 0 || !$('arena-status').hidden; $('arena').hidden = !runners.length; }
+    const changed = name !== currentScreen;
+    currentScreen = name;
+    if (target) target.scrollIntoView();
+    else if (changed) window.scrollTo(0, 0);
 }
 
 // ------------------------------------------------------------------ start
@@ -530,6 +598,10 @@ const monstersReady: Promise<void> = loadMonsters();
 
 async function start() {
     markNewTutorials();
+    addEventListener('hashchange', showScreen);
+    showScreen();
+    $('watch').addEventListener('click', () => watchSamples());
+    $('watch-empty').addEventListener('click', ev => { ev.preventDefault(); watchSamples(); });
     const params = new URL(location.href).searchParams;
     const fromURL = params.get('dungeon') || params.get('seed');
     if (fromURL) ($('seed') as HTMLInputElement).value = fromURL;
@@ -554,7 +626,7 @@ async function start() {
     showSpeed();
     $('speed').addEventListener('input', showSpeed);
     document.addEventListener('keydown', ev => {
-        if ($('arena').hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if ($('screen-dungeon').hidden || $('arena').hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
         const t = ev.target as HTMLElement;
         if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range'))) return;
         if (ev.key === '-' || ev.key === '[') { nudgeSpeed(-30); ev.preventDefault(); }

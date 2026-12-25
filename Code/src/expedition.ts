@@ -212,6 +212,9 @@ class Expedition {
 
     calm: boolean;            // a calm dungeon: no monsters and no traps (the layout and loot are the same)
 
+    /** Whether the feed notes each tutorial unlocked (off when only watching sample robots, which unlock nothing). */
+    tutorialsInFeed = true;
+
     constructor(name: string, seedText: string, bot: Bot, options: { calm?: boolean, dungeon?: World } = {}) {
         this.name = name;
         this.dungeon = options.dungeon || new World(seedText, { calm: options.calm });
@@ -356,7 +359,7 @@ class Expedition {
         for (const scroll of scrollsAt(depth, this.calm)) {
             if (this.scrolls.includes(scroll.id)) continue;
             this.scrolls.push(scroll.id);
-            this.addFeed(`Unlocked a tutorial: ${scroll.title}`, 'scroll');
+            if (this.tutorialsInFeed) this.addFeed(`Unlocked a tutorial: ${scroll.title}`, 'scroll');
         }
     }
 

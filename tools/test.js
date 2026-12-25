@@ -830,8 +830,8 @@ async function check(name, fn) {
         }
     });
 
-    await check('teachers.html matches the Markdown in Teachers/ (node tools/teachers.js)', () => {
-        require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'teachers.js'), '--check']);
+    await check('pages made from Markdown are up to date (node tools/pages.js)', () => {
+        require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'pages.js'), '--check']);
     });
 
     console.log(`${passed} passed`);
