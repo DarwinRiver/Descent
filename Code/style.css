@@ -72,6 +72,8 @@ select, input[type=text] {
 
 /* Arena */
 .controls .seed-label { margin-left: 12px; }
+/* In the floating header: a second row, under the tabs */
+.topbar #race-controls { flex-basis: 100%; justify-content: flex-end; margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--line); gap: 10px 14px; }
 .dungeon-box { display: inline-flex; align-items: center; gap: 4px; }
 #seed { width: 220px; }
 button.dice { padding: 4px 6px; line-height: 0; }

@@ -456,6 +456,7 @@ function startArena(list) {
     $('arena-empty').hidden = true;
     $('arena-status').hidden = true;
     $('arena').hidden = false;
+    showRaceControls();
     lastFrame = performance.now();
     render();
     requestAnimationFrame(frame);
@@ -658,10 +659,18 @@ function showScreen() {
     }
     const changed = name !== currentScreen;
     currentScreen = name;
+    showRaceControls();
     if (target)
         target.scrollIntoView();
     else if (changed)
         window.scrollTo(0, 0);
+}
+/** The race controls ride in the floating header, under the tabs, while The Dungeon shows a race. */
+function showRaceControls() {
+    const bar = $('race-controls'), header = document.querySelector('.topbar');
+    if (header && bar.parentElement !== header)
+        header.appendChild(bar);
+    bar.hidden = currentScreen !== 'dungeon' || !runners.length;
 }
 // ------------------------------------------------------------------ start
 // The monster programs, loaded once (Expeditions need them).
