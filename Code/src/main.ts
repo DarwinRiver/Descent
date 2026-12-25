@@ -35,24 +35,31 @@ const MAX_ROBOTS = 4;
 const TICKS_PER_SECOND = 60;     // at 1×
 
 // The speed slider is logarithmic: its value v gives 10^(v/100)×, from 0.05× to 200×;
-// at the far right it's Max (as fast as the computer can go).
+// at the far right it's Max (as fast as the computer can go), and at the far left it pauses.
 const SPEED_STORE = 'descent.speed1';   // renamed when the default became 1×, so everyone starts there
 const SPEED_MAX_FROM = 235;
+const SPEED_PAUSE_TO = -135;   // this and below (the slider's left end): paused
 function speedSetting(): number | 'max' {
     const v = Number(($('speed') as HTMLInputElement).value);
-    return v >= SPEED_MAX_FROM ? 'max' : Math.pow(10, v / 100);
+    return v >= SPEED_MAX_FROM ? 'max' : v <= SPEED_PAUSE_TO ? 0 : Math.pow(10, v / 100);
 }
+const isPaused = () => speedSetting() === 0;
+let resumeAt = '0';   // the slider's last moving position, for space to resume
 function speedText(speed: number | 'max'): string {
     if (speed === 'max') return 'Max';
+    if (speed === 0) return 'Paused';
     return speed < 10 ? `${parseFloat(speed.toPrecision(2))}×` : `${Math.round(speed)}×`;
 }
 function showSpeed() {
     const speed = speedSetting();
     let text = speedText(speed);
     // At slow speeds, say how long one robot step (11 ticks) takes on screen.
-    if (speed !== 'max' && speed < 1) text += ` · a step every ~${(11 / (TICKS_PER_SECOND * speed)).toFixed(1)} s`;
+    if (speed !== 'max' && speed > 0 && speed < 1) text += ` · a step every ~${(11 / (TICKS_PER_SECOND * speed)).toFixed(1)} s`;
     $('speed-label').textContent = text;
-    try { localStorage.setItem(SPEED_STORE, ($('speed') as HTMLInputElement).value); } catch (e) { /* storage may be off */ }
+    lastFrame = performance.now();
+    if (speed === 0) return;   // a pause isn't remembered for next time
+    resumeAt = ($('speed') as HTMLInputElement).value;
+    try { localStorage.setItem(SPEED_STORE, resumeAt); } catch (e) { /* storage may be off */ }
 }
 /** Moves the slider by `steps` (30 is about twice as fast or slow). */
 function nudgeSpeed(steps: number) {
@@ -253,7 +260,6 @@ interface Runner {
 let runners: Runner[] = [];
 let seedText = '';
 let target = 0;           // the tick the arena is playing to
-let paused = false;
 let busy = false;
 let stopped = true;
 let lastFrame = 0;
@@ -363,8 +369,9 @@ async function watchSamples(seed = '') {
 
 function startArena(list: Runner[]) {
     runners = list;
-    target = 0; paused = false; stopped = false; busy = false;
-    $('pause').textContent = 'Pause';
+    target = 0; stopped = false; busy = false;
+    // A new race doesn't start paused.
+    if (isPaused()) { ($('speed') as HTMLInputElement).value = resumeAt; showSpeed(); }
     $('arena-seed').textContent = seedText;
     $('results').hidden = true;
     const views = $('views');
@@ -402,7 +409,8 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     const dt = Math.min(100, now - lastFrame);
     lastFrame = now;
-    if (busy || paused) return;
+    // Paused at the slider's left end, or while another screen is shown.
+    if (busy || isPaused() || currentScreen !== 'dungeon') return;
     busy = true;
     advance(dt).then(() => { busy = false; render(); });
 }
@@ -438,7 +446,7 @@ function render() {
     checkTutorials();
     renderLeaderboard();
     const finished = runners.length > 0 && runners.every(r => r.expedition.ended);
-    for (const id of ['pause', 'stop']) ($(id) as HTMLButtonElement).disabled = finished;
+    for (const id of ['stop']) ($(id) as HTMLButtonElement).disabled = finished;
     if (finished && $('results').hidden) showResults();
 }
 
@@ -513,11 +521,10 @@ function showResults() {
     box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
         <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
         ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>
-        <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button><button id="results-back">Back to the workshop</button></div>`;
+        <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => again(seedText));
     $('again-new').addEventListener('click', () => again(''));
-    $('results-back').addEventListener('click', backToWorkshop);
 }
 
 /** How a run ended, for the results table: a program error is only named (its robot's summary below quotes it). */
@@ -527,14 +534,8 @@ function endedBrief(r: Runner): string {
     return isPython(r.code) ? pythonize(e.ended!.text) : e.ended!.text;
 }
 
-function backToWorkshop() {
-    stopAll();
-    location.hash = 'workshop';
-}
-
-/** Leaving The Dungeon pauses the race; a robot's program error shows under its code in the workshop. */
+/** The race waits while another screen is shown; a robot's program error shows under its code in the workshop. */
 function leftDungeon() {
-    if (!stopped && runners.some(r => !r.expedition.ended)) { paused = true; $('pause').textContent = 'Resume'; }
     // A robot whose program raised an error: show the error under its code, at the line it names.
     let shown = false;
     for (const r of runners) {
@@ -609,7 +610,6 @@ async function start() {
 
     $('add-robot').addEventListener('click', addRobot);
     $('launch').addEventListener('click', () => launch());
-    $('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; lastFrame = performance.now(); });
     try { const v = localStorage.getItem(SPEED_STORE); if (v !== null && v !== '') ($('speed') as HTMLInputElement).value = v; } catch (e) { /* storage may be off */ }
     showSpeed();
     $('speed').addEventListener('input', showSpeed);
@@ -619,14 +619,16 @@ async function start() {
         if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range'))) return;
         if (ev.key === '-' || ev.key === '[') { nudgeSpeed(-30); ev.preventDefault(); }
         else if (ev.key === '+' || ev.key === '=' || ev.key === ']') { nudgeSpeed(30); ev.preventDefault(); }
-        else if (ev.key === ' ' && t.tagName !== 'BUTTON') { ($('pause') as HTMLButtonElement).click(); ev.preventDefault(); }
+        else if (ev.key === ' ' && t.tagName !== 'BUTTON') {   // space: pause (the slider's left end), or back to the speed before
+            const box = $('speed') as HTMLInputElement;
+            box.value = isPaused() ? resumeAt : box.min;
+            showSpeed(); ev.preventDefault();
+        }
     });
     $('stop').addEventListener('click', () => {
         for (const r of runners) if (!r.expedition.ended) r.expedition.bot.stop();
         stopped = true;
-        $('pause').textContent = 'Stopped';
     });
-    $('back').addEventListener('click', backToWorkshop);
 }
 
 start();

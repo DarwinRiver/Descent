@@ -66,7 +66,7 @@ The dungeon's name is its seed: the same name always makes the same dungeon, and
 
 When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
 
-**In The Dungeon:** the **Speed** slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; the keys `-` and `+` halve and double it, and space pauses. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.
+**In The Dungeon:** the **Speed** slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; drag it all the way left to pause. The keys `-` and `+` halve and double it, and space pauses and resumes. The race waits while you look at another screen. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.
 
 **Testing a change:** press **Save card** before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.
 

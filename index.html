@@ -147,14 +147,12 @@
     <p id="arena-status" class="message big" hidden></p>
     <section id="arena" hidden>
       <div class="row controls">
-        <button id="pause">Pause</button>
-        <label class="speed" title="Drag left to slow down (down to one robot step every few seconds), right to speed up. Keys: - and + (or [ and ]), space to pause.">Speed
-          <input id="speed" type="range" min="-130" max="240" step="1" value="0" list="speed-marks" aria-describedby="speed-label">
+        <label class="speed" title="Drag left to slow down (down to one robot step every few seconds), all the way left to pause, right to speed up. Keys: - and + (or [ and ]), space to pause and resume.">Speed
+          <input id="speed" type="range" min="-150" max="240" step="1" value="0" list="speed-marks" aria-describedby="speed-label">
           <output id="speed-label" for="speed">1×</output>
         </label>
-        <datalist id="speed-marks"><option value="-100"></option><option value="0"></option><option value="100"></option><option value="200"></option><option value="240"></option></datalist>
+        <datalist id="speed-marks"><option value="-150"></option><option value="-100"></option><option value="0"></option><option value="100"></option><option value="200"></option><option value="240"></option></datalist>
         <button id="stop" class="danger">Stop</button>
-        <button id="back">Back to the workshop</button>
         <span class="seed-label">Dungeon <strong id="arena-seed"></strong></span>
         <span id="tick" class="muted"></span>
       </div>
@@ -228,7 +226,7 @@
 <ul><li><strong>Each in its own copy</strong> (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.</li><li><strong>Share one dungeon</strong> (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.</li></ul>
 <p>The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and <code>emberfalls</code> are the same dungeon. The page's address carries it (<code>?dungeon=</code>), so copy the address to share it.</p>
 <p>When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. <strong>Again in the same dungeon</strong> and <strong>Again in a new dungeon</strong> launch again.</p>
-<p><strong>In The Dungeon:</strong> the <strong>Speed</strong> slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; the keys <code>-</code> and <code>+</code> halve and double it, and space pauses. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.</p>
+<p><strong>In The Dungeon:</strong> the <strong>Speed</strong> slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; drag it all the way left to pause. The keys <code>-</code> and <code>+</code> halve and double it, and space pauses and resumes. The race waits while you look at another screen. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.</p>
 <p><strong>Testing a change:</strong> press <strong>Save card</strong> before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.</p>
 <h2 id="help-robot-cards">Robot cards</h2>
 <p><strong>Save card</strong> downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. <strong>Load card</strong> brings it back into a workshop slot. Set the lines <code>@name</code>, <code>@designer</code> and <code>@version</code> at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)</p>
