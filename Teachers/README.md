@@ -2,7 +2,7 @@
 
 Descent is a free browser game where students write short programs, in Python or JavaScript, that control a robot. The robot explores a dungeon that goes down without end, collects loot, sends it home from Stations, and deals with monsters that are programs too. The challenge is to see how deep a robot can go and how much it can bank before it is destroyed or its battery runs flat. Students read working code, change it, test the change on several dungeons, and keep what helps.
 
-This folder has what you need to teach a unit with it:
+The teacher pack has what you need to teach a unit with it:
 
 - this guide: what students learn, pacing, lesson plans, classroom setup, privacy and standards;
 - [rubric.md](rubric.md): a grading rubric that rewards testing and reasoning, not luck;

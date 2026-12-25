@@ -830,5 +830,9 @@ async function check(name, fn) {
         }
     });
 
+    await check('teachers.html matches the Markdown in Teachers/ (node tools/teachers.js)', () => {
+        require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'teachers.js'), '--check']);
+    });
+
     console.log(`${passed} passed`);
 })();

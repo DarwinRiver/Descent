@@ -197,3 +197,51 @@ pre.code-view { color: #d4d4d4; }
 .k-locked { background: #c0392b; }
 .k-monster { background: #e5484d; color: #111; padding: 0 3px; border-radius: 2px; }
 .topbar nav a.has-new::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: #ffd34d; vertical-align: super; }
+
+/* For teachers (teachers.html, made by tools/teachers.js) */
+.teachers-body { max-width: 980px; }
+.doc-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 22px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.doc-tabs a { color: var(--muted); text-decoration: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; background: var(--panel); }
+.doc-tabs a:hover { color: var(--text); border-color: var(--muted); }
+.doc-tabs a[aria-current] { color: var(--text); border-color: var(--accent); background: #16263a; }
+.teacher-doc { position: relative; font-size: 15.5px; line-height: 1.6; }
+.teacher-doc h2 { font-size: 26px; margin: 0 90px 14px 0; }
+.teacher-doc h3 { font-size: 19px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.teacher-doc h4 { font-size: 16px; margin: 22px 0 6px; scroll-margin-top: 16px; }
+.teacher-doc p, .teacher-doc li { color: #d9dde3; }
+.teacher-doc ul, .teacher-doc ol { padding-left: 24px; }
+.teacher-doc li { margin: 4px 0; }
+.teacher-doc li > p { margin: 4px 0; }
+.teacher-doc strong { color: #fff; }
+.teacher-doc code { background: #1c222b; padding: 1px 5px; border-radius: 4px; }
+.teacher-doc pre.code-view { background: #0b0d10; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.teacher-doc pre.code-view code { background: none; padding: 0; }
+.teacher-doc .table-wrap { overflow-x: auto; margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 8px; }
+.teacher-doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.teacher-doc th { text-align: left; background: var(--panel-2); color: #fff; font-weight: 600; }
+.teacher-doc th, .teacher-doc td { padding: 7px 10px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.teacher-doc tbody tr:nth-child(even) td { background: #13161b; }
+.teacher-doc tbody tr:last-child td { border-bottom: 0; }
+.teacher-doc .write-line { display: block; border-bottom: 1px solid var(--muted); height: 2.2em; margin-bottom: 6px; }
+.teacher-doc .write-line.short { display: inline-block; width: 11em; height: 1.1em; margin: 0 4px; }
+.print-doc { position: absolute; top: 2px; right: 0; }
+#worksheet td { height: 2.6em; }
+
+@media print {
+  body.teachers-page { background: #fff; color: #000; }
+  .teachers-page .topbar, .teachers-page .doc-tabs, .teachers-page .print-doc { display: none; }
+  .teachers-page main { padding: 0; max-width: none; }
+  .teacher-doc { font-size: 11pt; }
+  .teacher-doc p, .teacher-doc li, .teacher-doc strong, .teacher-doc th, .teacher-doc h2, .teacher-doc h3, .teacher-doc h4 { color: #000; }
+  .teacher-doc a { color: #000; }
+  .teacher-doc code { background: #eee; color: #000; }
+  .teacher-doc pre.code-view { background: #f6f6f6; border-color: #bbb; color: #000; white-space: pre-wrap; }
+  .teacher-doc pre.code-view span { color: #000 !important; font-style: normal !important; }
+  .teacher-doc .table-wrap { border-color: #999; overflow: visible; }
+  .teacher-doc th { background: #eee; }
+  .teacher-doc th, .teacher-doc td { border: 1px solid #999; }
+  .teacher-doc tbody tr:nth-child(even) td { background: none; }
+  .teacher-doc h3 { border-top-color: #bbb; break-after: avoid; }
+  .teacher-doc tr { break-inside: avoid; }
+  .teacher-doc .write-line { border-bottom-color: #000; }
+}
