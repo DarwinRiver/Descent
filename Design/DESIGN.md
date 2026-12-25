@@ -580,7 +580,7 @@ Every expedition is generated from a **seed**.
 - The workshop calls it the **Dungeon**: the dungeon's name is its seed.
 - **Random** is the default: an empty box makes a new dungeon on every launch, and the dice button next to the box fills in a random name that is easy to say and remember, an adjective, a thing and a place, such as "Sunken Copper Crypt" (`randomSeedText`, 27,000 of them).
 - **Typed in**: any word, phrase or number, such as `Ember Falls` or `42`. Only its letters and digits count, in lower case (`seedKey` in `seed.ts`), so "Ember Falls!", `ember-falls` and `emberfalls` are the same dungeon. The same seed always makes the same dungeon, on any computer, and the same robot in it always does the same: levels, monsters and the robot's own `Math.random` all come from it.
-- The arena and the results always show the dungeon's name ("… wins in Sunken Copper Crypt"), with a **Copy link** button (the page address with `?dungeon=Ember Falls`; older links with `?seed=` still work), so a player can share a dungeon, replay a run (**Again in the same dungeon**), or go down it with a friend's robot.
+- The arena and the results always show the dungeon's name ("… wins in Sunken Copper Crypt"), and the page address carries it (`?dungeon=Ember Falls`; older links with `?seed=` still work), so a player can share a dungeon, replay a run (**Again in the same dungeon**), or go down it with a friend's robot.
 
 Each level is generated from the seed and its depth alone, so it doesn't change when the robot's code does. That's what makes comparing two versions of a robot on the same seed fair.
 
@@ -616,11 +616,11 @@ For a class competition, a teacher puts up to four students' robots in the works
 
 ## 12. Watching an expedition
 
-- **The level map**, as it really is, with the robot, every monster (in a colour per type), items (treasure with the gold diamond), noises as fading rings, and shots. Tiles the robot hasn't scanned are dimmed, so a spectator sees what the robot knows. **Show plans** draws the robot's route and note, and each monster's plan too. **Show labels** names what the robot knows of: the Station, the Shop, and each pile of loot (its most valuable item, and how many more lie there); a label that would cover another is left out.
+- **The level map**, as it really is, with the robot, every monster (in a colour per type), items (treasure with the gold diamond), noises as fading rings, and shots. Tiles the robot hasn't scanned are dimmed, so a spectator sees what the robot knows. The map always draws the robot's route and note, and each monster's plan too, and names what the robot knows of: the Station, the Shop, and each pile of loot (its most valuable item, and how many more lie there); a label that would cover another is left out.
 - **The depth gauge**, down the side: every level reached, with Stations marked, and the robot's position.
 - **The robot panel**: energy bar with a marker for `energy_to_station` (when the bar's end gets close to the marker, the robot is cutting it fine), armor, load and speed, carried worth, vault, equipment, and its log.
 - **The feed**: new depths, banks, finds over 100 worth, kills, near misses ("Reached the Station with 140 energy to spare"), and how it ended.
-- **Pause**, **Speed** (0.05× to 200×, and Max) and **Skip to next level**.
+- **Pause** and **Speed** (0.05× to 200×, and Max; it starts at 1×). (A Skip to next level button, Show plans and Show labels boxes and a Copy link button were taken out to keep the controls simple.)
 
 ## 13. Cards
 

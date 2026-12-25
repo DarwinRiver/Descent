@@ -3,7 +3,7 @@
 ## Quick start
 Descent is a game about programming a robot. The robot drops into a dungeon that goes down without end, and your program decides everything it does. The challenge: how deep can your code go, and how much can it bank on the way?
 
-1. **Watch a descent.** On the home page, press **Watch a descent**: four sample robots go down side by side, each in its own copy of the same dungeon. Slow the **Speed** slider down to follow one.
+1. **Watch a descent.** On the home page, press **Watch a descent**: four sample robots go down side by side, each in its own copy of the same dungeon. They start at 1× speed; drag the **Speed** slider right to go faster.
 2. **Load a lesson.** In **The Workshop**, pick **Load sample… → Lessons (Python) → Lesson 0: First steps**. Its code opens in the slot, with notes at the top that explain what it does and a **TRY THIS** list.
 3. **Launch.** Press **Launch** and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.
 4. **Change one thing.** Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.
@@ -62,11 +62,11 @@ Up to four robots go down side by side, on the same clock.
 - **Each in its own copy** (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.
 - **Share one dungeon** (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.
 
-The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and `emberfalls` are the same dungeon. **Copy link** shares it.
+The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and `emberfalls` are the same dungeon. The page's address carries it (`?dungeon=`), so copy the address to share it.
 
 When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
 
-**In The Dungeon:** the **Speed** slider runs from 0.05× (a robot step every few seconds) up to Max; the keys `-` and `+` halve and double it, and space pauses. **Skip to next level** plays on to the next depth. **Show plans** draws where each robot is heading, and **Show labels** names the loot, Stations and Shops on its map.
+**In The Dungeon:** the **Speed** slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; the keys `-` and `+` halve and double it, and space pauses. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.
 
 **Testing a change:** press **Save card** before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.
 
@@ -122,7 +122,7 @@ The samples are commented, with things to try:
 - **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** keeps you in the workshop and puts the cursor on its line.
 - **`AttributeError: no field named …`** (Python): the fields of `my` keep the game's spelling (`my.stationCharge`, `my.maxEnergy`), while helpers use Python names (`go_to`). The message suggests the right name when it's close.
 - **`'NoneType' object has no attribute …`:** a helper found nothing and returned `None`. Check with `if thing is not None:` first.
-- **The robot stands still and scans:** it has charted everything it can reach, or it's waiting at a Station to charge. Watch its log, or slow the speed down.
+- **The robot stands still and scans:** it has charted everything it can reach, or it's waiting at a Station to charge. Watch its log.
 - **"Stranded":** the battery ran flat between Stations. Charge at every Station, carry less, or buy Battery Cells.
 - **The old and new versions swap places from dungeon to dungeon:** one dungeon is one test. Try more before deciding.
 

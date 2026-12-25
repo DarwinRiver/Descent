@@ -32,7 +32,7 @@ const MAX_ROBOTS = 4;
 const TICKS_PER_SECOND = 60; // at 1×
 // The speed slider is logarithmic: its value v gives 10^(v/100)×, from 0.05× to 200×;
 // at the far right it's Max (as fast as the computer can go).
-const SPEED_STORE = 'descent.speed';
+const SPEED_STORE = 'descent.speed1'; // renamed when the default became 1×, so everyone starts there
 const SPEED_MAX_FROM = 235;
 function speedSetting() {
     const v = Number($('speed').value);
@@ -290,7 +290,6 @@ let target = 0; // the tick the arena is playing to
 let paused = false;
 let busy = false;
 let stopped = true;
-let skipUntil = null;
 let lastFrame = 0;
 /** The arena's shared dungeon, if more than one robot is playing. */
 function sharedWorld() {
@@ -422,7 +421,6 @@ function startArena(list) {
     target = 0;
     paused = false;
     stopped = false;
-    skipUntil = null;
     busy = false;
     $('pause').textContent = 'Pause';
     $('arena-seed').textContent = seedText;
@@ -472,7 +470,7 @@ async function advance(dt) {
     if (alive.length === 0)
         return;
     const speed = speedSetting();
-    const fast = speed === 'max' || skipUntil !== null;
+    const fast = speed === 'max';
     const slowest = Math.min(...alive.map(e => e.time));
     if (fast)
         target = slowest + 3000;
@@ -486,28 +484,17 @@ async function advance(dt) {
     const world = sharedWorld();
     if (world) {
         // One dungeon, one clock: the world plays every robot and monster turn in order.
-        while (!world.ended && world.time < target && performance.now() < deadline) {
+        while (!world.ended && world.time < target && performance.now() < deadline)
             await world.step();
-            if (skipUntil && runners.every((r, i) => r.expedition.ended || r.expedition.depth >= skipUntil[i]))
-                break;
-        }
     }
     else
         await Promise.all(alive.map(async (e) => {
-            while (!e.ended && e.time < target && performance.now() < deadline) {
+            while (!e.ended && e.time < target && performance.now() < deadline)
                 await e.step();
-                if (skipUntil && e.depth >= skipUntil[runners.findIndex(r => r.expedition === e)])
-                    break;
-            }
         }));
-    if (skipUntil && runners.every((r, i) => r.expedition.ended || r.expedition.depth >= skipUntil[i])) {
-        skipUntil = null;
-        target = Math.min(...runners.map(r => r.expedition.time));
-    }
 }
 function render() {
-    const showPlans = $('show-plans').checked;
-    const showLabels = $('show-labels').checked;
+    const showPlans = true, showLabels = true;
     const shownTick = runners.length ? Math.min(...runners.map(r => r.expedition.ended ? Infinity : r.expedition.time)) : 0;
     $('tick').textContent = Number.isFinite(shownTick) ? `Tick ${Math.round(shownTick).toLocaleString()}` : 'Finished';
     for (const r of runners)
@@ -515,7 +502,7 @@ function render() {
     checkTutorials();
     renderLeaderboard();
     const finished = runners.length > 0 && runners.every(r => r.expedition.ended);
-    for (const id of ['pause', 'stop', 'skip-level'])
+    for (const id of ['pause', 'stop'])
         $(id).disabled = finished;
     if (finished && $('results').hidden)
         showResults();
@@ -529,7 +516,7 @@ function statusOf(e) {
 }
 function renderView(r, showPlans, showLabels) {
     const e = r.expedition, v = r.view;
-    const fast = speedSetting() === 'max' || skipUntil !== null;
+    const fast = speedSetting() === 'max';
     drawLevel(v.querySelector('canvas.level'), e, r.colour, showPlans, fast ? Infinity : target, showLabels);
     drawGauge(v.querySelector('canvas.gauge'), e, r.colour);
     const say = (text) => isPython(r.code) ? pythonize(text) : text;
@@ -748,21 +735,5 @@ async function start() {
         $('pause').textContent = 'Stopped';
     });
     $('back').addEventListener('click', backToWorkshop);
-    $('skip-level').addEventListener('click', () => { skipUntil = runners.map(r => r.expedition.depth + 1); });
-    $('show-plans').addEventListener('change', render);
-    $('show-labels').addEventListener('change', render);
-    $('copy-link').addEventListener('click', async () => {
-        const url = new URL(location.href);
-        url.searchParams.delete('seed');
-        url.searchParams.set('dungeon', seedText);
-        try {
-            await navigator.clipboard.writeText(url.toString());
-            $('copy-link').textContent = 'Copied';
-        }
-        catch (e) {
-            prompt('Copy this link:', url.toString());
-        }
-        setTimeout(() => { $('copy-link').textContent = 'Copy link'; }, 1500);
-    });
 }
 start();
