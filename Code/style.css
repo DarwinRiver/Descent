@@ -313,3 +313,6 @@ a.button { display: inline-block; text-decoration: none; }
   .help-toc { flex-direction: row; flex-wrap: wrap; }
   .hero-text h1 { font-size: 32px; }
 }
+/* Map key sprites (Graphics/sprites.png, made by tools/sprites.py). */
+.legend .spr { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px;
+    background: url(../Graphics/sprites.png) no-repeat; image-rendering: pixelated; }

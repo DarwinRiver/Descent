@@ -834,5 +834,14 @@ async function check(name, fn) {
         require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'pages.js'), '--check']);
     });
 
+    await check('every item has a sprite (python3 tools/sprites.py)', () => {
+        const fs = require('fs'), path = require('path');
+        const src = fs.readFileSync(path.join(__dirname, '../Code/src/sprite_index.ts'), 'utf8');
+        const names = new Set([...src.matchAll(/"([^"]+)": \[/g)].map(m => m[1]));
+        const missing = [...game.get('ITEM_NAMES'), game.get('UNKNOWN_DEVICE')].filter(n => !names.has('item-' + n));
+        assert(missing.length === 0, 'no sprite for ' + missing.join(', '));
+        assert(fs.existsSync(path.join(__dirname, '../Graphics/sprites.png')), 'no Graphics/sprites.png');
+    });
+
     console.log(`${passed} passed`);
 })();

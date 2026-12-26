@@ -33,6 +33,83 @@ const MONSTER_LOOKS: { [name: string]: { letter: string, colour: string } } = {
     'The Archivist': { letter: 'R', colour: '#a35cf0' },
 };
 function monsterLook(name: string) { return MONSTER_LOOKS[name] || { letter: name[0] || '?', colour: '#d0d0d0' }; }
+// ---------------------------------------------------------------- sprites
+// Graphics/sprites.png (made by tools/sprites.py): tiles in four variants for each
+// depth band, items, robots. Until it loads (or where there are no images, as in
+// the headless tools) the map is drawn with plain shapes instead.
+const SPRITE_SHEET: HTMLImageElement | null = typeof Image === 'undefined' ? null : new Image();
+let spritesReady = false;
+if (SPRITE_SHEET) { SPRITE_SHEET.onload = () => { spritesReady = true; }; SPRITE_SHEET.src = 'Graphics/sprites.png'; }
+
+function sprite(g: CanvasRenderingContext2D, name: string, X: number, Y: number, size: number = TILE_PX): boolean {
+    const at = SPRITE_INDEX[name];
+    if (!spritesReady || !at) return false;
+    g.drawImage(SPRITE_SHEET!, at[0], at[1], TILE_PX, TILE_PX, X, Y, size, size);
+    return true;
+}
+
+/** A number from a tile's place, the same every time: picks its variant. */
+function tileHash(x: number, y: number, depth: number): number {
+    let h = (x * 374761393 + y * 668265263 + depth * 2147483647) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** A tile's variant: mostly the plain ones, now and then a special one. */
+function variantOf(x: number, y: number, depth: number): number {
+    const h = tileHash(x, y, depth) % 100;
+    return h < 40 ? 0 : h < 68 ? 1 : h < 86 ? 2 : 3;
+}
+
+/** A robot's sprite, tinted to its colour (kept once made). */
+const tintedRobots = new Map<string, HTMLCanvasElement>();
+function robotSprite(variant: number | 'wreck', colour: string): HTMLCanvasElement | null {
+    const name = `robot-${variant}`, at = SPRITE_INDEX[name];
+    if (!spritesReady || !at || typeof document === 'undefined') return null;
+    const key = name + colour;
+    let c = tintedRobots.get(key);
+    if (!c) {
+        c = document.createElement('canvas'); c.width = TILE_PX; c.height = TILE_PX;
+        const t = c.getContext('2d')!;
+        t.drawImage(SPRITE_SHEET!, at[0], at[1], TILE_PX, TILE_PX, 0, 0, TILE_PX, TILE_PX);
+        if (variant !== 'wreck') {
+            t.globalCompositeOperation = 'multiply'; t.fillStyle = colour; t.fillRect(0, 0, TILE_PX, TILE_PX);
+            t.globalCompositeOperation = 'destination-in';
+            t.drawImage(SPRITE_SHEET!, at[0], at[1], TILE_PX, TILE_PX, 0, 0, TILE_PX, TILE_PX);
+        }
+        tintedRobots.set(key, c);
+    }
+    return c;
+}
+function robotVariant(name: string): number {
+    let h = 0;
+    for (const ch of name) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+    return (h >>> 0) % 4;
+}
+
+/** Draws a known tile from the sprite sheet; false if the sheet isn't ready. */
+function drawTileSprite(g: CanvasRenderingContext2D, e: Expedition, x: number, y: number, tile: number, seen: boolean): boolean {
+    if (!spritesReady) return false;
+    const X = x * TILE_PX, Y = y * TILE_PX, band = bandOf(e.depth) - 1, v = variantOf(x, y, e.depth);
+    const two = tileHash(y, x, e.depth) % 2;
+    const across = () => knownWalkable(e, x - 1, y) || knownWalkable(e, x + 1, y);
+    if (tile === WALL) sprite(g, `wall-${band}-${v}`, X, Y);
+    else {
+        sprite(g, `floor-${band}-${v}`, X, Y);
+        if (tile === LOCKED) sprite(g, `locked-${across() ? 'across' : 'along'}`, X, Y);
+        else if (tile === DOOR) sprite(g, `door-${band >= 2 ? 1 : 0}-${across() ? 'across' : 'along'}`, X, Y);
+        else if (tile === LANDING) sprite(g, `landing-${two}`, X, Y);
+        else if (tile === SHAFT) sprite(g, `shaft-${two}`, X, Y);
+        else if (tile === STATION) sprite(g, `station-${two}`, X, Y);
+        else if (tile === SHOP) sprite(g, `shop-${two}`, X, Y);
+        else if (tile === WATER) sprite(g, `water-${tileHash(x, y, e.depth) % 3}`, X, Y);
+        else if (tile === VENT) sprite(g, `vent-${two}`, X, Y);
+        else if (tile === PAD) sprite(g, (e.level.padCharge.get(`${x},${y}`) || 0) > 0 ? 'pad-on' : 'pad-off', X, Y);
+    }
+    if (!seen) { g.fillStyle = 'rgba(8, 10, 14, 0.5)'; g.fillRect(X, Y, TILE_PX, TILE_PX); }   // remembered, not seen
+    return true;
+}
+
 const SHOT_TICKS = 14;      // how long a shot stays drawn
 const NOISE_TICKS = 24;     // ... and a noise ring
 
@@ -71,9 +148,10 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
             // Only walls that touch open ground it knows are drawn, so rooms stand out.
             let edge = false;
             for (let dx = -1; dx <= 1 && !edge; dx++) for (let dy = -1; dy <= 1; dy++) if (knownWalkable(e, x + dx, y + dy)) { edge = true; break; }
-            if (edge) { g.fillStyle = seen ? '#4a5260' : '#2b3038'; g.fillRect(X, Y, px, px); }
+            if (edge && !drawTileSprite(g, e, x, y, tile, seen)) { g.fillStyle = seen ? '#4a5260' : '#2b3038'; g.fillRect(X, Y, px, px); }
             continue;
         }
+        if (drawTileSprite(g, e, x, y, tile, seen)) continue;
         g.fillStyle = seen ? '#2a3039' : '#171b21';
         g.fillRect(X, Y, px, px);
         if (tile === LOCKED) {
@@ -150,7 +228,10 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         if (items.length === 0) continue;
         const treasure = items.some(i => i.isTreasure);
         const cx = x * px + px / 2, cy = y * px + px / 2;
-        if (treasure) {
+        const best = items.reduce((a, b) => b.stats.worth > a.stats.worth ? b : a);
+        if (sprite(g, 'item-' + best.name, x * px, y * px)) {
+            // (drawn from the sprite sheet: the pile's most valuable item)
+        } else if (treasure) {
             // Treasure: a gold coin (not a diamond, which is the Station's shape).
             g.fillStyle = '#ffd34d';
             g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill();
@@ -241,17 +322,29 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         const age = info.lastSeen - e.gameTime;
         const ox = info.pos.x * px + px / 2, oy = info.pos.y * px + px / 2;
         g.globalAlpha = other.ended && other.depth === e.depth ? 0.8 : Math.max(0.35, 1 - age / 300);
-        g.fillStyle = other.ended ? '#555' : colourOfRobot(e, i, '#ccc');
-        g.beginPath(); g.arc(ox, oy, px / 2 - 2.5, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
+        const otherLook = robotSprite(other.ended ? 'wreck' : robotVariant(other.name), colourOfRobot(e, i, '#ccc'));
+        if (otherLook) g.drawImage(otherLook, ox - px / 2 + 1, oy - px / 2 + 1, px - 2, px - 2);
+        else {
+            g.fillStyle = other.ended ? '#555' : colourOfRobot(e, i, '#ccc');
+            g.beginPath(); g.arc(ox, oy, px / 2 - 2.5, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
+        }
         g.globalAlpha = 1;
     }
 
     // The robot.
     const rx = drawn.x * px + px / 2, ry = drawn.y * px + px / 2;
-    g.fillStyle = e.ended ? '#555' : colour;
-    g.beginPath(); g.arc(rx, ry, px / 2 - 1, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke();
+    const look = robotSprite(e.ended ? 'wreck' : robotVariant(e.name), colour);
+    if (look) {
+        // A ring on the floor in its colour, then the robot.
+        g.strokeStyle = e.ended ? '#555' : colour; g.lineWidth = 1.5; g.globalAlpha = 0.8;
+        g.beginPath(); g.ellipse(rx, ry + px / 2 - 2, px / 2 - 1, 3, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+        g.drawImage(look, rx - px / 2, ry - px / 2 - 1, px, px);
+    } else {
+        g.fillStyle = e.ended ? '#555' : colour;
+        g.beginPath(); g.arc(rx, ry, px / 2 - 1, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke();
+    }
     if (e.ended) { g.strokeStyle = '#ff6b6b'; g.lineWidth = 2; g.beginPath(); g.moveTo(rx - 5, ry - 5); g.lineTo(rx + 5, ry + 5); g.moveTo(rx + 5, ry - 5); g.lineTo(rx - 5, ry + 5); g.stroke(); }
 
     if (showPlan && e.shown && e.shown.note && !e.ended) {

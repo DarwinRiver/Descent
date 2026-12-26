@@ -21,14 +21,14 @@ If something goes wrong, a red message under the robot's code names the line, an
 ## The dungeon
 Each level is a new map. The robot arrives on the **Landing** (↑) and goes down through the **Drop Shaft** (↓). The shafts only go down: there's no way back up.
 
-- **The robot starts each level knowing nothing.** Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. Grey is charted, dark is remembered, black is unknown.
+- **The robot starts each level knowing nothing.** Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. What's in view is bright, what it only remembers is dimmed, and black is unknown.
 - **Energy.** The robot sets out with a Scanner and a battery of 4,500. Every action costs energy, and more the deeper it is (1 + 0.03 × (depth − 1) times as much). The bar under its map is its energy; the white line marks about what it needs to reach the next Station.
 - **Stations** ◆ are on Depth 3, then every 5th level (5, 10, 15…), plus Depth 21. They charge the battery, repair Armor and bank loot. Each holds one full battery for each robot on each level (`my.stationCharge`).
 - **Items.** A robot can equip 5 items and carry 8, and everything it carries slows it down. A cache on Depth 5 holds a **Capacitor** (+4,000 battery); a cache on Depth 15 holds a Blaster, Armor and a Kinetic Shield.
 - **Shops** `$` (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.
 - **Devices**: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.
 
-The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each mark means; the labels name the best item in each pile.
+The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each picture means; the labels name the best item in each pile, and the pile is drawn as that item. Each band of depth has its own stone, with several kinds of floor and wall in each, and each robot gets one of four bodies, in its colour.
 
 ## Monsters and Wardens
 **Monsters** arrive on Depth 16. They are programs too: they see and hear (moving, scanning, shooting and descending all make noise). The map shows them as letters in their own colours, dim when the robot only remembers where they were. The **Bestiary** page lists every kind your robots have met, or have come within a level of, with its stats and its full code: reading it is how you find its weaknesses.

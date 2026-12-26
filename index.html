@@ -160,20 +160,23 @@
       <table id="leaderboard"></table>
       <div id="views"></div>
       <div class="legend" aria-label="Map key">
-        <span><b style="color:#8fb8ff">&uarr;</b> Landing</span>
-        <span><b style="color:#ffcf5a">&darr;</b> Drop Shaft</span>
-        <span><i class="k-station"></i> Station</span>
-        <span><b style="color:#7fe0c0">$</b> Shop</span>
-        <span><i class="k-coin"></i> Treasure</span>
-        <span><i class="k-gear"></i> Gear</span>
-        <span><i class="k-device"></i> Device</span>
-        <span><i class="k-unknown"></i> Unknown device</span>
+        <span><i class="spr" style="background-position:-240px -32px"></i> Landing</span>
+        <span><i class="spr" style="background-position:-0px -48px"></i> Drop Shaft</span>
+        <span><i class="spr" style="background-position:-16px -48px"></i> Station</span>
+        <span><i class="spr" style="background-position:-32px -48px"></i> Shop</span>
+        <span><i class="spr" style="background-position:-48px -48px"></i> Door</span>
+        <span><i class="spr" style="background-position:-240px -48px"></i><i class="spr" style="background-position:-32px -64px"></i> Treasure</span>
+        <span><i class="spr" style="background-position:-16px -80px"></i><i class="spr" style="background-position:-160px -80px"></i> Gear</span>
+        <span><i class="spr" style="background-position:-224px -80px"></i><i class="spr" style="background-position:-0px -96px"></i> Device</span>
+        <span><i class="spr" style="background-position:-208px -96px"></i> Unknown device</span>
         <span><b class="k-monster">M</b> Monster (dim: last seen there)</span>
         <span><b style="color:#ff7a59">A</b> Trap you've found (its first letter)</span>
-        <span><i class="k-water"></i> Water</span>
-        <span><i class="k-locked"></i> Locked Door</span>
+        <span><i class="spr" style="background-position:-128px -32px"></i> Water</span>
+        <span><i class="spr" style="background-position:-176px -32px"></i> Vent</span>
+        <span><i class="spr" style="background-position:-208px -32px"></i> Charging Pad</span>
+        <span><i class="spr" style="background-position:-176px -48px"></i> Locked Door</span>
         <span class="muted">Labels: the best item in each pile (+ how many more)</span>
-        <span class="muted">Grey: charted · dark: remembered · black: unknown</span>
+        <span class="muted">Bright: in view · dimmed: remembered · black: unknown. Each band of depth has its own stone.</span>
       </div>
       <div id="results" hidden></div>
     </section>
@@ -210,8 +213,8 @@
 <ul><li><strong>Load sample…</strong> swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.</li><li><strong>Edit the code</strong> in place, with line numbers and colours. Enter keeps the indentation, and indents after <code>:</code> or <code>{</code>. Your robots are kept in this browser.</li><li><strong>Add robot</strong> adds a slot, up to four, each with its own colour. A robot whose code is empty doesn't play.</li><li><strong>Save card</strong> downloads the robot as a trading card; <strong>Load card</strong> loads one. See <a href="#help-robot-cards">Robot cards</a>.</li><li><strong>Dungeon</strong> names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See <a href="#help-racing-robots">Racing robots</a>.</li><li><strong>Launch</strong> sends the robots down. The page moves to <strong>The Dungeon</strong>.</li></ul>
 <h2 id="help-the-dungeon">The dungeon</h2>
 <p>Each level is a new map. The robot arrives on the <strong>Landing</strong> (↑) and goes down through the <strong>Drop Shaft</strong> (↓). The shafts only go down: there's no way back up.</p>
-<ul><li><strong>The robot starts each level knowing nothing.</strong> Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. Grey is charted, dark is remembered, black is unknown.</li><li><strong>Energy.</strong> The robot sets out with a Scanner and a battery of 4,500. Every action costs energy, and more the deeper it is (1 + 0.03 × (depth − 1) times as much). The bar under its map is its energy; the white line marks about what it needs to reach the next Station.</li><li><strong>Stations</strong> ◆ are on Depth 3, then every 5th level (5, 10, 15…), plus Depth 21. They charge the battery, repair Armor and bank loot. Each holds one full battery for each robot on each level (<code>my.stationCharge</code>).</li><li><strong>Items.</strong> A robot can equip 5 items and carry 8, and everything it carries slows it down. A cache on Depth 5 holds a <strong>Capacitor</strong> (+4,000 battery); a cache on Depth 15 holds a Blaster, Armor and a Kinetic Shield.</li><li><strong>Shops</strong> <code>$</code> (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.</li><li><strong>Devices</strong>: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.</li></ul>
-<p>The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each mark means; the labels name the best item in each pile.</p>
+<ul><li><strong>The robot starts each level knowing nothing.</strong> Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. What's in view is bright, what it only remembers is dimmed, and black is unknown.</li><li><strong>Energy.</strong> The robot sets out with a Scanner and a battery of 4,500. Every action costs energy, and more the deeper it is (1 + 0.03 × (depth − 1) times as much). The bar under its map is its energy; the white line marks about what it needs to reach the next Station.</li><li><strong>Stations</strong> ◆ are on Depth 3, then every 5th level (5, 10, 15…), plus Depth 21. They charge the battery, repair Armor and bank loot. Each holds one full battery for each robot on each level (<code>my.stationCharge</code>).</li><li><strong>Items.</strong> A robot can equip 5 items and carry 8, and everything it carries slows it down. A cache on Depth 5 holds a <strong>Capacitor</strong> (+4,000 battery); a cache on Depth 15 holds a Blaster, Armor and a Kinetic Shield.</li><li><strong>Shops</strong> <code>$</code> (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.</li><li><strong>Devices</strong>: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.</li></ul>
+<p>The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each picture means; the labels name the best item in each pile, and the pile is drawn as that item. Each band of depth has its own stone, with several kinds of floor and wall in each, and each robot gets one of four bodies, in its colour.</p>
 <h2 id="help-monsters-and-wardens">Monsters and Wardens</h2>
 <p><strong>Monsters</strong> arrive on Depth 16. They are programs too: they see and hear (moving, scanning, shooting and descending all make noise). The map shows them as letters in their own colours, dim when the robot only remembers where they were. The <strong>Bestiary</strong> page lists every kind your robots have met, or have come within a level of, with its stats and its full code: reading it is how you find its weaknesses.</p>
 <p>From Depth 20, every Station level has a <strong>Warden</strong> guarding its Drop Shaft: The Foreman (20), The Teller (25), Crucible (30), The Archivist (35), then two at once from Depth 40. Beat one for a Warden Core, or slip past. Shooting a Warden from afar doesn't work: each has its own answer to a sniper.</p>
@@ -276,6 +279,7 @@
   <script src="Code/dist/monsters.js"></script>
   <script src="Code/dist/expedition.js"></script>
   <script src="Code/dist/cards.js"></script>
+  <script src="Code/dist/sprite_index.js"></script>
   <script src="Code/dist/render.js"></script>
   <script src="Code/dist/code_editor.js"></script>
   <script src="Code/dist/library.js"></script>
