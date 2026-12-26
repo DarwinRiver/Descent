@@ -3,7 +3,7 @@ Rogue-like dungeons that are explored by a robot you code.
 
 You write a program for a robot. It drops into a dungeon that goes down without end, collects loot, weapons, armor and devices, and banks its loot at the Stations it passes. The shafts only go down, the battery drains faster the deeper it goes, and death stops the game. Two records measure a robot: how deep it went and how much wealth it banked. Up to four robots can go down side by side, each in its own copy of the same dungeon, and compare their scores at the end.
 
-Descent builds on the engine, rules and robot API of [Advolition](https://github.com/ludocia/advolition): an Advolition robot's code is a Descent robot's starting point.
+Descent builds on the engine, rules and robot API of [Advolition](https://github.com/DarwinRiver/Advolition): an Advolition robot's code is a Descent robot's starting point.
 
 - **[Game design](Design/DESIGN.md)**: the expedition, the dungeon and its depth bands, monsters as programs, items and devices, the robot API, scoring, modes, and the plan for building it.
 
