@@ -1,6 +1,6 @@
 # Descent: game design
 
-*Design document, draft 8 (updated with what Milestones 1–4, Shops, calm dungeons and exploring measured, with the simpler workshop that replaced trials, the class tournament and calm dungeons, and with the lesson ladder of §14.1). Builds on the rules, engine and tools of [Advolition](https://github.com/ludocia/advolition).*
+*Design document, draft 8 (updated with what Milestones 1–4, Shops, calm dungeons and exploring measured, with the simpler workshop that replaced trials, the class tournament and calm dungeons, and with the lesson ladder of §14.1). Builds on the rules, engine and tools of [Advolition](https://github.com/DarwinRiver/Advolition).*
 
 ## 1. The pitch
 
