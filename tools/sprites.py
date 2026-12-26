@@ -174,10 +174,20 @@ def wall(band, v):
             for x in range(off, T, 8):
                 for y in range(y0, y0 + 3):
                     img.putpixel((x, y), mortar)
-        if name == 'upper':        # a timber beam
-            for y in range(T):
-                for x in (6, 7, 8):
-                    img.putpixel((x, y), jitter((112, 82, 52), rnd, 6) if x != 8 else (78, 56, 36, 255))
+        if name == 'upper':        # rough rock breaking through the bricks, with ore flecks
+            cx, cy = rnd.choice([7, 8]), rnd.choice([7, 8])
+            for x in range(T):
+                for y in range(T):
+                    d = math.hypot((x - cx) * 0.9, y - cy) + rnd.uniform(-0.8, 0.8)
+                    if d < 4.8:
+                        img.putpixel((x, y), jitter(mix(shade(base, 0.8 if d > 3.9 else 1.0), (120, 100, 78), 0.45), rnd, 7))
+                    elif d < 5.5:
+                        img.putpixel((x, y), mortar)
+            for _ in range(5):
+                x, y = cx + rnd.randint(-3, 3), cy + rnd.randint(-3, 3)
+                img.putpixel((x, y), (214, 172, 96, 255))
+                if rnd.random() < 0.5 and x + 1 < T:
+                    img.putpixel((x + 1, y), (150, 116, 64, 255))
         elif name == 'flooded':    # moss and drips
             for _ in range(22):
                 x = rnd.randint(0, 15); y = rnd.choice([0, 1, 2, 3, 4, rnd.randint(0, 15)])
