@@ -98,7 +98,9 @@ function okToReplace(slot: Slot): boolean {
 async function fetchSample(file: string): Promise<string> {
     const response = await fetch(file);
     if (!response.ok) throw new Error(`couldn't load ${file}`);
-    return response.text();
+    const code = await response.text();
+    PlayStats.noteSample(file, code);
+    return code;
 }
 
 function robotName(code: string, index: number): string {
@@ -173,6 +175,7 @@ function renderSlots() {
             const file = (event.target as HTMLSelectElement).value;
             if (!file) return;
             if (!okToReplace(slot)) { (event.target as HTMLSelectElement).value = ''; return; }
+            PlayStats.track('sample_load', { sample: file.replace(/^Samples\//, '') });
             try { slot.code = await fetchSample(file); slot.loaded = slot.code; slot.fromCard = false; slot.error = ''; }
             catch (e) { slot.error = `${(e as Error).message} (open the game from its web site, or a local web server, not from a file)`; }
             saveSlots(); renderSlots();
@@ -185,10 +188,11 @@ function renderSlots() {
             const loaded = await loadCard(file);
             if (loaded.ok) { slot.code = loaded.code; slot.loaded = slot.code; slot.fromCard = true; slot.error = ''; }
             else slot.error = loaded.reason;
+            PlayStats.track('card_load', { ok: loaded.ok });
             saveSlots(); renderSlots();
         });
         (div.querySelector('.card') as HTMLButtonElement).addEventListener('click', async () => {
-            try { await saveCard(slot.code, i); slot.error = ''; }
+            try { await saveCard(slot.code, i); slot.error = ''; PlayStats.track('card_save', { language: isPython(slot.code) ? 'python' : 'javascript' }); }
             catch (e) { slot.error = (e as Error).message; }
             error.textContent = slot.error;
         });
@@ -369,6 +373,9 @@ async function watchSamples(seed = '') {
 
 function startArena(list: Runner[]) {
     runners = list;
+    runStarted = performance.now();
+    PlayStats.track('run_start', { kind: watching ? 'sample' : 'workshop', together: together,
+        ...PlayStats.describeRobots(list.map(r => r.code), isPython) });
     target = 0; stopped = false; busy = false;
     // A new race doesn't start paused.
     if (isPaused()) { ($('speed') as HTMLInputElement).value = resumeAt; showSpeed(); }
@@ -511,7 +518,16 @@ function renderLeaderboard() {
         }).join('');
 }
 
+let runStarted = 0;   // when the race started (performance.now()), for PlayStats
+
 function showResults() {
+    const ends: { [reason: string]: number } = {};
+    for (const r of runners) { const why = r.expedition.ended ? r.expedition.ended.reason : 'unknown'; ends[why] = (ends[why] || 0) + 1; }
+    PlayStats.track('run_end', { kind: watching ? 'sample' : 'workshop', together: together, robots: runners.length,
+        depths: runners.map(r => r.expedition.depth).sort((a, b) => b - a),
+        scores: runners.map(r => r.expedition.score).sort((a, b) => b - a),
+        ...ends, seconds: Math.round((performance.now() - runStarted) / 1000) });
+    PlayStats.askFeedback('run_end', watching ? 'How was watching that descent?' : 'How did that descent go?');
     if (!watching) for (const r of runners) noteMet(r.expedition.metKinds);
     if (!watching) for (const r of runners) noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
@@ -576,6 +592,7 @@ function showScreen() {
     document.querySelectorAll<HTMLAnchorElement>('.site-nav a[data-screen]').forEach(a => a.toggleAttribute('aria-current', a.dataset.screen === name));
     if (name === 'dungeon') { $('arena-empty').hidden = runners.length > 0 || !$('arena-status').hidden; $('arena').hidden = !runners.length; }
     const changed = name !== currentScreen;
+    if (changed) PlayStats.track('screen', { name: name });
     currentScreen = name;
     showRaceControls();
     if (target) target.scrollIntoView();
