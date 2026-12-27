@@ -91,7 +91,9 @@ async function fetchSample(file) {
     const response = await fetch(file);
     if (!response.ok)
         throw new Error(`couldn't load ${file}`);
-    return response.text();
+    const code = await response.text();
+    PlayStats.noteSample(file, code);
+    return code;
 }
 function robotName(code, index) {
     return programField(code, 'name').slice(0, 30) || `Robot ${index + 1}`;
@@ -173,6 +175,7 @@ function renderSlots() {
                 event.target.value = '';
                 return;
             }
+            PlayStats.track('sample_load', { sample: file.replace(/^Samples\//, '') });
             try {
                 slot.code = await fetchSample(file);
                 slot.loaded = slot.code;
@@ -201,6 +204,7 @@ function renderSlots() {
             }
             else
                 slot.error = loaded.reason;
+            PlayStats.track('card_load', { ok: loaded.ok });
             saveSlots();
             renderSlots();
         });
@@ -208,6 +212,7 @@ function renderSlots() {
             try {
                 await saveCard(slot.code, i);
                 slot.error = '';
+                PlayStats.track('card_save', { language: isPython(slot.code) ? 'python' : 'javascript' });
             }
             catch (e) {
                 slot.error = e.message;
@@ -425,6 +430,9 @@ async function watchSamples(seed = '') {
 }
 function startArena(list) {
     runners = list;
+    runStarted = performance.now();
+    PlayStats.track('run_start', { kind: watching ? 'sample' : 'workshop', together: together,
+        ...PlayStats.describeRobots(list.map(r => r.code), isPython) });
     target = 0;
     stopped = false;
     busy = false;
@@ -581,7 +589,18 @@ function renderLeaderboard() {
             return `<tr><td><span class="swatch" style="background:${r.colour}"></span>${escapeHTML(e.name)}</td><td>${e.depth}</td><td>${e.energy}</td><td>${e.carriedWorth}</td><td>${e.wealth}</td><td><strong>${e.score}</strong></td><td>${statusOf(e)}</td></tr>`;
         }).join('');
 }
+let runStarted = 0; // when the race started (performance.now()), for PlayStats
 function showResults() {
+    const ends = {};
+    for (const r of runners) {
+        const why = r.expedition.ended ? r.expedition.ended.reason : 'unknown';
+        ends[why] = (ends[why] || 0) + 1;
+    }
+    PlayStats.track('run_end', { kind: watching ? 'sample' : 'workshop', together: together, robots: runners.length,
+        depths: runners.map(r => r.expedition.depth).sort((a, b) => b - a),
+        scores: runners.map(r => r.expedition.score).sort((a, b) => b - a),
+        ...ends, seconds: Math.round((performance.now() - runStarted) / 1000) });
+    PlayStats.askFeedback('run_end', watching ? 'How was watching that descent?' : 'How did that descent go?');
     if (!watching)
         for (const r of runners)
             noteMet(r.expedition.metKinds);
@@ -657,6 +676,8 @@ function showScreen() {
         $('arena').hidden = !runners.length;
     }
     const changed = name !== currentScreen;
+    if (changed)
+        PlayStats.track('screen', { name: name });
     currentScreen = name;
     showRaceControls();
     if (target)
