@@ -50,7 +50,10 @@ function speedText(speed) {
 }
 function showSpeed() {
     const speed = speedSetting();
-    $('speed-label').textContent = speedText(speed);
+    // No label beside the slider: its tooltip and screen readers still say the speed.
+    const slider = $('speed');
+    slider.setAttribute('aria-valuetext', speedText(speed));
+    slider.title = `Speed: ${speedText(speed)}. Drag left to slow down, all the way left to pause, right to speed up. Keys: - and + (or [ and ]), space to pause and resume.`;
     lastFrame = performance.now();
     if (speed === 0)
         return; // a pause isn't remembered for next time

@@ -149,8 +149,7 @@
       <!-- The race controls: moved into the floating header while a race is shown (main.ts). -->
       <div id="race-controls" class="row controls" hidden>
         <label class="speed" title="Drag left to slow down (down to one robot step every few seconds), all the way left to pause, right to speed up. Keys: - and + (or [ and ]), space to pause and resume.">Speed
-          <input id="speed" type="range" min="-150" max="240" step="1" value="0" list="speed-marks" aria-describedby="speed-label">
-          <output id="speed-label" for="speed">1×</output>
+          <input id="speed" type="range" min="-150" max="240" step="1" value="0" list="speed-marks">
         </label>
         <datalist id="speed-marks"><option value="-150"></option><option value="-100"></option><option value="0"></option><option value="100"></option><option value="200"></option><option value="240"></option></datalist>
         <button id="stop" class="danger">Stop</button>
