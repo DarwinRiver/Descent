@@ -50,11 +50,7 @@ function speedText(speed) {
 }
 function showSpeed() {
     const speed = speedSetting();
-    let text = speedText(speed);
-    // At slow speeds, say how long one robot step (11 ticks) takes on screen.
-    if (speed !== 'max' && speed > 0 && speed < 1)
-        text += ` · a step every ~${(11 / (TICKS_PER_SECOND * speed)).toFixed(1)} s`;
-    $('speed-label').textContent = text;
+    $('speed-label').textContent = speedText(speed);
     lastFrame = performance.now();
     if (speed === 0)
         return; // a pause isn't remembered for next time
