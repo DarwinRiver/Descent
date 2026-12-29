@@ -28,7 +28,7 @@ Each level is a new map. The robot arrives on the **Landing** (↑) and goes dow
 - **Shops** `$` (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.
 - **Devices**: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.
 
-The **Treasury** page (in the header) keeps every kind of item your robots have spotted, picked up or bought, on any of your descents: its picture, what it's worth, its bulk, where it's found and what it does. New finds are marked **New**, and a gold dot on the Treasury link means there are some you haven't looked at. (Watching the sample robots doesn't count.)
+The **Treasury** page (in The Library menu) keeps every kind of item your robots have spotted, picked up or bought, on any of your descents: its picture, what it's worth, its bulk, where it's found and what it does. New finds are marked **New**, and a gold dot on the Treasury link (and on The Library) means there are some you haven't looked at. (Watching the sample robots doesn't count.)
 
 The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each picture means; the labels name the best item in each pile, and the pile is drawn as that item. Each band of depth has its own stone, with several kinds of floor and wall in each, and each robot gets one of four bodies, in its colour.
 
@@ -95,7 +95,7 @@ function run(myData) {
 - **Helpers** are ready-made functions that return an action, or nothing (`None` in Python, `null` in JavaScript) when they have nothing to do. Chain them with `or` (`||` in JavaScript): the first helper with something to do wins.
 - **`my`** (`myData` in JavaScript) holds what the robot knows: its position, energy, items, the map, the monsters it has seen and more.
 
-The **Reference** page lists every action, helper and field, in Python or JavaScript. Python robots run in the browser (the first one takes a few seconds to start), and a Python robot plays exactly as its JavaScript twin.
+The **Dictionary** (in The Library) lists every action, helper and `myData` field, in Python or JavaScript. Python robots run in the browser (the first one takes a few seconds to start), and a Python robot plays exactly as its JavaScript twin.
 
 ## Lessons and tutorials
 The lessons are a ladder, in both languages. Each lesson is the one before it plus one new skill, and that skill gets the robot past one more gate:

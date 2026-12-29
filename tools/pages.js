@@ -128,16 +128,37 @@ function render(md, ids, opts = {}) {
     return out.join('\n');
 }
 
-// The header on every page. On index.html the first four are its screens.
-const NAV = [['home', 'Home'], ['workshop', 'The Workshop'], ['dungeon', 'The Dungeon'], ['help', 'How to play'],
-    ['tutorials.html', 'Tutorials'], ['bestiary.html', 'Bestiary'], ['treasury.html', 'Treasury'], ['teachers.html', 'For teachers']];
+// The header on every page: three links, then The Library's menu. On index.html,
+// links without .html are its screens.
+const NAV = [['home', 'Home'], ['workshop', 'The Workshop'], ['dungeon', 'The Dungeon']];
+const LIBRARY = [['help', 'How to play'], ['tutorials.html', 'Tutorials'], ['bestiary.html', 'Bestiary'], ['treasury.html', 'Treasury'],
+    ['reference.html', 'Dictionary'], ['teachers.html', 'For teachers']];
 function nav(page) {
-    const links = NAV.map(([to, label]) => {
+    const link = ([to, label], indent) => {
         const screen = !to.endsWith('.html');
         const href = screen ? (page === 'index.html' ? `#${to}` : `index.html#${to}`) : to;
-        return `      <a href="${href}"${screen ? ` data-screen="${to}"` : ''}${to === page ? ' aria-current="page"' : ''}>${label}</a>`;
-    });
-    return `<nav class="site-nav">\n${links.join('\n')}\n    </nav>`;
+        return `${indent}<a href="${href}"${screen ? ` data-screen="${to}"` : ''}${to === page ? ' aria-current="page"' : ''}>${label}</a>`;
+    };
+    return `<nav class="site-nav">
+${NAV.map(l => link(l, '      ')).join('\n')}
+      <div class="nav-menu">
+        <button type="button" class="nav-menu-button" aria-expanded="false" aria-controls="library-menu">The Library</button>
+        <div class="nav-menu-list" id="library-menu">
+${LIBRARY.map(l => link(l, '          ')).join('\n')}
+        </div>
+      </div>
+    </nav>
+    <script>
+      // The Library's menu: opens on hover, or on a click or tap (and closes on a second, a choice, a click elsewhere or Escape).
+      (() => {
+        const menu = document.currentScript.previousElementSibling.querySelector('.nav-menu'), button = menu.querySelector('button');
+        const set = open => { menu.classList.toggle('open', open); button.setAttribute('aria-expanded', String(open)); };
+        button.addEventListener('click', () => set(!menu.classList.contains('open')));
+        menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { set(false); button.blur(); }));
+        document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) set(false); });   // (phones send no click for a tap on empty space)
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { set(false); button.focus(); } });
+      })();
+    </script>`;
 }
 const HEADER = page => `<header class="topbar">
     <a class="logo" href="${page === 'index.html' ? '#home' : 'index.html#home'}">DESCENT</a>
@@ -211,7 +232,7 @@ function howToPlay() {
           <nav class="help-toc" aria-label="Sections">
 ${toc.join('\n')}
           </nav>
-          <a class="help-source" href="reference.html">Reference: every action and helper</a>
+          <a class="help-source" href="reference.html">Dictionary: every action, helper and field</a>
         </aside>
         <article class="help-content">
 ${html}

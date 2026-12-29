@@ -1,10 +1,10 @@
 <!DOCTYPE HTML>
 <html lang="en">
 <head>
-  <title>Descent: Reference</title>
+  <title>Descent: Dictionary</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Descent reference: robot actions, helpers and myData.">
+  <meta name="description" content="Descent dictionary: every robot action, helper and myData field.">
   <link rel="stylesheet" href="Code/style.css">
 </head>
 <body>
@@ -14,17 +14,34 @@
       <a href="index.html#home" data-screen="home">Home</a>
       <a href="index.html#workshop" data-screen="workshop">The Workshop</a>
       <a href="index.html#dungeon" data-screen="dungeon">The Dungeon</a>
-      <a href="index.html#help" data-screen="help">How to play</a>
-      <a href="tutorials.html">Tutorials</a>
-      <a href="bestiary.html">Bestiary</a>
-      <a href="treasury.html">Treasury</a>
-      <a href="teachers.html">For teachers</a>
+      <div class="nav-menu">
+        <button type="button" class="nav-menu-button" aria-expanded="false" aria-controls="library-menu">The Library</button>
+        <div class="nav-menu-list" id="library-menu">
+          <a href="index.html#help" data-screen="help">How to play</a>
+          <a href="tutorials.html">Tutorials</a>
+          <a href="bestiary.html">Bestiary</a>
+          <a href="treasury.html">Treasury</a>
+          <a href="reference.html" aria-current="page">Dictionary</a>
+          <a href="teachers.html">For teachers</a>
+        </div>
+      </div>
     </nav>
+    <script>
+      // The Library's menu: opens on hover, or on a click or tap (and closes on a second, a choice, a click elsewhere or Escape).
+      (() => {
+        const menu = document.currentScript.previousElementSibling.querySelector('.nav-menu'), button = menu.querySelector('button');
+        const set = open => { menu.classList.toggle('open', open); button.setAttribute('aria-expanded', String(open)); };
+        button.addEventListener('click', () => set(!menu.classList.contains('open')));
+        menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { set(false); button.blur(); }));
+        document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) set(false); });   // (phones send no click for a tap on empty space)
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { set(false); button.focus(); } });
+      })();
+    </script>
   </header>
 
   <main>
     <section class="page reference-body">
-      <h2>Reference: actions and helpers</h2>
+      <h2>Dictionary: actions, helpers and myData</h2>
       <div class="row" id="reference-lang">Code in <button class="tutorial-lang" data-lang="py">Python</button><button class="tutorial-lang" data-lang="js">JavaScript</button></div>
           <p>A robot is a program with a function <code>run</code>, called every turn with everything the robot knows. It returns one action. In <strong>Python</strong>, start with <code data-keep>from descent import *</code> and write <code data-keep>def run(my):</code>; actions are written without <code data-keep>new</code> (<code data-keep>Move(step)</code>, <code data-keep>Descend()</code>) and helpers in snake_case (<code data-keep>head_down(my)</code>, <code data-keep>best_item(my, min_worth=20, affordable=True)</code>). In <strong>JavaScript</strong>, write <code data-keep>function run(myData)</code>. Python and JavaScript robots with the same logic play exactly the same. <strong>Score</strong> = banked wealth + 10 × depth² (<code data-keep>rules.depthScore</code>) + 2,000 for each Warden the robot gets past (<code data-keep>rules.wardenBonus</code>). A Warden counts as passed once the robot has stood on a Station below it: the one on Depth 21 for The Foreman, on 30 for The Teller, and so on. Loot counts only once it is sent up to base from a Station. See the lessons, or <a href="Samples/delver.py">Samples/delver.py</a> and <a href="Samples/delver.js">Samples/delver.js</a>.</p>
           <h4>Actions</h4>
@@ -77,7 +94,36 @@
           <h4>Shared dungeons</h4>
           <p>Normally each robot goes down its own copy of the dungeon. When <strong>Share one dungeon</strong> is ticked and two or more robots are in the workshop, they play the same dungeon at once, on one clock: the same levels, loot, Shops, Stations and monsters. Loot one robot takes is gone for the others, monsters attack whichever robot they see, and robots can stand on the same tile. <code>myData.shared</code> is true; <code>myData.myID</code> is your number and <code>myData.robots[i]</code> is robot <code>i</code> as you last saw it on this level (<code>name</code>, <code>pos</code>, <code>stats</code>, <code>loot</code>, <code>lastSeen</code>), or null: you see other robots by scanning, or right next to you. <code>otherRobots(myData)</code> lists them, nearest first. Robots don't hear each other (only monsters), and can't shoot each other: a robot's shots pass over other robots. A robot that is destroyed or stranded leaves what it carried where it stopped, for anyone to take. The supply caches hold one copy of each item for each robot: once a robot has taken its copy, it no longer sees the others, and taking another fails. A level nobody is on stands still until a robot arrives.</p>
           <h4>myData</h4>
-          <p><code>depth</code>, <code>energy</code>, <code>maxEnergy</code> (4,500 at the start; 8,500 with a Capacitor), <code>drain</code> (depth pressure: each action costs 1 + 0.03 × (depth − 1) times as much), <code>landing</code>, <code>shaft</code>, <code>station</code> (or null), <code>hasStation</code> (this level has a Station: Depth 3, every 5th level, and Depth 21), <code>stationCharge</code> (the charge this level's Station still holds for your robot: one full battery when you arrive, measured against the battery you have; charging and repairs use it up), <code>hasShop</code> (this level has a Shop), <code>shop</code> (or null), <code>stock</code>, <code>credits</code>, <code>nextStation</code>, <code>band</code> (1–5) and <code>bandName</code>, <code>challenge</code> (the title of the challenge that starts on this depth, or null), <code>scrolls</code> (ids of the tutorials unlocked so far), <code>wardens</code> (who guards this level's shaft), <code>pads</code> (Charging Pads you've seen: <code>pos</code>, <code>charge</code>), <code>vault</code>, <code>tileMap[x][y]</code>, <code>itemMap[x][y]</code>, <code>scanTime[x][y]</code> (-1 if never seen), <code>gameTime</code> (the time <em>left</em>: it counts down, so ticks since an event = <code>event.time - myData.gameTime</code>, as for <code>lastHit.time</code> and <code>noises[i].time</code>), <code>rules</code>, <code>monsters</code> (those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>warden</code>, <code>immune</code> (elements: 0 Kinetic, 1 Thermal, 2 EM), <code>drain</code>, <code>cloaked</code>, <code>lastSeen</code>), <code>monsterMap[x][y]</code>, <code>noises</code> (what you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>), <code>lastHit</code> (or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>), <code>lastScanTime</code>, <code>traps</code> (those you've found: <code>pos</code>, <code>kind</code>, <code>sprung</code>), <code>mines</code>, and <code>me(myData)</code> for the robot's own <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</p>
+          <p>Everything your robot knows arrives each turn in <code data-keep>myData</code> (in Python, <code data-keep>my</code>):</p>
+          <table>
+            <tr><td><code>depth</code></td><td>The level the robot is on (1 at the top).</td></tr>
+            <tr><td><code>energy</code>, <code>maxEnergy</code></td><td>Energy left, and a full battery: 4,500 at the start; 8,500 with a Capacitor.</td></tr>
+            <tr><td><code>drain</code></td><td>Depth pressure: each action costs 1 + 0.03 × (depth − 1) times as much.</td></tr>
+            <tr><td><code>landing</code>, <code>shaft</code></td><td>Where the robot arrived, and the Drop Shaft down (null until found).</td></tr>
+            <tr><td><code>station</code>, <code>hasStation</code></td><td>This level's Station (null until found); whether it has one (Depth 3, every 5th level, and Depth 21).</td></tr>
+            <tr><td><code>stationCharge</code></td><td>The charge this level's Station still holds for your robot: one full battery when you arrive, measured against the battery you have; charging and repairs use it up.</td></tr>
+            <tr><td><code>nextStation</code></td><td>The depth of the next Station to visit: this level's, if it has one the robot hasn't visited yet, or else the next one below.</td></tr>
+            <tr><td><code>shop</code>, <code>hasShop</code></td><td>This level's Shop (null until found); whether it has one.</td></tr>
+            <tr><td><code>stock</code>, <code>credits</code></td><td>What the Shop has for sale, with prices (empty until the robot has found the Shop); the credits your robot has from selling.</td></tr>
+            <tr><td><code>band</code>, <code>bandName</code></td><td>The depth band, 1–5, and its name.</td></tr>
+            <tr><td><code>challenge</code></td><td>The title of the challenge that starts on this depth, or null.</td></tr>
+            <tr><td><code>scrolls</code></td><td>The ids of the tutorials unlocked so far.</td></tr>
+            <tr><td><code>wardens</code></td><td>Who guards this level's shaft.</td></tr>
+            <tr><td><code>pads</code></td><td>Charging Pads you've seen: pos, charge.</td></tr>
+            <tr><td><code>vault</code>, <code>vaultWorth</code></td><td>The items banked so far, and what they're worth.</td></tr>
+            <tr><td><code>tileMap[x][y]</code>, <code>itemMap[x][y]</code></td><td>What the robot knows of each tile, and the items it saw there.</td></tr>
+            <tr><td><code>scanTime[x][y]</code></td><td>When each tile was last seen (-1 if never).</td></tr>
+            <tr><td><code>gameTime</code></td><td>The time <em>left</em>: it counts down, so ticks since an event = <code>event.time - myData.gameTime</code>, as for <code>lastHit.time</code> and <code>noises[i].time</code>.</td></tr>
+            <tr><td><code>rules</code>, <code>tiles</code></td><td>The game's rules (battery, costs, depths); the tile numbers used in <code>tileMap</code>.</td></tr>
+            <tr><td><code>shared</code></td><td>True when the robots share one dungeon.</td></tr>
+            <tr><td><code>monsters</code></td><td>Those you have seen: <code>id</code>, <code>name</code>, <code>pos</code>, <code>stats</code>, <code>stationary</code>, <code>warden</code>, <code>immune</code> (elements: 0 Kinetic, 1 Thermal, 2 EM), <code>drain</code>, <code>cloaked</code>, <code>lastSeen</code>.</td></tr>
+            <tr><td><code>monsterMap[x][y]</code></td><td>Where the monsters you know of are.</td></tr>
+            <tr><td><code>noises</code></td><td>What you heard: <code>pos</code>, <code>time</code>, <code>loudness</code>.</td></tr>
+            <tr><td><code>lastHit</code></td><td>The last hit you took, or null: <code>time</code>, <code>attackerID</code>, <code>kind</code>, <code>from</code>, <code>direction</code>, <code>damage</code>.</td></tr>
+            <tr><td><code>lastScanTime</code>, <code>lastScanPos</code></td><td>When and where the robot last scanned.</td></tr>
+            <tr><td><code>traps</code>, <code>mines</code></td><td>Traps you've found (<code>pos</code>, <code>kind</code>, <code>sprung</code>), and the mines you've laid.</td></tr>
+            <tr><td><code>me(myData)</code></td><td>The robot itself: its <code>pos</code>, <code>items</code>, <code>stats</code> and <code>lastAction</code>.</td></tr>
+          </table>
           <p><strong>Noise.</strong> Moving (heavier robots are louder), scanning, shooting and descending make noise; monsters hear it and come looking. You hear monsters move nearby. A monster's noise within 4 tiles, or a hit, wakes a waiting robot.</p>
           <p><strong>Time.</strong> Inside a robot the clock is frozen: in JavaScript <code data-keep>Date.now()</code>, <code data-keep>new Date()</code> and <code data-keep>performance.now()</code>, and in Python <code data-keep>time.time()</code>, <code data-keep>time.monotonic()</code> and <code data-keep>time.perf_counter()</code>, always return the same value. That's why the same robot in the same dungeon always gives the same result. To time things, use <code>myData.gameTime</code> (the game's clock, which counts down) or a counter in memory.</p>
           <h4>Helpers</h4>

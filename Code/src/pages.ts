@@ -22,7 +22,7 @@
 })();
 
 /**
- * The Reference page is written in JavaScript: in Python, each bit of code is
+ * The Dictionary page (reference.html) is written in JavaScript: in Python, each bit of code is
  * shown with Python's names (except code marked data-keep, which shows one
  * language on purpose), and the prose around it says None, True and my.
  */

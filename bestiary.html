@@ -14,12 +14,29 @@
       <a href="index.html#home" data-screen="home">Home</a>
       <a href="index.html#workshop" data-screen="workshop">The Workshop</a>
       <a href="index.html#dungeon" data-screen="dungeon">The Dungeon</a>
-      <a href="index.html#help" data-screen="help">How to play</a>
-      <a href="tutorials.html">Tutorials</a>
-      <a href="bestiary.html" aria-current="page">Bestiary</a>
-      <a href="treasury.html">Treasury</a>
-      <a href="teachers.html">For teachers</a>
+      <div class="nav-menu">
+        <button type="button" class="nav-menu-button" aria-expanded="false" aria-controls="library-menu">The Library</button>
+        <div class="nav-menu-list" id="library-menu">
+          <a href="index.html#help" data-screen="help">How to play</a>
+          <a href="tutorials.html">Tutorials</a>
+          <a href="bestiary.html" aria-current="page">Bestiary</a>
+          <a href="treasury.html">Treasury</a>
+          <a href="reference.html">Dictionary</a>
+          <a href="teachers.html">For teachers</a>
+        </div>
+      </div>
     </nav>
+    <script>
+      // The Library's menu: opens on hover, or on a click or tap (and closes on a second, a choice, a click elsewhere or Escape).
+      (() => {
+        const menu = document.currentScript.previousElementSibling.querySelector('.nav-menu'), button = menu.querySelector('button');
+        const set = open => { menu.classList.toggle('open', open); button.setAttribute('aria-expanded', String(open)); };
+        button.addEventListener('click', () => set(!menu.classList.contains('open')));
+        menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { set(false); button.blur(); }));
+        document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) set(false); });   // (phones send no click for a tap on empty space)
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { set(false); button.focus(); } });
+      })();
+    </script>
   </header>
 
   <main>
