@@ -11,6 +11,11 @@
         renderBestiary(bestiary);
         loadMonsters().then(() => renderBestiary(bestiary), () => { bestiary.innerHTML = '<p class="error">The monsters could not be loaded (open the game from its web site, or a local web server).</p>'; });
     }
+    const treasury = document.getElementById('treasury-body');
+    if (treasury) {
+        renderTreasury(treasury);
+        noteTreasuryRead();
+    }
     const switcher = document.getElementById('reference-lang');
     if (switcher)
         showReferenceIn(tutorialLanguageIsPython());
@@ -23,6 +28,7 @@
         showReferenceIn(python);
     }));
     markNewTutorials();
+    markNewTreasury();
 })();
 /**
  * The Reference page is written in JavaScript: in Python, each bit of code is

@@ -606,6 +606,10 @@ function showResults() {
             noteMet(r.expedition.metKinds);
     if (!watching)
         for (const r of runners)
+            noteFound([...r.expedition.itemsSeen, ...r.expedition.items.map(i => i.name), ...r.expedition.vault.map(i => i.name)]);
+    markNewTreasury();
+    if (!watching)
+        for (const r of runners)
             noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
@@ -697,6 +701,7 @@ function showRaceControls() {
 const monstersReady = loadMonsters();
 async function start() {
     markNewTutorials();
+    markNewTreasury();
     addEventListener('hashchange', showScreen);
     showScreen();
     $('watch').addEventListener('click', () => watchSamples());

@@ -184,6 +184,7 @@ class Expedition {
     killerA = '';             // "a Rust Hound", "The Foreman", "a Pit"
     kills: { kind: string, depth: number }[] = [];
     metKinds = new Set<string>();
+    itemsSeen = new Set<string>();       // kinds of item it has seen, held or bought (for the Treasury)
     lastWait = { start: -1, end: -1 };   // the robot's last Wait, as it turned out (for the arena's fast-forward)
     knownTraps = new Set<string>();      // "x,y" of traps the robot has found (by Sensor, or by setting one off)
     lastReactive = -Infinity;            // when Reactive Armor last halved a hit
@@ -398,7 +399,7 @@ class Expedition {
             if (nx >= 0 && ny >= 0 && nx < this.level.size && ny < this.level.size && this.tileMap[nx][ny] < 0) this.tileMap[nx][ny] = this.level.tiles[nx][ny];
         }
         this.tileMap[x][y] = this.level.tiles[x][y];
-        this.itemMap[x][y] = structuredClone(this.groundItems(x, y));
+        this.itemMap[x][y] = this.seeItems(this.groundItems(x, y));
         this.scanTime[x][y] = this.gameTime;
         this.noticeFinds();
         if (this.level.station && this.pos.isEqualTo(this.level.station)) {
@@ -415,6 +416,12 @@ class Expedition {
             this.shopsFound.push(this.depth);
             this.addFeed(`Found a Shop on Depth ${this.depth}`, 'shop');
         }
+    }
+
+    /** The robot's copy of the items on a tile, noting their kinds for the Treasury. */
+    seeItems(items: Item[]): Item[] {
+        for (const it of items) this.itemsSeen.add(it.name);
+        return structuredClone(items);
     }
 
     describe(item: Item): string { return `${item.faulty ? 'a faulty ' : ''}${item.name}`; }
@@ -738,7 +745,7 @@ class Expedition {
         for (let x = 0; x < this.level.size; x++) for (let y = 0; y < this.level.size; y++) {
             if (visible[x][y] > 0) {
                 this.tileMap[x][y] = this.level.tiles[x][y];
-                this.itemMap[x][y] = structuredClone(this.groundItems(x, y));
+                this.itemMap[x][y] = this.seeItems(this.groundItems(x, y));
                 this.scanTime[x][y] = this.gameTime;
             }
         }
@@ -760,7 +767,7 @@ class Expedition {
                 if (visible[x][y] <= 0) continue;
                 let changed = false;
                 for (const item of this.level.items[x][y]) if (identify(item)) changed = true;
-                if (changed) this.itemMap[x][y] = structuredClone(this.groundItems(x, y));
+                if (changed) this.itemMap[x][y] = this.seeItems(this.groundItems(x, y));
             }
         }
         for (const m of this.monsters) {
@@ -925,6 +932,7 @@ class Expedition {
         this.trade.bought++; this.trade.spent += offer.price;
         const item = makeItem(offer.name, this.depth);
         this.items.push(item);
+        this.itemsSeen.add(item.name);
         this.addLog(`Buys ${item.name} for ${offer.price} credits (${this.credits} left)`);
         this.addFeed(`Bought ${item.name} for ${offer.price}`, 'shop');
     }
@@ -1317,7 +1325,7 @@ class Expedition {
     see(m: Monster) {
         if (m.disguised) {
             m.disguised = false;
-            this.itemMap[m.pos.x][m.pos.y] = structuredClone(this.groundItems(m.pos.x, m.pos.y));
+            this.itemMap[m.pos.x][m.pos.y] = this.seeItems(this.groundItems(m.pos.x, m.pos.y));
             this.addLog(`The ${m.fake ? m.fake.name : 'treasure'} at (${m.pos.x}, ${m.pos.y}) is a ${m.kind.name}!`);
             this.addFeed(`Found out a ${m.kind.name} on Depth ${this.depth}`, 'fight');
         }

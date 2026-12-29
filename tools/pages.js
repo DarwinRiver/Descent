@@ -1,7 +1,7 @@
 // Builds the pages made from Markdown, and keeps every page's header the same:
 //   teachers.html, the "For teachers" page, from the files in Teachers/;
 //   the How to play screen in index.html, from Guide/how-to-play.md;
-//   the header links of index, tutorials, bestiary, reference and teachers.
+//   the header links of index, tutorials, bestiary, treasury, reference and teachers.
 //   node tools/pages.js           writes them
 //   node tools/pages.js --check   exits 1 if any is out of date
 // Edit the Markdown, then run this. It handles the Markdown the teacher pack uses:
@@ -130,7 +130,7 @@ function render(md, ids, opts = {}) {
 
 // The header on every page. On index.html the first four are its screens.
 const NAV = [['home', 'Home'], ['workshop', 'The Workshop'], ['dungeon', 'The Dungeon'], ['help', 'How to play'],
-    ['tutorials.html', 'Tutorials'], ['bestiary.html', 'Bestiary'], ['teachers.html', 'For teachers']];
+    ['tutorials.html', 'Tutorials'], ['bestiary.html', 'Bestiary'], ['treasury.html', 'Treasury'], ['teachers.html', 'For teachers']];
 function nav(page) {
     const links = NAV.map(([to, label]) => {
         const screen = !to.endsWith('.html');
@@ -222,7 +222,7 @@ ${html}
 
 function build() {
     const out = { 'teachers.html': teachers() };
-    for (const page of ['index.html', 'tutorials.html', 'bestiary.html', 'reference.html']) {
+    for (const page of ['index.html', 'tutorials.html', 'bestiary.html', 'treasury.html', 'reference.html']) {
         let html = withHeader(fs.readFileSync(path.join(ROOT, page), 'utf8'), page);
         if (page === 'index.html') html = html.replace(/<!-- how-to-play[\s\S]*?<!-- \/how-to-play -->/, () => howToPlay());
         out[page] = html;

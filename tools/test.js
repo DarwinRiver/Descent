@@ -843,5 +843,16 @@ async function check(name, fn) {
         assert(fs.existsSync(path.join(__dirname, '../Graphics/sprites.png')), 'no Graphics/sprites.png');
     });
 
+    await check('every item has a Treasury description (Code/src/treasury.ts)', () => {
+        const src = fs.readFileSync(path.join(ROOT, 'Code/src/treasury.ts'), 'utf8');
+        const missing = [...game.get('ITEM_NAMES'), game.get('UNKNOWN_DEVICE')].filter(n => !src.includes(`'${n}':`));
+        assert(missing.length === 0, 'no description for ' + missing.join(', '));
+    });
+
+    await check('an expedition notes the kinds of item it sees, for the Treasury', async () => {
+        const e = await runExpedition(game, sample('lessons/lesson2-outfitter.js'), 'treasury test');
+        assert(e.itemsSeen.has('Capacitor'), 'saw the Capacitor in the Depth 5 cache: ' + [...e.itemsSeen].join(', '));
+    });
+
     console.log(`${passed} passed`);
 })();

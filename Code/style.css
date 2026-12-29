@@ -315,3 +315,9 @@ a.button { display: inline-block; text-decoration: none; }
 /* Map key sprites (Graphics/sprites.png, made by tools/sprites.py). */
 .legend .spr { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px;
     background: url(../Graphics/sprites.png) no-repeat; image-rendering: pixelated; }
+/* The Treasury (treasury.html): item pictures from the sprite sheet, drawn at 2×. */
+.treasury-group { margin: 22px 0 4px; }
+.treasury-group .muted { font-size: 0.8em; font-weight: normal; }
+.spr.item-spr { display: inline-block; width: 32px; height: 32px; vertical-align: middle; margin-right: 4px;
+    background-color: #2e343e; border-radius: 4px; background-image: url(../Graphics/sprites.png); background-repeat: no-repeat; background-size: 512px 256px; image-rendering: pixelated; }
+.new-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; background: #ffd34d; color: #111; font-size: 0.75em; font-weight: bold; vertical-align: 2px; }

@@ -214,6 +214,8 @@ The engine runs monster programs for every monster on the robot's current level 
 
 The **Bestiary** (a page of its own, in the header menu) lists every monster your robots have met on any of your expeditions, or have come close to (a robot has reached the level above where it first lives, so a Lesson 5 student can read the Wardens before facing them), with its stats, the depths it appears at, and **its full source code**. Reading the Rust Hound's code and noticing that it gives up after losing the trail for 200 ticks is exactly the kind of insight Descent rewards.
 
+The **Treasury** (also its own page, in the header menu) does the same for items: every kind of item your robots have spotted, picked up or bought, with its sprite, base worth, bulk, the depths it's found at, what it does (its stats worked out from the item itself, its device effect in words) and whether it is equipped or used. Entries found since the page was last opened are marked New, and a gold dot on the header link says there are some. The expedition notes the kinds it sees (`itemsSeen`); the arena saves them when a race ends, except for watched samples.
+
 ### 5.2 The roster
 
 Monster behaviours deliberately echo the Advolition samples, so players recognise the patterns they've already fought. This was the design; the as-built stats follow it (the Depths are where each kind arrives now).

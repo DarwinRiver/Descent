@@ -8,6 +8,8 @@
         loadMonsters().then(() => renderBestiary(bestiary),
             () => { bestiary.innerHTML = '<p class="error">The monsters could not be loaded (open the game from its web site, or a local web server).</p>'; });
     }
+    const treasury = document.getElementById('treasury-body');
+    if (treasury) { renderTreasury(treasury); noteTreasuryRead(); }
     const switcher = document.getElementById('reference-lang');
     if (switcher) showReferenceIn(tutorialLanguageIsPython());
     switcher?.querySelectorAll('.tutorial-lang').forEach(b => b.addEventListener('click', () => {
@@ -16,6 +18,7 @@
         showReferenceIn(python);
     }));
     markNewTutorials();
+    markNewTreasury();
 })();
 
 /**

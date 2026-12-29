@@ -28,6 +28,8 @@ Each level is a new map. The robot arrives on the **Landing** (↑) and goes dow
 - **Shops** `$` (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.
 - **Devices**: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.
 
+The **Treasury** page (in the header) keeps every kind of item your robots have spotted, picked up or bought, on any of your descents: its picture, what it's worth, its bulk, where it's found and what it does. New finds are marked **New**, and a gold dot on the Treasury link means there are some you haven't looked at. (Watching the sample robots doesn't count.)
+
 The column beside each map is the depth gauge (Stations are ◆). The key under the maps says what each picture means; the labels name the best item in each pile, and the pile is drawn as that item. Each band of depth has its own stone, with several kinds of floor and wall in each, and each robot gets one of four bodies, in its colour.
 
 ## Monsters and Wardens
