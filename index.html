@@ -50,6 +50,7 @@
           <h1>Code a robot.<br>Send it down the dungeon.</h1>
           <p>Descent is a game about programming a robot. Its brain is a short program, written in Python (JavaScript works too). It drops into a dungeon that goes down without end, collects loot, gear and devices, charges at Stations and deals with monsters that are programs too.</p>
           <p>The shafts only go down, the battery drains faster the deeper it goes, and death ends the expedition. How deep can your code go, and how much can it bank on the way?</p>
+          <p>Send one robot down alone, or up to four as a team. A team shares one map and one score, and its robots can call each other for help, so cards by different people can play together and get further than any of them alone.</p>
           <p>No coding is needed to watch. To make a robot of your own, start from Lesson 0 in the workshop and change one thing at a time: each lesson adds one skill and gets the robot one gate deeper.</p>
           <div class="cta">
             <button id="watch" class="primary big">Watch a descent</button>
@@ -66,7 +67,7 @@
       <div class="steps">
         <div class="step">
           <h3><span>1</span> Load a robot</h3>
-          <p>In the workshop, start from a lesson or a sample robot, in Python or JavaScript, or load a robot card. Up to four robots can go down side by side.</p>
+          <p>In the workshop, start from a lesson or a sample robot, in Python or JavaScript, or load a robot card. Load more robots, up to four, and they go down as a team.</p>
         </div>
         <div class="step">
           <h3><span>2</span> Change the code</h3>
@@ -134,8 +135,8 @@
       </div>
 
       <div class="note">
-        <h3>An expedition team</h3>
-        <p>Four cards that work together through calls every robot understands. Load all four in the workshop, tick <strong>Expedition team</strong> and launch.</p>
+        <h3>A team of robots</h3>
+        <p>Two or more robots always go down as a team: one map, one score. These four cards work together through calls every robot understands. Load all four in the workshop and launch.</p>
         <div class="samples">
           <figure class="sample">
             <a class="sample-card" href="Samples/cards/scout-card.png" download title="Download the Scout card"><img src="Samples/cards/scout-card.png" alt="Scout robot card" loading="lazy"></a>
@@ -178,7 +179,7 @@
       <div class="workshop-head">
         <div>
           <h2>The Workshop</h2>
-          <p class="muted">Load up to four robots, edit their code, name a dungeon and launch.</p>
+          <p class="muted">Load one robot, or up to four as a team. Edit their code, name a dungeon and launch.</p>
         </div>
         <div class="workshop-actions">
           <a class="button" href="reference.html" title="Every action, helper and field your robot can use">Dictionary</a>
@@ -191,9 +192,8 @@
       <div class="row launch-row">
         <button id="add-robot">Add robot</button>
         <span class="dungeon-box"><input id="seed" type="text" spellcheck="false" autocomplete="off" placeholder="Dungeon" aria-label="Dungeon" title="The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter. Leave it empty for a new one."><button id="dice" type="button" class="dice" title="A new random dungeon name" aria-label="A new random dungeon name"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="8" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="8" cy="16" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/></svg></button></span>
-        <label class="check" title="Off: each robot goes down its own copy of the dungeon, so the robots are compared fairly. On: they go down one dungeon together, on one clock, competing for its loot."><input id="together" type="checkbox"> Share one dungeon</label>
-        <label class="check" title="The robots go down one dungeon as a team: they share one map, hear what each other Says, and have one score. Needs two or more robots."><input id="team" type="checkbox"> Expedition team</label>
         <button id="launch" class="primary big">Launch</button>
+        <span id="crew" class="muted"></span>
         <span id="launch-status" class="muted"></span>
         <span id="launch-error" class="error"></span>
       </div>
@@ -255,7 +255,7 @@
           <a href="#help-the-dungeon">The dungeon</a>
           <a href="#help-monsters-and-wardens">Monsters and Wardens</a>
           <a href="#help-scoring">Scoring</a>
-          <a href="#help-racing-robots">Racing robots</a>
+          <a href="#help-playing-as-a-team">Playing as a team</a>
           <a href="#help-robot-cards">Robot cards</a>
           <a href="#help-writing-a-robot">Writing a robot</a>
           <a href="#help-lessons-and-tutorials">Lessons and tutorials</a>
@@ -268,10 +268,10 @@
         <article class="help-content">
 <h2 id="help-quick-start">Quick start</h2>
 <p>Descent is a game about programming a robot. The robot drops into a dungeon that goes down without end, and your program decides everything it does. The challenge: how deep can your code go, and how much can it bank on the way?</p>
-<ol><li><strong>Watch a descent.</strong> On the home page, press <strong>Watch a descent</strong>: four sample robots go down side by side, each in its own copy of the same dungeon. They start at 1× speed; drag the <strong>Speed</strong> slider right to go faster.</li><li><strong>Load a lesson.</strong> In <strong>The Workshop</strong>, pick <strong>Load sample… → Lessons (Python) → Lesson 0: First steps</strong>. Its code opens in the slot, with notes at the top that explain what it does and a <strong>TRY THIS</strong> list.</li><li><strong>Launch.</strong> Press <strong>Launch</strong> and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.</li><li><strong>Change one thing.</strong> Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.</li></ol>
+<ol><li><strong>Watch a descent.</strong> On the home page, press <strong>Watch a descent</strong>: a team of four sample robots goes down a dungeon together. They start at 1× speed; drag the <strong>Speed</strong> slider right to go faster.</li><li><strong>Load a lesson.</strong> In <strong>The Workshop</strong>, pick <strong>Load sample… → Lessons (Python) → Lesson 0: First steps</strong>. Its code opens in the slot, with notes at the top that explain what it does and a <strong>TRY THIS</strong> list.</li><li><strong>Launch.</strong> Press <strong>Launch</strong> and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.</li><li><strong>Change one thing.</strong> Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.</li></ol>
 <p>If something goes wrong, a red message under the robot's code names the line, and the robot's log under its map says what it tried and why it failed.</p>
 <h2 id="help-the-workshop">The workshop</h2>
-<ul><li><strong>Load sample…</strong> swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.</li><li><strong>Edit the code</strong> in place, with line numbers and colours. Enter keeps the indentation, and indents after <code>:</code> or <code>{</code>. Your robots are kept in this browser.</li><li><strong>Add robot</strong> adds a slot, up to four, each with its own colour. A robot whose code is empty doesn't play.</li><li><strong>Save card</strong> downloads the robot as a trading card; <strong>Load card</strong> loads one. See <a href="#help-robot-cards">Robot cards</a>.</li><li><strong>Dungeon</strong> names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See <a href="#help-racing-robots">Racing robots</a>.</li><li><strong>Launch</strong> sends the robots down. The page moves to <strong>The Dungeon</strong>.</li></ul>
+<ul><li><strong>Load sample…</strong> swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.</li><li><strong>Edit the code</strong> in place, with line numbers and colours. Enter keeps the indentation, and indents after <code>:</code> or <code>{</code>. Your robots are kept in this browser.</li><li><strong>Add robot</strong> adds a slot, up to four, each with its own colour. Two or more robots go down as a team. A robot whose code is empty doesn't play.</li><li><strong>Save card</strong> downloads the robot as a trading card; <strong>Load card</strong> loads one. See <a href="#help-robot-cards">Robot cards</a>.</li><li><strong>Dungeon</strong> names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See <a href="#help-playing-as-a-team">Playing as a team</a>.</li><li><strong>Launch</strong> sends the robots down. The page moves to <strong>The Dungeon</strong>.</li></ul>
 <h2 id="help-the-dungeon">The dungeon</h2>
 <p>Each level is a new map. The robot arrives on the <strong>Landing</strong> (↑) and goes down through the <strong>Drop Shaft</strong> (↓). The shafts only go down: there's no way back up.</p>
 <ul><li><strong>The robot starts each level knowing nothing.</strong> Its map shows only what it knows: the tiles it has charted by scanning and exploring, the loot and monsters it has seen, and the traps it has found. What's in view is bright, what it only remembers is dimmed, and black is unknown.</li><li><strong>Energy.</strong> The robot sets out with a Scanner and a battery of 4,500. Every action costs energy, and more the deeper it is (1 + 0.03 × (depth − 1) times as much). The bar under its map is its energy; the white line marks about what it needs to reach the next Station.</li><li><strong>Stations</strong> ◆ are on Depth 3, then every 5th level (5, 10, 15…), plus Depth 21. They charge the battery, repair Armor and bank loot. Each holds one full battery for each robot on each level (<code>my.stationCharge</code>).</li><li><strong>Items.</strong> A robot can equip 5 items and carry 8, and everything it carries slows it down. A cache on Depth 5 holds a <strong>Capacitor</strong> (+4,000 battery); a cache on Depth 15 holds a Blaster, Armor and a Kinetic Shield.</li><li><strong>Shops</strong> <code>$</code> (from Depth 9) buy loot for credits at half its worth and sell Battery Cells, Repair Kits, gear and devices. Credits don't count in the score: a Shop is for turning loot into what gets the robot deeper.</li><li><strong>Devices</strong>: Repair Kits and Battery Cells to use on the way, Keycards, Sensors that find hidden traps, Decoys, Mines, Sonar, EMP Charges, a Grapple, and more.</li></ul>
@@ -287,12 +287,11 @@
 <p><strong>Score</strong> = banked wealth + 10 × depth² + 2,000 for each Warden the robot gets past.</p>
 <ul><li>Loot counts only once it's banked at a Station. Loot still in the robot's bag when it ends counts for nothing.</li><li>Depth counts more and more: Depth 10 is worth 1,000, Depth 20 is worth 4,000.</li><li>A Warden counts as passed once the robot stands on a Station below it: the one on Depth 21 for The Foreman, on 30 for The Teller, and so on.</li></ul>
 <p>An expedition ends when the robot is <strong>destroyed</strong>, <strong>stranded</strong> (its battery ran flat), <strong>Stuck</strong> (a monster blocked its way 100 turns in a row) or <strong>stopped</strong> (its program failed 100 turns in a row). Death stops the game: there's no second life.</p>
-<h2 id="help-racing-robots">Racing robots</h2>
-<p>Up to four robots go down side by side, on the same clock.</p>
-<ul><li><strong>Each in its own copy</strong> (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.</li><li><strong>Share one dungeon</strong> (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.</li><li><strong>Expedition team</strong> (tick it next to Launch, with two or more robots): the robots go down one dungeon as a team. See below.</li></ul>
+<h2 id="help-playing-as-a-team">Playing as a team</h2>
+<p>Up to four robots go down one dungeon, and two or more are always a <strong>team</strong>: they share one map and one score, and they can call each other for help. A robot can go down alone, but a team gets further, because its robots can split up the work: one finds the way, one fights, others carry loot and supplies.</p>
+<p>The robots don't have to be yours. Load a friend's card next to your own: the calls are built in, so robots by people who have never met can work together.</p>
 <p>The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and <code>emberfalls</code> are the same dungeon. The page's address carries it (<code>?dungeon=</code>), so copy the address to share it.</p>
-<h3 id="help-expedition-team">Expedition team</h3>
-<p>The robots work together and get one score:</p>
+<h3 id="help-what-a-team-shares">What a team shares</h3>
 <ul><li><strong>One map.</strong> What one robot sees, the whole team knows: tiles, loot, traps and monsters, even on a level the others haven't reached yet. A monster is shown where a robot last saw it.</li><li><strong>They know each other.</strong> A robot sees everything about its teammates that they see about themselves, on any level: position, energy, armor, items and so on. See below.</li><li><strong>Calls.</strong> Robots ask each other for help with calls every robot understands: <code>heal</code>, <code>charge</code>, <code>attack</code> and <code>scout</code>. A call raises a flag on the robot, for its teammates to see. See below.</li><li><strong>Radio.</strong> For anything else, <code>Say</code> sends a message to every teammate, on any level. It takes one tick and no energy. Messages arrive in <code>my.messages</code>, and <code>radio(my)</code> lists them, newest first, with who said it (<code>name</code>), where it was (<code>depth</code>, <code>pos</code>) and what it said (<code>text</code>).</li><li><strong>One score</strong> = everything the team banked + 10 × depth² for the deepest robot + 2,000 for each Warden any robot got past. Depth and Wardens count once, however many robots get there, so it pays to send some robots deep while others collect and bank loot.</li><li><strong>Handing things over.</strong> One robot can <code>Drop</code> an item for another to <code>Take</code>.</li></ul>
 <p>Each robot still has its own battery, Station charge and supply-cache items. A team run doesn't change the records on the robots' cards.</p>
 <h4 id="help-seeing-what-teammates-need">Seeing what teammates need</h4>
@@ -319,14 +318,14 @@
             <span class="tok-keyword">or</span> <span class="tok-function">ask_for_help</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">help_team</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">head_down</span>(my))</pre>
 <p>To help in your own way, start from <code>triage(my)</code>. To give supplies by hand, stand next to a teammate and use a Repair Kit or Battery Cell on it: <code>Use('Battery Cell', mate.pos)</code>. On a Warden's Station, <code>attack_together(my)</code> calls <code>attack</code> and waits for a teammate to join.</p>
 <h4 id="help-twin-doors">Twin Doors</h4>
-<p>From Depth 6, some levels of a team's dungeon have a <strong>Twin Door</strong>, blue with two lights. It opens for good when two robots stand next to it, and behind it is a room of treasure. It never blocks the way down, and dungeons without a team don't have them.</p>
+<p>From Depth 6, some levels of a team's dungeon have a <strong>Twin Door</strong>, blue with two lights. It opens for good when two robots stand next to it, and behind it is a room of treasure. It never blocks the way down, and a robot on its own never meets one.</p>
 <p><code>open_twin_door(my)</code> does the job: it calls <code>unlock</code>, goes to the door and waits for a teammate, and it gives up if nobody answers. Any teammate that uses <code>help_team</code> comes if it can afford to. Put it just before the robot heads down:</p>
 <pre class="code-view">    <span class="tok-control">return</span> <span class="tok-function">ask_for_help</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">help_team</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">open_twin_door</span>(my) <span class="tok-keyword">or</span> <span class="tok-function">head_down</span>(my)</pre>
 <p>A detour costs energy, so it only goes when it can still reach the next Station with energy to spare. <code>open_twin_door(my, 1)</code> takes more risks. <code>twin_doors(my)</code> lists the doors on your map.</p>
 <h3 id="help-after-the-launch">After the launch</h3>
-<p>When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. <strong>Again in the same dungeon</strong> and <strong>Again in a new dungeon</strong> launch again.</p>
+<p>When every expedition has ended, the results show the score and what each robot did, with a recap and a tip for each. <strong>Again in the same dungeon</strong> and <strong>Again in a new dungeon</strong> launch again.</p>
 <p><strong>In The Dungeon:</strong> the <strong>Speed</strong> slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; drag it all the way left to pause. The keys <code>-</code> and <code>+</code> halve and double it, and space pauses and resumes. The race waits while you look at another screen. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.</p>
-<p><strong>Testing a change:</strong> press <strong>Save card</strong> before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.</p>
+<p><strong>Testing a change:</strong> launch your robot, change it, and launch it again in the same dungeon. The same robots in the same dungeon always do the same, so any difference comes from your change. The results list your <strong>Runs in this dungeon</strong>, best first (until you close or reload the page), so you can also see what adding a teammate is worth. One dungeon is one test, so try a few before trusting a small difference. Press <strong>Save card</strong> first, so you can go back.</p>
 <h2 id="help-robot-cards">Robot cards</h2>
 <p><strong>Save card</strong> downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. <strong>Load card</strong> brings it back into a workshop slot. Set the lines <code>@name</code>, <code>@designer</code> and <code>@version</code> at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)</p>
 <h2 id="help-writing-a-robot">Writing a robot</h2>
@@ -348,7 +347,7 @@
 <p>The samples are commented, with things to try:</p>
 <ul><li><strong>First steps</strong>: the simplest robot. It charges at each Station, walks to each shaft and never picks anything up.</li><li><strong>Diver</strong>: dives, fights what it can beat, and grabs loot on Station levels.</li><li><strong>Delver</strong>: fights or flees, listens, keeps Repair Kits and Battery Cells for the way down, and searches Station levels for loot.</li><li><strong>Sneak</strong>: never starts a fight; keeps quiet near monsters and throws Decoys.</li><li><strong>Brawler</strong>: fights every monster it would beat, Wardens included.</li></ul>
 <h3 id="help-a-sample-team">A sample team</h3>
-<p>Load <strong>Scout</strong>, <strong>Fighter</strong>, <strong>Hauler</strong> and <strong>Supplier</strong> into the four slots and tick <strong>Expedition team</strong>. They work together through the calls every robot understands:</p>
+<p>Load <strong>Scout</strong>, <strong>Fighter</strong>, <strong>Hauler</strong> and <strong>Supplier</strong> into the four slots and launch. They work together through the calls every robot understands:</p>
 <div class="table-wrap"><table><thead><tr><th>Call</th><th>Who makes it</th><th>What the others do</th></tr></thead><tbody><tr><td><code>scout</code></td><td>the Scout, on each level</td><td>wait at the Landing, then walk straight to what it found</td></tr><tr><td><code>attack</code></td><td>the Scout and the Fighter, charged up on a Warden's level</td><td>when both have called, attack the Warden together</td></tr><tr><td><code>heal</code>, <code>charge</code></td><td>any of them, when it runs low</td><td>a teammate with a Repair Kit or Battery Cell to spare brings it</td></tr></tbody></table></div>
 <p>The <strong>Supplier</strong> doesn't wait to be asked. It picks up and buys Battery Cells, watches every teammate's energy, and brings a cell to whoever would run flat first.</p>
 <p>The unarmed Hauler and Supplier stay by the Station until the shared map shows the Warden destroyed. Calls end when the robot that made them is lost, so the team survives losing its Scout. Swap any of the four for a robot of your own: with <code>ask_for_help</code> and <code>help_team</code> in it, it fits in.</p>

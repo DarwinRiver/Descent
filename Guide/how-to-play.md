@@ -3,7 +3,7 @@
 ## Quick start
 Descent is a game about programming a robot. The robot drops into a dungeon that goes down without end, and your program decides everything it does. The challenge: how deep can your code go, and how much can it bank on the way?
 
-1. **Watch a descent.** On the home page, press **Watch a descent**: four sample robots go down side by side, each in its own copy of the same dungeon. They start at 1× speed; drag the **Speed** slider right to go faster.
+1. **Watch a descent.** On the home page, press **Watch a descent**: a team of four sample robots goes down a dungeon together. They start at 1× speed; drag the **Speed** slider right to go faster.
 2. **Load a lesson.** In **The Workshop**, pick **Load sample… → Lessons (Python) → Lesson 0: First steps**. Its code opens in the slot, with notes at the top that explain what it does and a **TRY THIS** list.
 3. **Launch.** Press **Launch** and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.
 4. **Change one thing.** Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.
@@ -13,9 +13,9 @@ If something goes wrong, a red message under the robot's code names the line, an
 ## The workshop
 - **Load sample…** swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.
 - **Edit the code** in place, with line numbers and colours. Enter keeps the indentation, and indents after `:` or `{`. Your robots are kept in this browser.
-- **Add robot** adds a slot, up to four, each with its own colour. A robot whose code is empty doesn't play.
+- **Add robot** adds a slot, up to four, each with its own colour. Two or more robots go down as a team. A robot whose code is empty doesn't play.
 - **Save card** downloads the robot as a trading card; **Load card** loads one. See [Robot cards](#robot-cards).
-- **Dungeon** names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See [Racing robots](#racing-robots).
+- **Dungeon** names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See [Playing as a team](#playing-as-a-team).
 - **Launch** sends the robots down. The page moves to **The Dungeon**.
 
 ## The dungeon
@@ -58,17 +58,14 @@ Traps and Shrines hide from Depth 25; vaults behind Locked Doors, Keycards and U
 
 An expedition ends when the robot is **destroyed**, **stranded** (its battery ran flat), **Stuck** (a monster blocked its way 100 turns in a row) or **stopped** (its program failed 100 turns in a row). Death stops the game: there's no second life.
 
-## Racing robots
-Up to four robots go down side by side, on the same clock.
+## Playing as a team
+Up to four robots go down one dungeon, and two or more are always a **team**: they share one map and one score, and they can call each other for help. A robot can go down alone, but a team gets further, because its robots can split up the work: one finds the way, one fights, others carry loot and supplies.
 
-- **Each in its own copy** (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.
-- **Share one dungeon** (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.
-- **Expedition team** (tick it next to Launch, with two or more robots): the robots go down one dungeon as a team. See below.
+The robots don't have to be yours. Load a friend's card next to your own: the calls are built in, so robots by people who have never met can work together.
 
 The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and `emberfalls` are the same dungeon. The page's address carries it (`?dungeon=`), so copy the address to share it.
 
-### Expedition team
-The robots work together and get one score:
+### What a team shares
 
 - **One map.** What one robot sees, the whole team knows: tiles, loot, traps and monsters, even on a level the others haven't reached yet. A monster is shown where a robot last saw it.
 - **They know each other.** A robot sees everything about its teammates that they see about themselves, on any level: position, energy, armor, items and so on. See below.
@@ -127,7 +124,7 @@ def run(my):
 To help in your own way, start from `triage(my)`. To give supplies by hand, stand next to a teammate and use a Repair Kit or Battery Cell on it: `Use('Battery Cell', mate.pos)`. On a Warden's Station, `attack_together(my)` calls `attack` and waits for a teammate to join.
 
 #### Twin Doors
-From Depth 6, some levels of a team's dungeon have a **Twin Door**, blue with two lights. It opens for good when two robots stand next to it, and behind it is a room of treasure. It never blocks the way down, and dungeons without a team don't have them.
+From Depth 6, some levels of a team's dungeon have a **Twin Door**, blue with two lights. It opens for good when two robots stand next to it, and behind it is a room of treasure. It never blocks the way down, and a robot on its own never meets one.
 
 `open_twin_door(my)` does the job: it calls `unlock`, goes to the door and waits for a teammate, and it gives up if nobody answers. Any teammate that uses `help_team` comes if it can afford to. Put it just before the robot heads down:
 
@@ -138,11 +135,11 @@ From Depth 6, some levels of a team's dungeon have a **Twin Door**, blue with tw
 A detour costs energy, so it only goes when it can still reach the next Station with energy to spare. `open_twin_door(my, 1)` takes more risks. `twin_doors(my)` lists the doors on your map.
 
 ### After the launch
-When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
+When every expedition has ended, the results show the score and what each robot did, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
 
 **In The Dungeon:** the **Speed** slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; drag it all the way left to pause. The keys `-` and `+` halve and double it, and space pauses and resumes. The race waits while you look at another screen. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.
 
-**Testing a change:** press **Save card** before you change your robot, load that card into a second slot, and launch both in the same dungeon. One dungeon is one test, so try a few before trusting a small difference.
+**Testing a change:** launch your robot, change it, and launch it again in the same dungeon. The same robots in the same dungeon always do the same, so any difference comes from your change. The results list your **Runs in this dungeon**, best first (until you close or reload the page), so you can also see what adding a teammate is worth. One dungeon is one test, so try a few before trusting a small difference. Press **Save card** first, so you can go back.
 
 ## Robot cards
 **Save card** downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. **Load card** brings it back into a workshop slot. Set the lines `@name`, `@designer` and `@version` at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)
@@ -193,7 +190,7 @@ The samples are commented, with things to try:
 - **Brawler**: fights every monster it would beat, Wardens included.
 
 ### A sample team
-Load **Scout**, **Fighter**, **Hauler** and **Supplier** into the four slots and tick **Expedition team**. They work together through the calls every robot understands:
+Load **Scout**, **Fighter**, **Hauler** and **Supplier** into the four slots and launch. They work together through the calls every robot understands:
 
 | Call | Who makes it | What the others do |
 |---|---|---|

@@ -5,11 +5,9 @@
  * action at each turn; the action's effect happens at once and the robot's
  * next turn comes when the action's time is up.
  *
- * A Race runs several expeditions on the same seed, side by side: each robot
- * has its own copy of the dungeon (its own World), so they never meet. In a
- * shared dungeon, several expeditions share one World: the same levels,
- * loot, monsters and clock, and they can see and hear each other (but
- * never shoot each other).
+ * One robot plays in a World of its own. Two or more share one World, as a
+ * team: the same levels, loot, monsters and clock, one map and one score
+ * (and they never shoot each other).
  */
 /** "a Rust Mite", "an EMP Drone", "The Foreman" (a name that starts with The has no article). */
 function aName(kind) { return /^The /.test(kind) ? kind : `${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind}`; }

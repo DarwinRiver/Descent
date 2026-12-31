@@ -1,8 +1,7 @@
 /**
  * The workshop (robots and the seed) and the arena, where the robots go down
- * the dungeon: each in its own copy of the seed's dungeon (a fair comparison),
- * or, with Share one dungeon ticked, up to four together in one dungeon, or,
- * with Expedition team ticked, as a team there: one map, radio and one score.
+ * the dungeon. Two or more go down as a team: one dungeon, one map, a radio
+ * and one score. One robot goes down alone.
  */
 
 interface SampleRobot { file: string, label: string, group: string }
@@ -31,7 +30,7 @@ const SAMPLES: SampleRobot[] = [
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];
 const SAMPLE_GROUPS: [string, string][] = [['lessons-py', 'Lessons (Python)'], ['lessons-js', 'Lessons (JavaScript)'], ['py', 'Samples (Python)'], ['js', 'Samples (JavaScript)'],
-    ['team-py', 'Expedition team (Python)'], ['team-js', 'Expedition team (JavaScript)']];
+    ['team-py', 'Team (Python)'], ['team-js', 'Team (JavaScript)']];
 const FIRST_ROBOT = 'Samples/lessons/lesson0-first-steps.py';
 
 function sampleOptions(): string {
@@ -95,6 +94,7 @@ function saveSlots() {
         localStorage.setItem(STORE, JSON.stringify(slots.map(s => s.code)));
         localStorage.setItem(META_STORE, JSON.stringify(slots.map(s => ({ loaded: s.loaded, fromCard: s.fromCard }))));
     } catch (e) { /* storage may be off */ }
+    showCrew();
 }
 
 /** Asks before replacing code the player has changed since it was loaded. */
@@ -143,6 +143,7 @@ function slotNames(): string[] {
 }
 
 function renderSlots() {
+    showCrew();
     const box = $('slots');
     box.innerHTML = '';
     slots.forEach((slot, i) => {
@@ -282,17 +283,21 @@ function sharedWorld(): World | null {
     return w && w.shared ? w : null;
 }
 
-const TOGETHER_STORE = 'descent.together';
-const TEAM_STORE = 'descent.team';
-let together = false;   // how the robots on screen were launched: in one dungeon ...
-let team = false;       // ... and as an expedition team
+let team = false;       // whether the robots on screen went down as a team (two or more)
+
+/** The robots that would play: a slot without code doesn't. */
+const crew = () => slots.filter(s => s.code.trim());
+
+/** Says, next to Launch, what adding robots does: they always go down as a team. */
+function showCrew() {
+    const n = crew().length;
+    $('crew').textContent = n > 1 ? `These ${n} robots go down as a team: one map, one score.`
+        : n ? 'One robot goes down alone. Add another, and they go down as a team.' : '';
+}
 
 /**
- * Plays every robot in the workshop. Each robot has its own copy of the
- * seed's dungeon, the same for every robot whatever its slot, so the scores
- * compare the programs alone. With Share one dungeon ticked, two or more go
- * down one dungeon together, on one clock; with Expedition team ticked, they
- * also share one map, a radio and one score.
+ * Plays every robot in the workshop: two or more as a team in one dungeon, on
+ * one clock, sharing a map, a radio and one score; one robot alone.
  */
 async function launch() {
     again = seed => { ($('seed') as HTMLInputElement).value = seed; launch(); };
@@ -302,19 +307,13 @@ async function launch() {
     seedText = typed || randomSeedText();
     const url = new URL(location.href);
     url.searchParams.delete('seed'); url.searchParams.set('dungeon', seedText);
-    for (const old of ['mode', 'rivals']) url.searchParams.delete(old);
-    const share = ($('together') as HTMLInputElement).checked;
-    const asTeam = ($('team') as HTMLInputElement).checked;
-    if (share) url.searchParams.set('together', '1'); else url.searchParams.delete('together');
-    if (asTeam) url.searchParams.set('team', '1'); else url.searchParams.delete('team');
+    for (const old of ['mode', 'rivals', 'together', 'team']) url.searchParams.delete(old);
     history.replaceState(null, '', url.toString());
 
-    const ready = slots.filter(s => s.code.trim());
+    const ready = crew();
     if (ready.length === 0) { $('launch-error').textContent = 'Add a robot first.'; location.hash = 'workshop'; return; }
-    if (asTeam && ready.length < 2) { $('launch-error').textContent = 'An expedition team needs two or more robots: add another, or untick Expedition team.'; location.hash = 'workshop'; return; }
-    team = asTeam;
-    together = team || share && ready.length > 1;
-    const world = together ? new World(seedText, { team }) : null;
+    team = ready.length > 1;
+    const world = team ? new World(seedText, { team }) : null;
     ($('launch') as HTMLButtonElement).disabled = true;
     $('launch-error').textContent = ''; $('launch-status').textContent = 'Starting…';
     try { await monstersReady; } catch (e) { $('launch-status').textContent = ''; $('launch-error').textContent = `${(e as Error).message} (open the game from its web site, or a local web server)`; ($('launch') as HTMLButtonElement).disabled = false; location.hash = 'workshop'; return; }
@@ -355,10 +354,10 @@ async function launch() {
 let again: (seed: string) => void = () => {};
 /** True while the arena shows the sample robots (they unlock no tutorials and keep no records). */
 let watching = false;
-const WATCH_SAMPLES = ['Samples/lessons/lesson5-warden-breaker.js', 'Samples/delver.js', 'Samples/sneak.js', 'Samples/brawler.js'];
+const WATCH_SAMPLES = ['scout', 'fighter', 'hauler', 'supplier'].map(name => `Samples/team/${name}.js`);
 const WATCH_COLOURS = ['#4cc9f0', '#f4a261', '#b5e48c', '#e76f51'];
 
-/** Watch a descent: four sample robots, each in its own copy of a new dungeon, leaving the workshop as it is. */
+/** Watch a descent: the sample team goes down a new dungeon, leaving the workshop as it is. */
 async function watchSamples(seed = '') {
     again = s => watchSamples(s);
     seedText = seed || randomSeedText();
@@ -370,16 +369,16 @@ async function watchSamples(seed = '') {
         await monstersReady;
         const codes = await Promise.all(WATCH_SAMPLES.map(fetchSample));
         stopAll();
-        const loaded: Runner[] = [];
+        const loaded: Runner[] = [], world = new World(seedText, { team: true });
         for (let i = 0; i < codes.length; i++) {
             const bot = await SandboxedBot.load(codes[i], hashSeed(seedText));
-            const expedition = new Expedition(robotName(codes[i], i), seedText, bot, {});
+            const expedition = new Expedition(robotName(codes[i], i), seedText, bot, { dungeon: world });
             expedition.colour = WATCH_COLOURS[i];
             expedition.tutorialsInFeed = false;
             loaded.push({ expedition, code: codes[i], colour: expedition.colour, view: document.createElement('div') });
         }
         watching = true;
-        together = team = false;
+        team = true;
         startArena(loaded);
     } catch (e) {
         $('arena-status').innerHTML = `The sample robots could not start: ${escapeHTML((e as Error).message)} (open the game from its web site, or a local web server). <a href="#workshop">Back to the workshop</a>`;
@@ -389,7 +388,7 @@ async function watchSamples(seed = '') {
 function startArena(list: Runner[]) {
     runners = list;
     runStarted = performance.now();
-    PlayStats.track('run_start', { kind: watching ? 'sample' : 'workshop', together: together,
+    PlayStats.track('run_start', { kind: watching ? 'sample' : 'workshop', together: team,
         ...PlayStats.describeRobots(list.map(r => r.code), isPython) });
     target = 0; stopped = false; busy = false;
     // A new race doesn't start paused.
@@ -534,7 +533,7 @@ function renderLeaderboard() {
         }).join('');
 }
 
-/** An expedition team's table: one score, and what each robot has done for it. */
+/** A team's table: one score, and what each robot has done for it. */
 function renderTeam() {
     const w = runners[0].expedition.dungeon;
     $('leaderboard').innerHTML = `<tr><th>Robot</th><th>Depth</th><th>Energy</th><th>Carrying</th><th>Banked</th><th>Team score</th><th>Status</th></tr>` +
@@ -551,12 +550,30 @@ function teamSum(w: World): string {
     return `${w.teamWealth} banked + ${r.depthScore} × ${w.teamDepth}² for the deepest robot${n ? ` + ${r.wardenBonus} × ${n} Warden${n > 1 ? 's' : ''} passed` : ''}`;
 }
 
+/** What was launched in each dungeon since the page opened, to compare: the robots and how they did. */
+interface PastRun { key: string, names: string, depth: number, banked: number, score: number }
+const pastRuns = new Map<string, PastRun[]>();
+const PAST_RUNS = 8;
+
+/** Notes this run and lists the runs in this dungeon, best first: the same dungeon plays the same, so a difference comes from the robots. */
+function runsHere(w: World): string {
+    const e = runners[0].expedition, key = runners.map(r => codeHash(r.code)).join(' ');
+    const run: PastRun = { key, names: runners.map(r => r.expedition.name).join(', '), depth: team ? w.teamDepth : e.deepest,
+        banked: team ? w.teamWealth : e.wealth, score: team ? w.teamScore : e.score };
+    // The same robots again would only repeat their row.
+    const runs = [run, ...(pastRuns.get(seedKey(seedText)) || []).filter(p => p.key !== key)].slice(0, PAST_RUNS);
+    pastRuns.set(seedKey(seedText), runs);
+    if (runs.length < 2) return '';
+    return `<h4>Runs in this dungeon</h4><table class="past-runs"><tr><th>Robots</th><th>Depth</th><th>Banked</th><th>Score</th></tr>
+        ${[...runs].sort((a, b) => b.score - a.score).map(p => `<tr><td>${escapeHTML(p.names)}${p === run ? ' <span class="muted">(this run)</span>' : ''}</td><td>${p.depth}</td><td>${p.banked}</td><td><strong>${p.score}</strong></td></tr>`).join('')}</table>`;
+}
+
 let runStarted = 0;   // when the race started (performance.now()), for PlayStats
 
 function showResults() {
     const ends: { [reason: string]: number } = {};
     for (const r of runners) { const why = r.expedition.ended ? r.expedition.ended.reason : 'unknown'; ends[why] = (ends[why] || 0) + 1; }
-    PlayStats.track('run_end', { kind: watching ? 'sample' : 'workshop', together: together, robots: runners.length,
+    PlayStats.track('run_end', { kind: watching ? 'sample' : 'workshop', together: team, robots: runners.length,
         depths: runners.map(r => r.expedition.depth).sort((a, b) => b - a),
         scores: runners.map(r => r.expedition.score).sort((a, b) => b - a),
         ...ends, seconds: Math.round((performance.now() - runStarted) / 1000) });
@@ -568,17 +585,17 @@ function showResults() {
     if (!watching && !team) for (const r of runners) noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
-    const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
     const w = runners[0].expedition.dungeon;
-    const headline = team ? `The team scored ${w.teamScore}` : runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
-    const how = team ? `${teamSum(w)}.` : runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
+    const headline = team ? `The team scored ${w.teamScore}` : `${escapeHTML(sorted[0].expedition.name)} scored ${sorted[0].expedition.score}`;
+    const how = team ? `${teamSum(w)}.` : 'It went down alone. Add a robot in the workshop, and they go down as a team.';
     const table = team
         ? `<table><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>How it ended</th></tr>
         ${runners.map(r => `<tr><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`
-        : `<table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
-        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`;
+        : `<table><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
+        ${runners.map(r => `<tr><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`;
     box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
         ${table}
+        ${watching ? '' : runsHere(w)}
         <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => again(seedText));
@@ -663,15 +680,6 @@ async function start() {
     const fromURL = params.get('dungeon') || params.get('seed');
     if (fromURL) ($('seed') as HTMLInputElement).value = fromURL;
     $('dice').addEventListener('click', () => { ($('seed') as HTMLInputElement).value = randomSeedText(); });
-    const box = $('together') as HTMLInputElement;
-    try { box.checked = params.has('together') ? params.get('together') === '1' : localStorage.getItem(TOGETHER_STORE) === '1'; } catch (e) { /* storage may be off */ }
-    const teamBox = $('team') as HTMLInputElement;
-    try { teamBox.checked = params.has('team') ? params.get('team') === '1' : !params.has('together') && localStorage.getItem(TEAM_STORE) === '1'; } catch (e) { /* storage may be off */ }
-    if (teamBox.checked) box.checked = false;
-    // The two are different ways to share a dungeon: ticking one unticks the other.
-    const keepModes = () => { try { localStorage.setItem(TOGETHER_STORE, box.checked ? '1' : '0'); localStorage.setItem(TEAM_STORE, teamBox.checked ? '1' : '0'); } catch (e) { /* storage may be off */ } };
-    box.addEventListener('change', () => { if (box.checked) teamBox.checked = false; keepModes(); });
-    teamBox.addEventListener('change', () => { if (teamBox.checked) box.checked = false; keepModes(); });
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         // Empty robots don't play, and aren't kept between visits.

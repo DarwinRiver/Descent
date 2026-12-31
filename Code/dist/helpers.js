@@ -477,7 +477,7 @@ function heard(myData, withinTicks = 200) {
         .sort((a, b) => Math.hypot(a.pos.x - at.x, a.pos.y - at.y) - Math.hypot(b.pos.x - at.x, b.pos.y - at.y));
 }
 /**
- * In an expedition team: what your teammates have said (new Say(text)) in the
+ * In a team: what your teammates have said (new Say(text)) in the
  * last withinTicks ticks, newest first. Each has name and robotID (who said it),
  * depth and pos (where it was), time, text and age. Empty when you have no team.
  */
@@ -487,7 +487,7 @@ function radio(myData, withinTicks = Infinity) {
 }
 // ---------------------------------------------------------------- teammates
 /**
- * In an expedition team: your teammates still going, on any level, those on
+ * In a team: your teammates still going, on any level, those on
  * yours first, nearest first. You see all of each one that it sees of itself:
  * name, robotID, depth, pos, stats, items, energy, maxEnergy, credits,
  * onStation, stationCharge, lastHit, flags (what it asked for)... and also distance (Infinity on another
@@ -566,7 +566,7 @@ function triage(myData, kind = '', minPriority = 1) {
     return list.sort((a, b) => b.priority - a.priority || a.distance - b.distance);
 }
 // ------------------------------------------------------- calls to the team
-// In an expedition team, a robot asks for help with one of these calls, and
+// In a team, a robot asks for help with one of these calls, and
 // every robot understands them, whoever wrote it. A call raises a flag on your
 // robot, which your teammates see (triage, or mate.flags). Each call returns an
 // action to take now, or null if there's no team to call, nothing to ask for,
@@ -1013,7 +1013,7 @@ function twinDoors(myData) {
     return out;
 }
 /**
- * In an expedition team: opens a Twin Door on your map, which takes two robots
+ * In a team: opens a Twin Door on your map, which takes two robots
  * standing next to it. Calls unlock ("I'm in"), goes there and waits for a
  * teammate. Null when there's no such door, no teammate on this level, or it
  * can't afford the walk (margin as in canAfford); when nobody has answered 200 ticks after the call; and

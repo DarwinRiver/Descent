@@ -10,7 +10,7 @@
 // @colour gold
 // @traits Teamwork
 //
-// The team (tick Expedition team, and load all four):
+// The team (load all four and launch):
 //   Scout     goes first and finds the way; the others wait for it.
 //   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 //   Hauler    carries loot to the Stations, and keeps away from Wardens.

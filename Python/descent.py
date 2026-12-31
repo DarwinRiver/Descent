@@ -511,7 +511,7 @@ def Unequip(item, index=None):
 
 
 def Say(message):
-    """Write a message in the robot's log. In an expedition team, every teammate hears it (radio)."""
+    """Write a message in the robot's log. In a team, every teammate hears it (radio)."""
     return js.Say.new(str(message))
 
 
@@ -767,7 +767,7 @@ def heard(my, within_ticks=200):
 
 
 def radio(my, within_ticks=INFINITY):
-    """In an expedition team: what your teammates have said (Say) in the last within_ticks
+    """In a team: what your teammates have said (Say) in the last within_ticks
     ticks, newest first. Each has name and robotID (who said it), depth and pos (where it was),
     time, text and age. Empty when you have no team."""
     return _call('radio', js.radio, my, within_ticks)
@@ -776,7 +776,7 @@ def radio(my, within_ticks=INFINITY):
 # ---------------------------------------------------------------- teammates
 
 def teammates(my):
-    """In an expedition team: your teammates still going, on any level, those on yours first, nearest
+    """In a team: your teammates still going, on any level, those on yours first, nearest
     first. You see all of each one that it sees of itself: name, robotID, depth, pos, stats, items,
     energy, maxEnergy, credits, onStation, stationCharge, lastHit... and also distance (INFINITY on
     another level) and needs (see needs_of)."""
@@ -806,7 +806,7 @@ def triage(my, kind='', min_priority=1):
 
 
 # ---------------------------------------------------------------- calls to the team
-# In an expedition team, a robot asks for help with one of these calls, and
+# In a team, a robot asks for help with one of these calls, and
 # every robot understands them, whoever wrote it. A call raises a flag on your
 # robot, which your teammates see (triage, or mate.flags). Each returns an
 # action, or None if there's no team to call, nothing to ask for, or the same
@@ -970,7 +970,7 @@ def twin_doors(my):
 
 
 def open_twin_door(my, margin=1.3, patience=800):
-    """In an expedition team: open a Twin Door on your map, which takes two robots standing next to it.
+    """In a team: open a Twin Door on your map, which takes two robots standing next to it.
     Calls unlock, goes there and waits for a teammate. None when there's no such door, no teammate on
     this level or the walk costs too much, when nobody has answered 200 ticks after the call, and
     after patience ticks in any case."""

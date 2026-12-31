@@ -67,8 +67,8 @@ JavaScript writes them with `new`: `new Scan()`, `new Move(pos)`.
 The full list is on the **Dictionary** page (in The Library menu, or the **Dictionary** button in The Workshop). Monsters' programs are on the **Bestiary** page (a monster shows up there once you've met it, or reached the level above where it first lives), and every tutorial your robots have unlocked is on the **Tutorials** page.
 
 ## Testing a change
-1. **Save card** before you change your robot.
-2. Change **one** thing.
-3. **Load card** into a second slot (**Add robot**), so the old version plays beside the new one.
-4. Type a name in the **Dungeon** box (any words; capitals, spaces and punctuation don't matter), or press the dice for a random one, and **Launch**: each goes down its own copy of the dungeon, side by side, so a difference comes from your change. Try a few dungeons: one dungeon is only one test.
+1. Type a name in the **Dungeon** box (any words; capitals, spaces and punctuation don't matter), or press the dice for a random one. **Launch** your robot on its own.
+2. **Save card**, so you can go back.
+3. Change **one** thing, and its `@version`.
+4. **Launch** again in the same dungeon. **Runs in this dungeon** on the results compares the two: the dungeon is the same, so a difference comes from your change. Try a few dungeons: one dungeon is only one test.
 5. Keep it or undo it. Write it on your worksheet.
