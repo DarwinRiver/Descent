@@ -54,7 +54,7 @@ __all__ = [
     # items
     'find_items', 'best_item',
     # monsters and fighting
-    'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard',
+    'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard', 'radio',
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
@@ -509,7 +509,7 @@ def Unequip(item, index=None):
 
 
 def Say(message):
-    """Show a message in the arena feed."""
+    """Write a message in the robot's log. In an expedition team, every teammate hears it (radio)."""
     return js.Say.new(str(message))
 
 
@@ -762,6 +762,13 @@ def danger_map(my):
 def heard(my, within_ticks=200):
     """Noises you heard in the last within_ticks ticks, nearest first: each has pos, time and loudness."""
     return _call('heard', js.heard, my, within_ticks)
+
+
+def radio(my, within_ticks=INFINITY):
+    """In an expedition team: what your teammates have said (Say) in the last within_ticks
+    ticks, newest first. Each has name and robotID (who said it), depth and pos (where it was),
+    time, text and age. Empty when you have no team."""
+    return _call('radio', js.radio, my, within_ticks)
 
 
 # ---------------------------------------------------------------- one-line steps

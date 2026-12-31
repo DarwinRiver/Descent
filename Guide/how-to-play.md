@@ -63,8 +63,35 @@ Up to four robots go down side by side, on the same clock.
 
 - **Each in its own copy** (the usual way): every robot gets an identical copy of the dungeon, so two copies of the same robot score exactly the same, and any difference in score comes from the code.
 - **Share one dungeon** (tick it next to Launch): the robots go down one dungeon together, competing for the same loot, Shops and shafts. Monsters attack whichever robot they see; robots can't shoot or hear each other.
+- **Expedition team** (tick it next to Launch, with two or more robots): the robots go down one dungeon as a team. See below.
 
 The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and `emberfalls` are the same dungeon. The page's address carries it (`?dungeon=`), so copy the address to share it.
+
+### Expedition team
+The robots work together and get one score:
+
+- **One map.** What one robot sees, the whole team knows: tiles, loot and the traps it found, even on a level the others haven't reached yet. Monsters aren't on the shared map, so a robot that meets one can warn the others.
+- **Radio.** `Say` sends a message to every teammate, on any level. It takes one tick and no energy. Messages arrive in `my.messages`, and `radio(my)` lists them, newest first, with who said it (`name`), where it was (`depth`, `pos`) and what it said (`text`).
+- **One score** = everything the team banked + 10 × depth² for the deepest robot + 2,000 for each Warden any robot got past. Depth and Wardens count once, however many robots get there, so it pays to send some robots deep while others collect and bank loot.
+- **Handing things over.** One robot can `Drop` an item for another to `Take`.
+
+Each robot still has its own battery, Station charge and supply-cache items. A team run doesn't change the records on the robots' cards.
+
+This robot tells its team about the first monster it sees on each level:
+
+```python
+from descent import *
+
+warned = 0
+
+def run(my):
+    global warned
+    seen = known_monsters(my)
+    if my.team and seen and warned < my.depth:
+        warned = my.depth
+        return Say(f'{seen[0].kind} on Depth {my.depth}')
+    return gear_up(my) or bank(my) or recharge(my) or head_down(my)
+```
 
 When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
 

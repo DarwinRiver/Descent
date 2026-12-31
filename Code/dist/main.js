@@ -2,7 +2,8 @@
 /**
  * The workshop (robots and the seed) and the arena, where the robots go down
  * the dungeon: each in its own copy of the seed's dungeon (a fair comparison),
- * or, with Share one dungeon ticked, up to four together in one dungeon.
+ * or, with Share one dungeon ticked, up to four together in one dungeon, or,
+ * with Expedition team ticked, as a team there: one map, radio and one score.
  */
 const LESSONS = [
     ['lesson0-first-steps', 'Lesson 0: First steps'],
@@ -309,12 +310,15 @@ function sharedWorld() {
     return w && w.shared ? w : null;
 }
 const TOGETHER_STORE = 'descent.together';
-let together = false; // how the robots on screen were launched
+const TEAM_STORE = 'descent.team';
+let together = false; // how the robots on screen were launched: in one dungeon ...
+let team = false; // ... and as an expedition team
 /**
  * Plays every robot in the workshop. Each robot has its own copy of the
  * seed's dungeon, the same for every robot whatever its slot, so the scores
  * compare the programs alone. With Share one dungeon ticked, two or more go
- * down one dungeon together, on one clock.
+ * down one dungeon together, on one clock; with Expedition team ticked, they
+ * also share one map, a radio and one score.
  */
 async function launch() {
     again = seed => { $('seed').value = seed; launch(); };
@@ -328,10 +332,15 @@ async function launch() {
     for (const old of ['mode', 'rivals'])
         url.searchParams.delete(old);
     const share = $('together').checked;
+    const asTeam = $('team').checked;
     if (share)
         url.searchParams.set('together', '1');
     else
         url.searchParams.delete('together');
+    if (asTeam)
+        url.searchParams.set('team', '1');
+    else
+        url.searchParams.delete('team');
     history.replaceState(null, '', url.toString());
     const ready = slots.filter(s => s.code.trim());
     if (ready.length === 0) {
@@ -339,8 +348,14 @@ async function launch() {
         location.hash = 'workshop';
         return;
     }
-    together = share && ready.length > 1;
-    const world = together ? new World(seedText, {}) : null;
+    if (asTeam && ready.length < 2) {
+        $('launch-error').textContent = 'An expedition team needs two or more robots: add another, or untick Expedition team.';
+        location.hash = 'workshop';
+        return;
+    }
+    team = asTeam;
+    together = team || share && ready.length > 1;
+    const world = together ? new World(seedText, { team }) : null;
     $('launch').disabled = true;
     $('launch-error').textContent = '';
     $('launch-status').textContent = 'Starting…';
@@ -421,7 +436,7 @@ async function watchSamples(seed = '') {
             loaded.push({ expedition, code: codes[i], colour: expedition.colour, view: document.createElement('div') });
         }
         watching = true;
-        together = false;
+        together = team = false;
         startArena(loaded);
     }
     catch (e) {
@@ -563,8 +578,8 @@ function renderView(r, showPlans, showLabels) {
     v.querySelector('.stats').innerHTML =
         `Depth <strong>${e.depth}</strong> · Energy <strong>${e.energy}</strong>/${max} · ` +
             `Carrying <strong>${e.carriedWorth}</strong> (${carried.length} item${carried.length === 1 ? '' : 's'}) · ` +
-            `Armor <strong>${stats.armor}</strong> · Speed ${stats.bulk} ticks/step · Banked <strong>${e.wealth}</strong> · ` +
-            (e.credits || e.trade.sold ? `Credits <strong>${e.credits}</strong> · ` : '') + `Score <strong>${e.score}</strong>` +
+            `Armor <strong>${stats.armor}</strong> · Speed ${stats.bulk} ticks/step · Banked <strong>${e.wealth}</strong>` +
+            (e.credits || e.trade.sold ? ` · Credits <strong>${e.credits}</strong>` : '') + (team ? '' : ` · Score <strong>${e.score}</strong>`) +
             (e.kills.length ? ` · ${e.kills.length} monster${e.kills.length > 1 ? 's' : ''} destroyed` : '');
     v.querySelector('.feed').innerHTML = e.feed.slice(-4).reverse()
         .map(f => `<div class="${f.kind}">${f.time.toLocaleString()}: ${escapeHTML(say(f.text))}</div>`).join('');
@@ -575,19 +590,36 @@ function renderView(r, showPlans, showLabels) {
         const { lines, tip: jsTip } = e.recap();
         const tip = isPython(r.code) ? pythonize(jsTip) : jsTip;
         recap.innerHTML = `<div class="ended">${escapeHTML(say(e.ended.text))}</div>
-            <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong> · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.deepest}²${e.wardensPassed ? ` + ${e.rules.wardenBonus} × ${e.wardensPassed} Warden${e.wardensPassed > 1 ? 's' : ''} passed` : ''})${e.unpaidWarden ? ` <span class="muted">· no Warden bonus for ${escapeHTML(e.unpaidWarden.names)} (Depth ${e.unpaidWarden.depth}): it didn't reach the Station below it, on Depth ${e.unpaidWarden.station}</span>` : ''}</div>
+            <div>Depth <strong>${e.depth}</strong> · Banked <strong>${e.wealth}</strong>${team ? '' : ` · Score <strong>${e.score}</strong> (${e.wealth} + ${e.rules.depthScore} × ${e.deepest}²${e.wardensPassed ? ` + ${e.rules.wardenBonus} × ${e.wardensPassed} Warden${e.wardensPassed > 1 ? 's' : ''} passed` : ''})${e.unpaidWarden ? ` <span class="muted">· no Warden bonus for ${escapeHTML(e.unpaidWarden.names)} (Depth ${e.unpaidWarden.depth}): it didn't reach the Station below it, on Depth ${e.unpaidWarden.station}</span>` : ''}`}</div>
             ${lines.map(l => `<div>${escapeHTML(l)}</div>`).join('')}
             <div class="tip">Tip: ${escapeHTML(tip)}</div>`;
         recap.hidden = false;
     }
 }
 function renderLeaderboard() {
+    if (team)
+        return renderTeam();
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     $('leaderboard').innerHTML = `<tr><th>Robot</th><th>Depth</th><th>Energy</th><th>Carrying</th><th>Banked</th><th>Score</th><th>Status</th></tr>` +
         sorted.map(r => {
             const e = r.expedition;
             return `<tr><td><span class="swatch" style="background:${r.colour}"></span>${escapeHTML(e.name)}</td><td>${e.depth}</td><td>${e.energy}</td><td>${e.carriedWorth}</td><td>${e.wealth}</td><td><strong>${e.score}</strong></td><td>${statusOf(e)}</td></tr>`;
         }).join('');
+}
+/** An expedition team's table: one score, and what each robot has done for it. */
+function renderTeam() {
+    const w = runners[0].expedition.dungeon;
+    $('leaderboard').innerHTML = `<tr><th>Robot</th><th>Depth</th><th>Energy</th><th>Carrying</th><th>Banked</th><th>Team score</th><th>Status</th></tr>` +
+        runners.map(r => {
+            const e = r.expedition;
+            return `<tr><td><span class="swatch" style="background:${r.colour}"></span>${escapeHTML(e.name)}</td><td>${e.depth}</td><td>${e.energy}</td><td>${e.carriedWorth}</td><td>${e.wealth}</td><td></td><td>${statusOf(e)}</td></tr>`;
+        }).join('') +
+        `<tr class="team"><td>The team</td><td>${w.teamDepth}</td><td></td><td></td><td>${w.teamWealth}</td><td>${w.teamScore}</td><td></td></tr>`;
+}
+/** How a team's score adds up. */
+function teamSum(w) {
+    const r = DescentRules, n = w.teamWardensPassed;
+    return `${w.teamWealth} banked + ${r.depthScore} × ${w.teamDepth}² for the deepest robot${n ? ` + ${r.wardenBonus} × ${n} Warden${n > 1 ? 's' : ''} passed` : ''}`;
 }
 let runStarted = 0; // when the race started (performance.now()), for PlayStats
 function showResults() {
@@ -608,17 +640,23 @@ function showResults() {
         for (const r of runners)
             noteFound([...r.expedition.itemsSeen, ...r.expedition.items.map(i => i.name), ...r.expedition.vault.map(i => i.name)]);
     markNewTreasury();
-    if (!watching)
+    // A robot's record is its own work: a team run, on a shared map, doesn't count.
+    if (!watching && !team)
         for (const r of runners)
             noteRecord(r.code, { depth: r.expedition.depth, banked: r.expedition.wealth, score: r.expedition.score, seed: seedText, calm: false });
     const sorted = [...runners].sort((a, b) => b.expedition.score - a.expedition.score);
     const box = $('results');
     const top = sorted.filter(r => r.expedition.score === sorted[0].expedition.score);
-    const headline = runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
-    const how = runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
+    const w = runners[0].expedition.dungeon;
+    const headline = team ? `The team scored ${w.teamScore}` : runners.length < 2 ? 'Expedition over' : top.length > 1 ? `A tie: ${top.map(r => escapeHTML(r.expedition.name)).join(' and ')}` : `${escapeHTML(sorted[0].expedition.name)} wins`;
+    const how = team ? `${teamSum(w)}.` : runners.length < 2 ? '' : together ? 'They shared one dungeon: who went where first counts too.' : 'Each robot had its own copy of the dungeon, so this compares the programs alone.';
+    const table = team
+        ? `<table><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>How it ended</th></tr>
+        ${runners.map(r => `<tr><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`
+        : `<table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
+        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`;
     box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
-        <table><tr><th></th><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
-        ${sorted.map(r => `<tr><td>${1 + sorted.filter(o => o.expedition.score > r.expedition.score).length}</td><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>
+        ${table}
         <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button></div>`;
     box.hidden = false;
     $('again').addEventListener('click', () => again(seedText));
@@ -716,10 +754,23 @@ async function start() {
         box.checked = params.has('together') ? params.get('together') === '1' : localStorage.getItem(TOGETHER_STORE) === '1';
     }
     catch (e) { /* storage may be off */ }
-    box.addEventListener('change', () => { try {
-        localStorage.setItem(TOGETHER_STORE, box.checked ? '1' : '0');
+    const teamBox = $('team');
+    try {
+        teamBox.checked = params.has('team') ? params.get('team') === '1' : !params.has('together') && localStorage.getItem(TEAM_STORE) === '1';
     }
-    catch (e) { /* storage may be off */ } });
+    catch (e) { /* storage may be off */ }
+    if (teamBox.checked)
+        box.checked = false;
+    // The two are different ways to share a dungeon: ticking one unticks the other.
+    const keepModes = () => { try {
+        localStorage.setItem(TOGETHER_STORE, box.checked ? '1' : '0');
+        localStorage.setItem(TEAM_STORE, teamBox.checked ? '1' : '0');
+    }
+    catch (e) { /* storage may be off */ } };
+    box.addEventListener('change', () => { if (box.checked)
+        teamBox.checked = false; keepModes(); });
+    teamBox.addEventListener('change', () => { if (teamBox.checked)
+        box.checked = false; keepModes(); });
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         // Empty robots don't play, and aren't kept between visits.

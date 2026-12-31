@@ -298,9 +298,10 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity, showLabels = true
         g.stroke();
     }
     // Loot, as the robot last saw it.
+    const loot = e.knownItems();
     for (let x = 0; x < n; x++)
         for (let y = 0; y < n; y++) {
-            const items = e.itemMap[x][y];
+            const items = loot[x][y];
             if (items.length === 0)
                 continue;
             const treasure = items.some(i => i.isTreasure);
@@ -512,6 +513,7 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity, showLabels = true
  */
 function drawLabels(g, e, width) {
     const px = TILE_PX, n = e.level.size;
+    const loot = e.knownItems();
     const labels = [];
     for (let x = 0; x < n; x++)
         for (let y = 0; y < n; y++) {
@@ -520,7 +522,7 @@ function drawLabels(g, e, width) {
                 labels.push({ x, y, text: 'Station', colour: '#3cc8e6', rank: 0 });
             else if (tile === SHOP)
                 labels.push({ x, y, text: 'Shop', colour: '#7fe0c0', rank: 0 });
-            const items = e.itemMap[x][y];
+            const items = loot[x][y];
             if (items.length === 0)
                 continue;
             const best = items.reduce((a, b) => (b.stats.worth > a.stats.worth ? b : a));

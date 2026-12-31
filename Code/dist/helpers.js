@@ -477,6 +477,15 @@ function heard(myData, withinTicks = 200) {
         .sort((a, b) => Math.hypot(a.pos.x - at.x, a.pos.y - at.y) - Math.hypot(b.pos.x - at.x, b.pos.y - at.y));
 }
 /**
+ * In an expedition team: what your teammates have said (new Say(text)) in the
+ * last withinTicks ticks, newest first. Each has name and robotID (who said it),
+ * depth and pos (where it was), time, text and age. Empty when you have no team.
+ */
+function radio(myData, withinTicks = Infinity) {
+    return (myData.messages || []).map((m) => ({ ...m, age: m.time - myData.gameTime }))
+        .filter((m) => m.age <= withinTicks).reverse();
+}
+/**
  * Where monsters you can't beat could hit you: danger[x][y] is true within
  * an armed monster's range (+1 for a monster that walks) and in its line of
  * sight, for monsters seen in the last rules.dangerMemory ticks that
@@ -856,6 +865,6 @@ function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], up
 const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
-    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, show,
+    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, radio, show,
     goTo, lookAround, defend, flee, fetchGear, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
     trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, forSale, sellLoot, shopPick, visitShop];

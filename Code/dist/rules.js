@@ -56,6 +56,7 @@ const DescentRules = {
     noiseScan: 4,
     noiseAttack: 8,
     noiseDescend: 6,
+    radioMemory: 50, // an expedition team: each robot keeps this many messages from its teammates
     noiseMemory: 500, // noises are remembered for this many ticks
     wakeNoiseDistance: 4, // a noise this close wakes a waiting robot
     feelDistance: 1.5,
