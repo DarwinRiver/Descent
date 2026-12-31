@@ -4,19 +4,32 @@
 Descent is a game about programming a robot. The robot drops into a dungeon that goes down without end, and your program decides everything it does. The challenge: how deep can your code go, and how much can it bank on the way?
 
 1. **Watch a descent.** On the home page, press **Watch a descent**: a team of four sample robots goes down a dungeon together. They start at 1× speed; drag the **Speed** slider right to go faster.
-2. **Load a lesson.** In **The Workshop**, pick **Load sample… → Lessons (Python) → Lesson 0: First steps**. Its code opens in the slot, with notes at the top that explain what it does and a **TRY THIS** list.
+2. **Open a lesson.** Your **Party** starts with one card, **Lesson 0: First steps**, in Python. (The **Deck** has every lesson, in Python or JavaScript.) Press **Edit** to read its code, with notes at the top that explain what it does and a **TRY THIS** list.
 3. **Launch.** Press **Launch** and watch the robot explore, find the Drop Shaft and go down, until its battery runs flat around Depth 5.
-4. **Change one thing.** Do a TRY THIS, or move on to the next lesson: each one adds one skill and gets the robot past one more gate in the dungeon.
+4. **Change one thing.** Do a TRY THIS, or add the next lesson from the Deck: each one adds one skill and gets the robot past one more gate in the dungeon.
 
 If something goes wrong, a red message under the robot's code names the line, and the robot's log under its map says what it tried and why it failed.
 
+## Your party
+The **Party** page shows the robots that go down together, each as a card: one, or up to four as a team. They're kept in this browser.
+
+- **Add a robot** on the blank card: choose one from the Deck, load card pictures from your computer, or write a new one.
+- **Edit** opens a card's code in the workshop. **Save card** downloads the card. **Remove** takes it out of the party.
+- **Dungeon** names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one.
+- **Launch** sends the party down. The page moves to **The Dungeon**.
+- **Save party** downloads the whole party as one file, with every robot's code in it, and **Open party…** brings one back. **Load the sample party** fills the party with four robots that work together.
+
+## The Deck
+The **Deck** holds cards to choose from, on shelves: **My cards**, **Team roles**, **All-rounders** and **Lessons**. Search by name, trait or what a robot does, or pick a shelf. The sample cards come in Python or JavaScript. **Add to party** puts a robot in your party; press it again (**Add another**) to take two of the same kind.
+
+**My cards** is your own shelf. **Add cards from your computer…** puts card pictures on it, and **Keep a card from your party…** copies a robot there as it is now. These cards are kept in this browser only, so clearing the site's data erases them: use **Save card** to keep a copy on your computer.
+
 ## The workshop
-- **Load sample…** swaps in a lesson (0–5) or a sample robot (First steps, Diver, Delver, Sneak, Brawler), in Python or JavaScript. If you've edited the code, it asks first.
-- **Edit the code** in place, with line numbers and colours. Enter keeps the indentation, and indents after `:` or `{`. Your robots are kept in this browser.
-- **Add robot** adds a slot, up to four, each with its own colour. Two or more robots go down as a team. A robot whose code is empty doesn't play.
-- **Save card** downloads the robot as a trading card; **Load card** loads one. See [Robot cards](#robot-cards).
-- **Dungeon** names the dungeon to play. Type any name, press the dice for a random, memorable one (such as "Sunken Copper Crypt"), or leave it empty for a new one. See [Playing as a team](#playing-as-a-team).
-- **Launch** sends the robots down. The page moves to **The Dungeon**.
+**Edit** on a party card opens the workshop, with the robot's code beside its card.
+
+- **Edit the code** in place, with line numbers and colours. Enter keeps the indentation, and indents after `:` or `{`. Your changes are kept in the party as you type, and **Undo changes** goes back to the code as it was when you opened the card.
+- **Load sample…** and **Load card** put other code in this card. If you've edited the code, they ask first.
+- **Launch party** sends the whole party down from here.
 
 ## The dungeon
 Each level is a new map. The robot arrives on the **Landing** (↑) and goes down through the **Drop Shaft** (↓). The shafts only go down: there's no way back up.
@@ -61,7 +74,7 @@ An expedition ends when the robot is **destroyed**, **stranded** (its battery ra
 ## Playing as a team
 Up to four robots go down one dungeon, and two or more are always a **team**: they share one map and one score, and they can call each other for help. A robot can go down alone, but a team gets further, because its robots can split up the work: one finds the way, one fights, others carry loot and supplies.
 
-The robots don't have to be yours. Load a friend's card next to your own: the calls are built in, so robots by people who have never met can work together.
+The robots don't have to be yours. Add a friend's card to your party: the calls are built in, so robots by people who have never met can work together.
 
 The dungeon's name is its seed: the same name always makes the same dungeon, and the same robot in it always does the same. Capitals, spaces and punctuation don't matter: "Ember Falls!" and `emberfalls` are the same dungeon. The page's address carries it (`?dungeon=`), so copy the address to share it.
 
@@ -142,7 +155,7 @@ When every expedition has ended, the results show the score and what each robot 
 **Testing a change:** launch your robot, change it, and launch it again in the same dungeon. The same robots in the same dungeon always do the same, so any difference comes from your change. The results list your **Runs in this dungeon**, best first (until you close or reload the page), so you can also see what adding a teammate is worth. One dungeon is one test, so try a few before trusting a small difference. Press **Save card** first, so you can go back.
 
 ## Robot cards
-**Save card** downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. **Load card** brings it back into a workshop slot. Set the lines `@name`, `@designer` and `@version` at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)
+**Save card** downloads the robot as a trading card: the front shows the robot and its best run, the back lists its code, and the whole program is stored in a strip of blocks along the edge, so it still loads after being resized or shared. **Load cards…** on the Party page brings it back, and so does **Add cards from your computer…** in the Deck. Set the lines `@name`, `@designer` and `@version` at the top of the code to name the card. (An Advolition card won't load: its robot plays Advolition.)
 
 ## Writing a robot
 A robot is a Python or JavaScript program with a function `run`. The game calls it every turn with everything the robot knows, and it returns one action.
@@ -190,7 +203,7 @@ The samples are commented, with things to try:
 - **Brawler**: fights every monster it would beat, Wardens included.
 
 ### A sample team
-Load **Scout**, **Fighter**, **Hauler** and **Supplier** into the four slots and launch. They work together through the calls every robot understands:
+Press **Load the sample party** on the Party page, or add **Scout**, **Fighter**, **Hauler** and **Supplier** from the Deck, and launch. They work together through the calls every robot understands:
 
 | Call | Who makes it | What the others do |
 |---|---|---|
@@ -203,7 +216,7 @@ The **Supplier** doesn't wait to be asked. It picks up and buys Battery Cells, w
 The unarmed Hauler and Supplier stay by the Station until the shared map shows the Warden destroyed. Calls end when the robot that made them is lost, so the team survives losing its Scout. Swap any of the four for a robot of your own: with `ask_for_help` and `help_team` in it, it fits in.
 
 ## Debugging your robot
-- **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** keeps you in the workshop and puts the cursor on its line.
+- **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** opens that robot in the workshop and puts the cursor on its line.
 - **`AttributeError: no field named …`** (Python): the fields of `my` keep the game's spelling (`my.stationCharge`, `my.maxEnergy`), while helpers use Python names (`go_to`). The message suggests the right name when it's close.
 - **`'NoneType' object has no attribute …`:** a helper found nothing and returned `None`. Check with `if thing is not None:` first.
 - **The robot stands still and scans:** it has charted everything it can reach, or it's waiting at a Station to charge. Watch its log.

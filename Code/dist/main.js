@@ -80,7 +80,7 @@ const STORE = 'descent.robots';
 const META_STORE = 'descent.robotsMeta';
 const $ = (id) => document.getElementById(id);
 let slots = [];
-// ------------------------------------------------------------- the workshop
+// ------------------------------------------------------------ the party (its pages are in party.ts)
 function saveSlots() {
     try {
         localStorage.setItem(STORE, JSON.stringify(slots.map(s => s.code)));
@@ -134,119 +134,12 @@ function slotNames() {
         return `${name} (${twins.indexOf(i) + 1})`;
     });
 }
-function renderSlots() {
-    showCrew();
-    const box = $('slots');
-    box.innerHTML = '';
-    slots.forEach((slot, i) => {
-        const div = document.createElement('div');
-        div.className = 'slot';
-        div.style.setProperty('--slot-colour', slotColour(i));
-        div.innerHTML = `
-            <div class="slot-head">
-                <span class="slot-name"></span>
-                <span class="language"></span>
-                <select class="sample"><option value="">Load sample…</option>${sampleOptions()}</select>
-                <label class="button" title="Load a robot from a robot card image">Load card<input type="file" accept=".png,.jpg,.jpeg,.webp,image/*" hidden></label>
-                <button class="card" title="Download this robot as a card image, with its code stored in the card's code strip">Save card</button>
-            </div>
-            <textarea aria-label="Robot code" placeholder="Empty: load a sample or a robot card. An empty robot doesn't play."></textarea>
-            <div class="error"></div>`;
-        const name = div.querySelector('.slot-name');
-        const text = div.querySelector('textarea');
-        const error = div.querySelector('.error');
-        const language = div.querySelector('.language');
-        const showLanguage = () => { language.textContent = slot.code.trim() ? (isPython(slot.code) ? 'Python' : 'JavaScript') : ''; };
-        showLanguage();
-        name.textContent = robotName(slot.code, i);
-        text.value = slot.code;
-        error.textContent = slot.error;
-        div.insertBefore(CodeEditor.attach(text), error); // attach() moves the textarea into the editor
-        const errorLine = /\bline (\d+)\b/.exec(slot.error);
-        if (errorLine)
-            requestAnimationFrame(() => CodeEditor.goToLine(text, +errorLine[1])); // show the line the error names
-        text.addEventListener('input', () => {
-            slot.code = text.value;
-            slot.error = '';
-            error.textContent = '';
-            if (!slots.some(s => s.code.trim() && s.error))
-                $('launch-error').textContent = ''; // its "can't play" summary is out of date
-            name.textContent = robotName(slot.code, i);
-            showLanguage();
-            document.querySelectorAll('#slots .slot').forEach((d, k) => d.style.setProperty('--slot-colour', slotColour(k)));
-            saveSlots();
-        });
-        div.querySelector('.sample').addEventListener('change', async (event) => {
-            const file = event.target.value;
-            if (!file)
-                return;
-            if (!okToReplace(slot)) {
-                event.target.value = '';
-                return;
-            }
-            PlayStats.track('sample_load', { sample: file.replace(/^Samples\//, '') });
-            try {
-                slot.code = await fetchSample(file);
-                slot.loaded = slot.code;
-                slot.fromCard = false;
-                slot.error = '';
-            }
-            catch (e) {
-                slot.error = `${e.message} (open the game from its web site, or a local web server, not from a file)`;
-            }
-            saveSlots();
-            renderSlots();
-        });
-        div.querySelector('input[type=file]').addEventListener('change', async (event) => {
-            const file = event.target.files?.[0];
-            if (!file)
-                return;
-            event.target.value = '';
-            if (!okToReplace(slot))
-                return;
-            const loaded = await loadCard(file);
-            if (loaded.ok) {
-                slot.code = loaded.code;
-                slot.loaded = slot.code;
-                slot.fromCard = true;
-                slot.error = '';
-            }
-            else
-                slot.error = loaded.reason;
-            PlayStats.track('card_load', { ok: loaded.ok });
-            saveSlots();
-            renderSlots();
-        });
-        div.querySelector('.card').addEventListener('click', async () => {
-            try {
-                await saveCard(slot.code, i);
-                slot.error = '';
-                PlayStats.track('card_save', { language: isPython(slot.code) ? 'python' : 'javascript' });
-            }
-            catch (e) {
-                slot.error = e.message;
-            }
-            error.textContent = slot.error;
-        });
-        box.appendChild(div);
-    });
-    $('add-robot').disabled = slots.length >= MAX_ROBOTS;
-}
-/** Adds an empty robot slot, to load a sample or a card into. The very first robot is Lesson 0, in Python. */
-async function addRobot() {
-    if (slots.length >= MAX_ROBOTS)
-        return;
-    let code = '';
-    if (slots.length === 0) {
-        try {
-            code = await fetchSample(FIRST_ROBOT);
-        }
-        catch (e) {
-            code = '';
-        }
+/** The very first robot: Lesson 0, in Python. */
+async function addFirstRobot() {
+    try {
+        addToParty(await fetchSample(FIRST_ROBOT));
     }
-    slots.push({ code, error: '', loaded: code, fromCard: false });
-    saveSlots();
+    catch (e) { /* the party starts empty */ }
     renderSlots();
 }
 // ------------------------------------------------------------ robot cards
@@ -277,23 +170,6 @@ function noteRecord(code, record) {
     }
     catch (e) { /* storage may be off */ }
 }
-async function saveCard(code, index) {
-    if (!code.trim())
-        throw new Error('There is no code to put on a card.');
-    const canvas = document.createElement('canvas');
-    const colour = programField(code, 'colour').toLowerCase() || DEFAULT_COLOURS[index % DEFAULT_COLOURS.length];
-    await Cards.draw(canvas, code, { record: bestRecord(code), colour });
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!blob)
-        throw new Error("The card couldn't be made.");
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${robotName(code, index).replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'robot'}-card.png`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-}
 async function loadCard(file) {
     let image;
     try {
@@ -323,17 +199,27 @@ const crew = () => slots.filter(s => s.code.trim());
 /** Says, next to Launch, what adding robots does: they always go down as a team. */
 function showCrew() {
     const n = crew().length;
+    document.querySelectorAll('.nav-count').forEach(c => { c.textContent = n ? String(n) : ''; });
     $('crew').textContent = n > 1 ? `These ${n} robots go down as a team: one map, one score.`
-        : n ? 'One robot goes down alone. Add another, and they go down as a team.' : '';
+        : n ? 'One robot goes down alone. Add another card, and they go down as a team.' : 'Your party is empty: add a card.';
 }
+/** What Launch is doing, and why it couldn't: shown on the Party page and in the workshop, which both have the button. */
+function launchNote(status, error) {
+    for (const id of ['launch-status', 'ws-status'])
+        $(id).textContent = status;
+    for (const id of ['launch-error', 'ws-launch-error'])
+        $(id).textContent = error;
+}
+const launchButtons = (off) => { for (const id of ['launch', 'ws-launch'])
+    $(id).disabled = off; };
 /**
- * Plays every robot in the workshop: two or more as a team in one dungeon, on
+ * Plays every robot in the party: two or more as a team in one dungeon, on
  * one clock, sharing a map, a radio and one score; one robot alone.
  */
 async function launch() {
     again = seed => { $('seed').value = seed; launch(); };
     watching = false;
-    $('launch-error').textContent = '';
+    launchNote('', '');
     const typed = $('seed').value.trim();
     seedText = typed || randomSeedText();
     const url = new URL(location.href);
@@ -344,23 +230,21 @@ async function launch() {
     history.replaceState(null, '', url.toString());
     const ready = crew();
     if (ready.length === 0) {
-        $('launch-error').textContent = 'Add a robot first.';
-        location.hash = 'workshop';
+        launchNote('', 'Add a card first.');
+        location.hash = 'party';
         return;
     }
     team = ready.length > 1;
     const world = team ? new World(seedText, { team }) : null;
-    $('launch').disabled = true;
-    $('launch-error').textContent = '';
-    $('launch-status').textContent = 'Starting…';
+    launchButtons(true);
+    launchNote('Starting…', '');
     try {
         await monstersReady;
     }
     catch (e) {
-        $('launch-status').textContent = '';
-        $('launch-error').textContent = `${e.message} (open the game from its web site, or a local web server)`;
-        $('launch').disabled = false;
-        location.hash = 'workshop';
+        launchNote('', `${e.message} (open the game from its web site, or a local web server)`);
+        launchButtons(false);
+        location.hash = 'party';
         return;
     }
     stopAll();
@@ -382,34 +266,28 @@ async function launch() {
         }
     }
     renderSlots();
-    $('launch').disabled = false;
-    $('launch-error').textContent = '';
-    $('launch-status').textContent = '';
-    if (loaded.length === 0) {
-        $('launch-error').textContent = 'No robot could start: see the messages above.';
-        location.hash = 'workshop';
-        return;
-    }
-    // A race with a robot that can't play would quietly leave it out: fix it first.
+    launchButtons(false);
+    launchNote('', '');
+    // A party with a robot that can't play would quietly leave it out: fix it first.
     const broken = slots.filter(s => s.code.trim() && s.error);
     if (broken.length) {
         for (const r of loaded)
             r.expedition.bot.stop();
         const names = broken.map(s => robotName(s.code, slots.indexOf(s)));
-        $('launch-error').textContent = `${names.join(' and ')} can't play (see ${broken.length > 1 ? 'their messages' : 'its message'} above). Fix ${broken.length > 1 ? 'them' : 'it'}, or clear ${broken.length > 1 ? 'their' : 'its'} code, then Launch again.`;
-        location.hash = 'workshop';
+        launchNote('', `${names.join(' and ')} can't play. Fix ${broken.length > 1 ? 'them' : 'it'}, or remove ${broken.length > 1 ? 'them' : 'it'} from the party, then Launch again.`);
+        openWorkshop(broken.includes(editing) ? editing : broken[0]); // at the line to fix
         return;
     }
     startArena(loaded);
     location.hash = 'dungeon';
 }
-/** Launches the race again: the workshop's robots, or the sample robots after Watch a descent. */
+/** Launches the race again: the party, or the sample robots after Watch a descent. */
 let again = () => { };
 /** True while the arena shows the sample robots (they unlock no tutorials and keep no records). */
 let watching = false;
 const WATCH_SAMPLES = ['scout', 'fighter', 'hauler', 'supplier'].map(name => `Samples/team/${name}.js`);
 const WATCH_COLOURS = ['#4cc9f0', '#f4a261', '#b5e48c', '#e76f51'];
-/** Watch a descent: the sample team goes down a new dungeon, leaving the workshop as it is. */
+/** Watch a descent: the sample team goes down a new dungeon, leaving the party as it is. */
 async function watchSamples(seed = '') {
     again = s => watchSamples(s);
     seedText = seed || randomSeedText();
@@ -434,7 +312,7 @@ async function watchSamples(seed = '') {
         startArena(loaded);
     }
     catch (e) {
-        $('arena-status').innerHTML = `The sample robots could not start: ${escapeHTML(e.message)} (open the game from its web site, or a local web server). <a href="#workshop">Back to the workshop</a>`;
+        $('arena-status').innerHTML = `The sample robots could not start: ${escapeHTML(e.message)} (open the game from its web site, or a local web server). <a href="#party">Back to your party</a>`;
     }
 }
 function startArena(list) {
@@ -657,7 +535,7 @@ function showResults() {
     const box = $('results');
     const w = runners[0].expedition.dungeon;
     const headline = team ? `The team scored ${w.teamScore}` : `${escapeHTML(sorted[0].expedition.name)} scored ${sorted[0].expedition.score}`;
-    const how = team ? `${teamSum(w)}.` : 'It went down alone. Add a robot in the workshop, and they go down as a team.';
+    const how = team ? `${teamSum(w)}.` : 'It went down alone. Add another card to your party, and they go down as a team.';
     const table = team
         ? `<table><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>How it ended</th></tr>
         ${runners.map(r => `<tr><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`
@@ -678,7 +556,7 @@ function endedBrief(r) {
         return `Stopped on Depth ${e.depth}: a program error${line ? ` on line ${line[1]}` : ''}, every turn (see its summary)`;
     return isPython(r.code) ? pythonize(e.ended.text) : e.ended.text;
 }
-/** The race waits while another screen is shown; a robot's program error shows under its code in the workshop. */
+/** The race waits while another screen is shown; a robot's program error shows on its card, and under its code in the workshop. */
 function leftDungeon() {
     // A robot whose program raised an error: show the error under its code, at the line it names.
     let shown = false;
@@ -706,10 +584,11 @@ function checkTutorials() {
         markNewTutorials();
 }
 // ---------------------------------------------------------------- screens
-// The page has four screens, picked by the address bar's #home, #workshop,
-// #dungeon or #help (or the id of something on one, such as a heading of How to play).
-const SCREENS = ['home', 'workshop', 'dungeon', 'help'];
+// The page has six screens, picked by the address bar's #home, #party, #deck,
+// #workshop, #dungeon or #help (or the id of something on one, such as a heading of How to play).
+const SCREENS = ['home', 'party', 'deck', 'workshop', 'dungeon', 'help'];
 let currentScreen = '';
+let partyReady = false; // once the party has been read from the browser's storage
 function showScreen() {
     const hash = decodeURIComponent(location.hash.slice(1));
     let name = SCREENS.includes(hash) ? hash : hash === 'arena' ? 'dungeon' : '';
@@ -717,11 +596,16 @@ function showScreen() {
     if (target)
         name = target.closest('.screen')?.id.replace('screen-', '') || '';
     if (!name)
-        name = new URL(location.href).searchParams.has('dungeon') || new URL(location.href).searchParams.has('seed') ? 'workshop' : 'home';
+        name = new URL(location.href).searchParams.has('dungeon') || new URL(location.href).searchParams.has('seed') ? 'party' : 'home';
+    // The workshop needs a card to edit: without one, the party is the place to pick it.
+    if (name === 'workshop' && partyReady && !findEditing()) {
+        location.replace('#party');
+        return;
+    }
     if (currentScreen === 'dungeon' && name !== 'dungeon')
         leftDungeon();
     document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== 'screen-' + name);
-    document.querySelectorAll('.site-nav a[data-screen]').forEach(a => a.toggleAttribute('aria-current', a.dataset.screen === name));
+    document.querySelectorAll('.site-nav a[data-screen]').forEach(a => a.toggleAttribute('aria-current', a.dataset.screen === (name === 'workshop' ? 'party' : name)));
     if (name === 'dungeon') {
         $('arena-empty').hidden = runners.length > 0 || !$('arena-status').hidden;
         $('arena').hidden = !runners.length;
@@ -731,6 +615,11 @@ function showScreen() {
         PlayStats.track('screen', { name: name });
     currentScreen = name;
     showRaceControls();
+    if (partyReady && changed) {
+        renderSlots();
+        if (name === 'deck')
+            drawDeck();
+    }
     if (target)
         target.scrollIntoView();
     else if (changed)
@@ -758,10 +647,15 @@ async function start() {
     if (fromURL)
         $('seed').value = fromURL;
     $('dice').addEventListener('click', () => { $('seed').value = randomSeedText(); });
+    setUpParty();
+    setUpWorkshop();
+    setUpDeck();
+    let firstVisit = true;
     try {
         const stored = JSON.parse(localStorage.getItem(STORE) || 'null');
         // Empty robots don't play, and aren't kept between visits.
         const meta = JSON.parse(localStorage.getItem(META_STORE) || '[]');
+        firstVisit = !Array.isArray(stored);
         if (Array.isArray(stored))
             slots = stored.map((code, i) => ({ code, error: '', loaded: meta?.[i]?.loaded ?? code, fromCard: !!meta?.[i]?.fromCard }))
                 .filter((s) => typeof s.code === 'string' && s.code.trim()).slice(0, MAX_ROBOTS);
@@ -769,10 +663,11 @@ async function start() {
     catch (e) {
         slots = [];
     }
-    renderSlots();
-    if (slots.length === 0)
-        await addRobot();
-    $('add-robot').addEventListener('click', addRobot);
+    if (firstVisit)
+        await addFirstRobot();
+    partyReady = true;
+    currentScreen = '';
+    showScreen();
     $('launch').addEventListener('click', () => launch());
     try {
         const v = localStorage.getItem(SPEED_STORE);
