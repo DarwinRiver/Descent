@@ -104,6 +104,8 @@ For a larger class, run heats of four and put the winners into a final. The same
 
 For a fun round, tick **Share one dungeon**: the robots go down one dungeon together, on one clock, competing for the same loot, Shops and shafts (they can't shoot or hear each other). The supply caches on Depth 5 and 15 hold one copy of each item for each robot: each robot can take only its own Capacitor (and Blaster, Armor and Kinetic Shield), so a fast robot can't strand the others by taking them all. Who went where first counts too, so don't use it for the ranking: in a playtest, two identical copies of one robot didn't tie, and changing the slot order changed a heat's winner.
 
+For group work, tick **Expedition team**: the robots share one map, see each other's energy, armor and items, can call each other for help (`heal`, `charge`, `attack`, `scout`; the calls are built in, so robots by different students understand each other), and get one score, so students can plan who scouts, who collects loot, who fights and who carries supplies.
+
 ## Grading
 Use the [rubric](rubric.md). Grade the process (predictions, tests, explanations) and the code, not the competition place: one seed is only one dungeon. Results added up over several seeds are fair to compare; single runs aren't.
 

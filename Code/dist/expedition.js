@@ -16,16 +16,20 @@ function aName(kind) { return /^The /.test(kind) ? kind : `${/^[AEIOU]/.test(kin
 /**
  * The dungeon one or more robots play in. A solo expedition (or a robot in a
  * Race) has a dungeon of its own; a shared dungeon has several robots, one
- * clock, and runs every monster turn itself (step()).
+ * clock, and runs every monster turn itself (step()). The robots compete, or,
+ * with the option `team`, they are an expedition team: they share one map of
+ * each level, hear what each other Says, and have one score.
  */
 class World {
     seed;
     calm;
+    team;
     floors = new Map();
     robots = [];
     constructor(seedText, options = {}) {
         this.seed = hashSeed(seedText);
         this.calm = !!options.calm;
+        this.team = !!options.team;
     }
     get shared() { return this.robots.length > 1; }
     /** The floor at this depth, made the first time a robot arrives. */
@@ -39,10 +43,72 @@ class World {
             }
             if (this.robots.length > 1)
                 level.copyCache(this.robots.length - 1);
-            f = { depth, level, monsters: this.calm ? [] : spawnMonsters(level, this.seed, depth), noises: [], shots: [] };
+            f = { depth, level, monsters: this.calm ? [] : spawnMonsters(level, this.seed, depth), noises: [], shots: [], chart: null };
             this.floors.set(depth, f);
         }
         return f;
+    }
+    // The team's score: all the loot its robots banked, the deepest robot's depth (once),
+    // and each Warden level a robot got past (once, however many robots did).
+    get teamWealth() { return this.robots.reduce((sum, r) => sum + r.wealth, 0); }
+    get teamDepth() { return Math.max(0, ...this.robots.map(r => r.deepest)); }
+    get teamWardensPassed() { return Math.max(0, ...this.robots.map(r => r.wardensPassed)); }
+    get teamScore() {
+        const r = DescentRules;
+        return this.teamWealth + r.depthScore * this.teamDepth * this.teamDepth + r.wardenBonus * this.teamWardensPassed;
+    }
+    calls = [];
+    /** Puts up a robot's call, in place of its last one of the same kind. */
+    call(sender, kind, pos, priority) {
+        // An attack is about the monster nearest to pos, if the team knows of one there
+        // (at the robot's own tile it's always a place to gather).
+        let monsterID = -1, nearest = 3.5;
+        if (kind === 'attack' && !sender.pos.isEqualTo(new Vector(pos.x, pos.y)))
+            for (const m of sender.knownMonsters.values()) {
+                const d = m.isAlive && m.pos ? Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y) : Infinity;
+                if (d < nearest) {
+                    nearest = d;
+                    monsterID = m.id;
+                }
+            }
+        this.calls = this.calls.filter(c => c.robotID !== sender.index || c.kind !== kind);
+        this.calls.push({ kind, pos, depth: sender.depth, priority, robotID: sender.index, name: sender.name, time: sender.gameTime, monsterID });
+    }
+    /**
+     * The calls still standing. A call ends when it's answered (armor full,
+     * battery at 80%, the monster destroyed), when its robot leaves the level or
+     * is lost, or after rules.callMemory ticks.
+     */
+    openCalls() {
+        this.calls = this.calls.filter(c => {
+            const r = this.robots[c.robotID];
+            if (r.ended || r.depth !== c.depth || c.time - (r.rules.duration - this.now) > r.rules.callMemory)
+                return false;
+            const stats = r.stats();
+            if (c.kind === 'heal')
+                return stats.armor < stats.maxArmor;
+            if (c.kind === 'charge')
+                return r.energy < 0.8 * stats.maxEnergy;
+            if (c.kind === 'attack' && c.monsterID >= 0) {
+                const known = this.floors.get(c.depth).chart?.monsters.get(c.monsterID);
+                if (known && !known.isAlive)
+                    return false;
+                if (known && known.pos)
+                    c.pos = { x: known.pos.x, y: known.pos.y }; // it moves: go where it was last seen
+            }
+            return true;
+        });
+        return this.calls;
+    }
+    /** Delivers a robot's message to its teammates, on any level. */
+    radio(sender, text) {
+        for (const r of this.robots) {
+            if (r === sender || r.ended)
+                continue;
+            r.messages.push({ robotID: sender.index, name: sender.name, depth: sender.depth, pos: { x: sender.pos.x, y: sender.pos.y }, time: sender.gameTime, text });
+            if (r.messages.length > r.rules.radioMemory)
+                r.messages.shift();
+        }
     }
     /** The robots still playing on this depth. */
     robotsOn(depth) { return this.robots.filter(r => !r.ended && r.depth === depth); }
@@ -142,6 +208,7 @@ class Expedition {
     // What the robot knows of the monsters (and other robots) on the current level.
     knownMonsters = new Map();
     knownRobots = new Map();
+    messages = []; // from its teammates, oldest first (an expedition team)
     lastHit = null;
     slowedThisAction = false;
     killer = '';
@@ -308,6 +375,17 @@ class Expedition {
             this.tileMap = this.level.tiles.map(col => col.slice());
         this.pos = fell ? this.level.pitLanding() : new Vector(this.level.landing.x, this.level.landing.y);
         this.knownTraps = new Set();
+        this.knownMonsters = new Map();
+        // An expedition team has one map of each level: what one robot sees, they all know,
+        // even robots that get here after it has left.
+        if (this.dungeon.team) {
+            const chart = this.floor.chart ??= { tileMap: this.tileMap, itemMap: this.itemMap, scanTime: this.scanTime, traps: this.knownTraps, monsters: this.knownMonsters };
+            this.tileMap = chart.tileMap;
+            this.itemMap = chart.itemMap;
+            this.scanTime = chart.scanTime;
+            this.knownTraps = chart.traps;
+            this.knownMonsters = chart.monsters;
+        }
         // Monsters wake when the first robot arrives (in a shared dungeon,
         // a level nobody is on stands still until someone comes).
         if (fresh)
@@ -317,7 +395,6 @@ class Expedition {
             for (const m of this.monsters)
                 if (m.alive)
                     m.ready = Math.max(m.ready, this.robotReady + 1 + Math.floor(m.random() * (m.stats.bulk + 1)));
-        this.knownMonsters = new Map();
         this.knownRobots = new Map();
         this.seeOwnTile();
         this.levels.push({ depth, arrived: this.time, left: -1, explored: 0, taken: 0, leftBehind: 0, seenLeftBehind: 0, energyIn: this.energy, monsters: this.monsters.length, kills: 0 });
@@ -376,7 +453,7 @@ class Expedition {
                         this.tileMap[nx][ny] = this.level.tiles[nx][ny];
                 }
         this.tileMap[x][y] = this.level.tiles[x][y];
-        this.itemMap[x][y] = this.seeItems(this.groundItems(x, y));
+        this.itemMap[x][y] = this.lookAt(x, y);
         this.scanTime[x][y] = this.gameTime;
         this.noticeFinds();
         if (this.level.station && this.pos.isEqualTo(this.level.station)) {
@@ -397,6 +474,25 @@ class Expedition {
             this.addFeed(`Found a Shop on Depth ${this.depth}`, 'shop');
         }
     }
+    /** What the robot notes on its map for a tile's items. A team's map holds them all; knownItems leaves out what isn't for this robot. */
+    lookAt(x, y) {
+        return this.seeItems(this.dungeon.team ? this.level.items[x][y] : this.groundItems(x, y));
+    }
+    /** The items this robot knows of, by tile: its itemMap, without its teammates' copies of a supply-cache item it has taken. */
+    knownItems() {
+        if (!this.dungeon.team || !this.level.cache.some(c => this.cacheRefused(c.item)))
+            return this.itemMap;
+        const map = this.itemMap.map(col => col.slice());
+        for (const item of new Set(this.level.cache.filter(c => this.cacheRefused(c.item)).map(c => c.item))) {
+            const { pos } = this.level.cache.find(c => c.item === item);
+            if (!this.level.items[pos.x][pos.y].includes(item))
+                continue;
+            const k = map[pos.x][pos.y].findIndex(i => i.name === item.name);
+            if (k >= 0)
+                map[pos.x][pos.y] = map[pos.x][pos.y].filter((_, i) => i !== k);
+        }
+        return map;
+    }
     /** The robot's copy of the items on a tile, noting their kinds for the Treasury. */
     seeItems(items) {
         for (const it of items)
@@ -409,29 +505,65 @@ class Expedition {
         return p && this.tileMap[p.x][p.y] >= 0 ? { x: p.x, y: p.y } : null;
     }
     // ------------------------------------------------------- what it knows
-    /** Everything the robot's program is told, as plain data. */
-    myData() {
-        const stats = this.stats();
+    /** The robot's requests to its team still standing, by kind: { pos, priority, time, monsterID } or null. */
+    flags() {
+        const mine = this.dungeon.team ? this.dungeon.openCalls().filter(c => c.robotID === this.index) : [];
+        return Object.fromEntries(CALL_KINDS.map(kind => {
+            const c = mine.find(m => m.kind === kind);
+            return [kind, c ? { pos: { ...c.pos }, priority: c.priority, time: c.time, monsterID: c.monsterID } : null];
+        }));
+    }
+    /** What a robot knows of itself (robots[myID] in its myData). */
+    selfInfo() {
         const base = new Stats();
         base.bulk = this.rules.baseBulk;
         base.maxCarry = this.rules.maxCarry;
         base.maxEquip = this.rules.maxEquip;
         base.maxEnergy = this.rules.maxEnergy;
         base.permissiveTerrain = WALKABLE.slice();
-        const me = {
+        return {
             robotID: this.index,
             name: this.name,
             isAlive: !this.ended,
             pos: { x: this.pos.x, y: this.pos.y },
             nest: { x: this.level.landing.x, y: this.level.landing.y },
-            stats, baseStats: base,
+            stats: this.stats(), baseStats: base,
             items: this.items,
             energy: this.energy,
             lastScan: this.gameTime,
             lastAction: this.lastAction,
             lastHit: this.lastHit,
+            flags: this.flags(), // what it's asking its team for
             deathTime: -1,
         };
+    }
+    /** What its teammates know of a robot: all it knows of itself, and where it is. */
+    teamInfo() {
+        const self = this.selfInfo();
+        return {
+            ...self,
+            depth: this.depth,
+            maxEnergy: self.stats.maxEnergy,
+            onStation: this.onStation,
+            stationCharge: this.level.hasStation ? Math.round(this.stationLeft) : 0,
+            nextStation: this.nextStation,
+            credits: this.credits,
+            vaultWorth: this.wealth,
+            loot: this.items.filter(i => !i.isEquipped).length,
+            lastSeen: this.gameTime,
+        };
+    }
+    /** Everything the robot's program is told, as plain data. */
+    myData() {
+        // A team knows all about its robots, on any level.
+        const mates = this.dungeon.team ? this.dungeon.robots.filter(r => r !== this).map(r => r.teamInfo()) : [];
+        if (this.dungeon.team) {
+            this.knownRobots.clear();
+            for (const m of mates)
+                if (m.depth === this.depth)
+                    this.knownRobots.set(m.robotID, m);
+        }
+        const stats = this.stats(), me = this.selfInfo();
         return structuredClone({
             gameTime: this.gameTime,
             depth: this.depth,
@@ -446,9 +578,12 @@ class Expedition {
             // Robot i is robots[i]: yourself, the other robots on this level you've seen, or null.
             robots: this.dungeon.robots.map((r, i) => i === this.index ? me : this.knownRobots.get(i) || null),
             shared: this.dungeon.shared,
+            team: this.dungeon.team, // the robots share one map, radio and score
+            teammates: mates, // the rest of the team, on any level: stats, items, energy, depth, pos...
+            messages: this.messages, // what teammates have said, oldest first
             tiles: TILES,
             tileMap: this.tileMap,
-            itemMap: this.itemMap,
+            itemMap: this.knownItems(),
             scanTime: this.scanTime,
             lastScanPos: this.lastScanPos ? { x: this.lastScanPos.x, y: this.lastScanPos.y } : null,
             lastScanTime: this.lastScanTime,
@@ -573,6 +708,7 @@ class Expedition {
             case 'descend': return this.doDescend();
             case 'wait': return this.doWait(action);
             case 'say': return this.doSay(action);
+            case 'call': return this.doCall(action);
             case 'attack': return this.doAttack(action);
             case 'use': return this.doUse(action);
             case 'sell': return this.doSell(action);
@@ -765,7 +901,7 @@ class Expedition {
             for (let y = 0; y < this.level.size; y++) {
                 if (visible[x][y] > 0) {
                     this.tileMap[x][y] = this.level.tiles[x][y];
-                    this.itemMap[x][y] = this.seeItems(this.groundItems(x, y));
+                    this.itemMap[x][y] = this.lookAt(x, y);
                     this.scanTime[x][y] = this.gameTime;
                 }
             }
@@ -800,7 +936,7 @@ class Expedition {
                         if (identify(item))
                             changed = true;
                     if (changed)
-                        this.itemMap[x][y] = this.seeItems(this.groundItems(x, y));
+                        this.itemMap[x][y] = this.lookAt(x, y);
                 }
         }
         for (const m of this.monsters) {
@@ -1018,7 +1154,8 @@ class Expedition {
         const ticks = Math.round(Number(action.ticks));
         if (!(ticks >= 1 && ticks <= this.rules.maxWait))
             return this.fail('wait', `Wait takes a number of ticks from 1 to ${this.rules.maxWait}`);
-        if (this.onStation && this.stationLeft <= 0 && this.energy < this.stats().maxEnergy)
+        // (A team's robots may wait here for each other.)
+        if (!this.dungeon.team && this.onStation && this.stationLeft <= 0 && this.energy < this.stats().maxEnergy)
             return this.fail('wait', 'this Station has no charge left for this robot on this level (myData.stationCharge is 0): move on');
         // The energy is settled when it wakes: at the end, or early if it's
         // hit or hears a noise close by.
@@ -1050,7 +1187,42 @@ class Expedition {
         this.lastAction = { command: 'say', status: 'done', reason: '', time: this.gameTime };
         this.failStreak = 0;
         this.addLog(`Says: ${text}`);
+        if (this.dungeon.team)
+            this.dungeon.radio(this, text); // teammates hear it, wherever they are
         this.robotReady = this.time + 1;
+    }
+    /** A call to the team. Like Say, it takes a tick and no energy. */
+    doCall(action) {
+        const { kind, priority } = action, to = action.target;
+        if (!CALL_KINDS.includes(kind))
+            return this.fail('call', `there is no "${kind}" call`);
+        if (!to || !Number.isFinite(to.x) || !Number.isFinite(to.y))
+            return this.fail('call', `${kind} takes a position {x, y}`);
+        if (!this.dungeon.team)
+            return this.fail('call', 'it has no team to call');
+        const pos = { x: Math.round(to.x), y: Math.round(to.y) };
+        if (pos.x < 0 || pos.y < 0 || pos.x >= this.level.size || pos.y >= this.level.size)
+            return this.fail('call', `(${pos.x}, ${pos.y}) is off the map`);
+        const p = Math.max(1, Math.min(3, Math.round(Number(priority)) || 2));
+        this.dungeon.call(this, kind, pos, p);
+        this.lastAction = { command: 'call', status: 'done', reason: '', time: this.gameTime };
+        this.failStreak = 0;
+        const text = `Calls the team: ${kind} at (${pos.x}, ${pos.y}), priority ${p}`;
+        this.addLog(text);
+        if (kind !== 'scout')
+            this.addFeed(text, 'call');
+        this.robotReady = this.time + 1;
+    }
+    /** The teammate a Repair Kit or Battery Cell used on this tile is for: of several there, the one worst off. */
+    teammateAt(target, kind) {
+        if (!this.dungeon.team || !target)
+            return null;
+        const left = (r) => {
+            const stats = r.stats();
+            return kind === 'charge' ? r.energy / stats.maxEnergy : stats.maxArmor > 0 ? stats.armor / stats.maxArmor : 1;
+        };
+        const there = this.others().filter(r => !r.ended && r.pos.isEqualTo(target));
+        return there.sort((a, b) => left(a) - left(b))[0] || null;
     }
     // -------------------------------------------------------------- devices
     /**
@@ -1085,10 +1257,19 @@ class Expedition {
             return this.fail('use', `${item.name} isn't used: equip it`);
         // Checks that can fail before any time is spent.
         switch (item.name) {
-            case 'Repair Kit':
-                if (!this.items.some(it => it.isEquipped && it.stats.maxArmor > it.stats.armor))
+            case 'Battery Cell':
+            case 'Repair Kit': {
+                const cell = item.name === 'Battery Cell', mate = this.teammateAt(target, cell ? 'charge' : 'heal');
+                if (this.dungeon.team && target && !mate && !target.isEqualTo(this.pos))
+                    return this.fail('use', 'no teammate there');
+                if (mate && this.pos.getDistanceTo(mate.pos) > 1.5)
+                    return this.fail('use', 'stand next to the teammate');
+                if (mate && cell && mate.energy >= mate.stats().maxEnergy)
+                    return this.fail('use', `${mate.name}'s battery is full`);
+                if (!cell && !(mate || this).items.some(it => it.isEquipped && it.stats.maxArmor > it.stats.armor))
                     return this.fail('use', 'no equipped armor needs repair');
                 break;
+            }
             case 'Keycard': {
                 const door = target || this.adjacentLockedDoor();
                 if (!door || !inside(door) || this.level.tiles[door.x][door.y] !== LOCKED)
@@ -1135,6 +1316,13 @@ class Expedition {
             }
         return null;
     }
+    /** Notes help given to a teammate: that call is answered. */
+    helped(mate, what) {
+        const kind = what.startsWith('charged') ? 'charge' : 'heal';
+        this.dungeon.calls = this.dungeon.calls.filter(c => c.robotID !== mate.index || c.kind !== kind);
+        this.addFeed(`${what[0].toUpperCase() + what.slice(1)} on Depth ${this.depth}`, 'call');
+        mate.addLog(`${this.name} ${what.replace(mate.name, 'it')}`);
+    }
     consume(item) {
         const k = this.items.indexOf(item);
         if (k >= 0)
@@ -1147,20 +1335,26 @@ class Expedition {
         const fizzle = (why) => { this.consume(item); this.addLog(`The ${item.name} is wasted: ${why}`); };
         switch (item.name) {
             case 'Battery Cell': {
-                const before = this.energy;
-                this.energy = Math.min(this.stats().maxEnergy, this.energy + r.batteryCharge);
+                const mate = this.teammateAt(target, 'charge'), who = mate && this.pos.getDistanceTo(mate.pos) <= 1.5 ? mate : this;
+                const before = who.energy;
+                who.energy = Math.min(who.stats().maxEnergy, who.energy + r.batteryCharge);
                 this.consume(item);
-                this.addLog(`Uses a Battery Cell: energy ${before} → ${this.energy}`);
+                this.addLog(`Uses a Battery Cell${who === this ? '' : ` on ${who.name}`}: energy ${before} → ${who.energy}`);
+                if (who !== this)
+                    this.helped(who, `charged ${who.name}`);
                 return;
             }
             case 'Repair Kit': {
-                const worn = this.items.filter(it => it.isEquipped && it.stats.maxArmor > it.stats.armor)
+                const mate = this.teammateAt(target, 'heal'), who = mate && this.pos.getDistanceTo(mate.pos) <= 1.5 ? mate : this;
+                const worn = who.items.filter(it => it.isEquipped && it.stats.maxArmor > it.stats.armor)
                     .sort((a, b) => (b.stats.maxArmor - b.stats.armor) - (a.stats.maxArmor - a.stats.armor))[0];
                 if (!worn)
                     return fizzle('nothing needed repair');
                 worn.stats.armor = Math.min(worn.stats.maxArmor, worn.stats.armor + r.repairKitArmor);
                 this.consume(item);
-                this.addLog(`Uses a Repair Kit on its ${worn.name} (armor ${this.stats().armor})`);
+                this.addLog(`Uses a Repair Kit on ${who === this ? 'its' : `${who.name}'s`} ${worn.name} (armor ${who.stats().armor})`);
+                if (who !== this)
+                    this.helped(who, `repaired ${who.name}`);
                 return;
             }
             case 'Keycard': {
@@ -1457,7 +1651,7 @@ class Expedition {
     see(m) {
         if (m.disguised) {
             m.disguised = false;
-            this.itemMap[m.pos.x][m.pos.y] = this.seeItems(this.groundItems(m.pos.x, m.pos.y));
+            this.itemMap[m.pos.x][m.pos.y] = this.lookAt(m.pos.x, m.pos.y);
             this.addLog(`The ${m.fake ? m.fake.name : 'treasure'} at (${m.pos.x}, ${m.pos.y}) is a ${m.kind.name}!`);
             this.addFeed(`Found out a ${m.kind.name} on Depth ${this.depth}`, 'fight');
         }
@@ -1825,7 +2019,7 @@ class Expedition {
         lines.push(`Energy went on: walking ${pct(e.move)}, scanning ${pct(e.scan)}, descending ${pct(e.descend)}, items ${pct(e.items)}, waiting ${pct(e.wait)}${e.fight ? `, fighting ${pct(e.fight)}` : ''}${e.failed ? `, failed actions ${pct(e.failed)}` : ''}.`);
         const avg = this.levels.reduce((s, l) => s + l.explored, 0) / (this.levels.length || 1);
         const collected = this.levels.filter(l => l.taken > 0).map(l => `D${l.depth} (${l.taken})`);
-        lines.push(`It saw ${Math.round(100 * avg)}% of each level on average, and collected loot on ${collected.length ? collected.join(', ') : 'no level'}.`);
+        lines.push(`${this.dungeon.team ? 'Its team had charted' : 'It saw'} ${Math.round(100 * avg)}% of each level on average${this.dungeon.team ? ' when it left' : ''}, and ${this.dungeon.team ? 'it ' : ''}collected loot on ${collected.length ? collected.join(', ') : 'no level'}.`);
         const leftSeen = this.levels.reduce((s, l) => s + l.seenLeftBehind, 0);
         if (leftSeen > 0)
             lines.push(`Loot it saw and left behind: ${leftSeen} worth.`);

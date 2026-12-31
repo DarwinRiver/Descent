@@ -54,7 +54,9 @@ __all__ = [
     # items
     'find_items', 'best_item',
     # monsters and fighting
-    'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard',
+    'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard', 'radio',
+    # teammates, and calls to the team
+    'teammates', 'as_teammate', 'needs_of', 'triage', 'heal', 'charge', 'attack', 'scout', 'ask_for_help', 'help_team', 'attack_together',
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
@@ -509,7 +511,7 @@ def Unequip(item, index=None):
 
 
 def Say(message):
-    """Show a message in the arena feed."""
+    """Write a message in the robot's log. In an expedition team, every teammate hears it (radio)."""
     return js.Say.new(str(message))
 
 
@@ -762,6 +764,95 @@ def danger_map(my):
 def heard(my, within_ticks=200):
     """Noises you heard in the last within_ticks ticks, nearest first: each has pos, time and loudness."""
     return _call('heard', js.heard, my, within_ticks)
+
+
+def radio(my, within_ticks=INFINITY):
+    """In an expedition team: what your teammates have said (Say) in the last within_ticks
+    ticks, newest first. Each has name and robotID (who said it), depth and pos (where it was),
+    time, text and age. Empty when you have no team."""
+    return _call('radio', js.radio, my, within_ticks)
+
+
+# ---------------------------------------------------------------- teammates
+
+def teammates(my):
+    """In an expedition team: your teammates still going, on any level, those on yours first, nearest
+    first. You see all of each one that it sees of itself: name, robotID, depth, pos, stats, items,
+    energy, maxEnergy, credits, onStation, stationCharge, lastHit... and also distance (INFINITY on
+    another level) and needs (see needs_of)."""
+    return _call('teammates', js.teammates, my)
+
+
+def as_teammate(my, mate):
+    """Your data as this teammate would see it: its robot, energy and position with the team's map.
+    Any helper works on it, such as energy_to_station(as_teammate(my, mate)). On another level the map
+    isn't included, so distances there are typical ones."""
+    return _call('as_teammate', js.asTeammate, my, mate)
+
+
+def needs_of(my, mate=None):
+    """What a robot needs: heal, charge, attack and scout, each 0 (nothing), 1 (when you can),
+    2 (soon) or 3 (now). It's the priority of the flag the robot raised, or for heal and charge what
+    its armor and energy show, if that's more. Yours if you leave out mate."""
+    return _call('needs_of', js.needsOf, my, mate)
+
+
+def triage(my, kind='', min_priority=1):
+    """Everything your teammates on this level need (only this kind, if you give one), the most urgent
+    first, then the nearest: flags they raised and needs you can see for yourself, in one list. Each
+    has kind, priority, pos, mate, name, robotID, distance, flagged (True if they asked), age (ticks
+    since they did) and monsterID (attack)."""
+    return _call('triage', js.triage, my, kind, min_priority)
+
+
+# ---------------------------------------------------------------- calls to the team
+# In an expedition team, a robot asks for help with one of these calls, and
+# every robot understands them, whoever wrote it. A call raises a flag on your
+# robot, which your teammates see (triage, or mate.flags). Each returns an
+# action, or None if there's no team to call, nothing to ask for, or the same
+# flag is up already, so they chain with `or`. priority: 1 when you can, 2 soon,
+# 3 now. A flag comes down by itself once it's answered, or the robot leaves
+# the level.
+
+def heal(pos, priority=2):
+    """Call the team for repairs to your armor at pos."""
+    return _call('heal', js.heal, pos, priority)
+
+
+def charge(pos, priority=2):
+    """Call the team for energy at pos."""
+    return _call('charge', js.charge, pos, priority)
+
+
+def attack(pos, priority=2):
+    """Call the team to attack the monster at pos with you; if there's none, to gather at pos for an attack."""
+    return _call('attack', js.attack, pos, priority)
+
+
+def scout(pos, priority=2):
+    """Tell the team you're finding the way on this level, so the others can wait for your map."""
+    return _call('scout', js.scout, pos, priority)
+
+
+def ask_for_help(my, patience=400):
+    """Call for what you need: heal at half armor or less with no Repair Kit, charge when the energy left
+    is well short of the next Station and you have no Battery Cell (and wait for an urgent charge, up to
+    patience ticks, while a teammate on this level has a cell). Else None."""
+    return _call('ask_for_help', js.askForHelp, my, patience)
+
+
+def help_team(my, min_priority=1):
+    """Help your teammates on this level, with what triage lists, the most urgent first: what
+    they called for, and the repairs and energy it sees they need. Bring a Repair Kit or Battery
+    Cell, join an attack the team would win (any, with priority 3), or wait while a Scout finds the way.
+    None when there's nothing it can do. min_priority=2 or 3 leaves out what's less urgent."""
+    return _call('help_team', js.helpTeam, my, min_priority)
+
+
+def attack_together(my, patience=1200):
+    """On the Station of a level guarded by a Warden: call attack there, and wait up to patience ticks
+    until a teammate has called it too, so you go to the Warden together. Else None."""
+    return _call('attack_together', js.attackTogether, my, patience)
 
 
 # ---------------------------------------------------------------- one-line steps

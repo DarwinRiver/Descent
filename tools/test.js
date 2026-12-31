@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-const { loadGame, runExpedition, localBot } = require('./run.js');
+const { loadGame, runExpedition, runShared, localBot } = require('./run.js');
 
 const ROOT = path.join(__dirname, '..');
 const sample = (name) => fs.readFileSync(path.join(ROOT, 'Samples', name), 'utf8');
@@ -694,7 +694,7 @@ async function check(name, fn) {
     });
 
     await check('every JavaScript sample and lesson has a Python twin', () => {
-        for (const dir of ['Samples', 'Samples/lessons']) {
+        for (const dir of ['Samples', 'Samples/lessons', 'Samples/team']) {
             for (const file of fs.readdirSync(path.join(ROOT, dir)).filter(f => f.endsWith('.js'))) {
                 assert.ok(fs.existsSync(path.join(ROOT, dir, file.replace(/\.js$/, '.py'))), `${dir}/${file} has no .py twin`);
             }
@@ -828,6 +828,264 @@ async function check(name, fn) {
             assert.ok(!b.ended);
             assert.ok(a.lastAction && a.lastAction.command === 'attack', 'A did fire');
         }
+    });
+
+    await check('expedition team: one map, which robots that arrive later get too', async () => {
+        const World = game.get('World');
+        const idle = 'function run(d){ return new Wait(5); }';
+        const pair = (team) => {
+            const w = new World('team-1', { calm: true, team });
+            return ['A', 'B'].map((n, i) => new Expedition(n, 'team-1', localBot(game, idle, i), { dungeon: w }));
+        };
+        const known = (e) => e.myData().tileMap.flat().filter(t => t >= 0).length;
+        {
+            const [a, b] = pair(false), before = known(b);
+            a.doScan();
+            assert.ok(known(a) > before && known(b) === before, 'rivals share a map');
+            assert.strictEqual(b.myData().team, false);
+        }
+        const [a, b] = pair(true);
+        a.doScan();
+        assert.strictEqual(b.myData().team, true);
+        assert.deepStrictEqual(b.myData().tileMap, a.myData().tileMap);
+        a.enterLevel(2); a.doScan();
+        assert.notDeepStrictEqual(b.myData().tileMap, a.myData().tileMap, 'different levels, different maps');
+        a.enterLevel(3);
+        b.enterLevel(2);
+        assert.ok(known(b) > 20, 'B knows what A scanned on Depth 2');
+    });
+
+    await check("expedition team: taking a supply-cache item doesn't hide the teammates' copies", async () => {
+        const World = game.get('World'), Vector = game.get('Vector'), Take = game.get('Take');
+        const w = new World('team-cache', { calm: true, team: true });
+        const [a, b] = ['A', 'B'].map((n, i) => new Expedition(n, 'team-cache', localBot(game, 'function run(d){ return new Wait(5); }', i), { dungeon: w }));
+        a.enterLevel(R.cacheDepth); b.enterLevel(R.cacheDepth);
+        const { x, y } = a.level.cache[0].pos;
+        const seen = (e) => e.myData().itemMap[x][y].filter(i => i.name === 'Capacitor').length;
+        a.pos = new Vector(x, y); a.seeOwnTile();
+        assert.deepStrictEqual([seen(a), seen(b)], [2, 2]);
+        a.doTake(new Take('Capacitor'));
+        assert.ok(a.items.some(i => i.name === 'Capacitor'));
+        assert.deepStrictEqual([seen(a), seen(b)], [0, 1], 'A has had its own; B still sees one');
+        b.pos = new Vector(x, y);
+        b.doTake(new Take('Capacitor'));
+        assert.ok(b.items.some(i => i.name === 'Capacitor'));
+        assert.deepStrictEqual([seen(a), seen(b)], [0, 0]);
+    });
+
+    await check('expedition team: Say reaches every teammate on any level, and only a team', async () => {
+        const World = game.get('World'), Say = game.get('Say'), radio = game.get('radio');
+        for (const team of [true, false]) {
+            const w = new World('team-radio', { calm: true, team });
+            const [a, b, c] = ['A', 'B', 'C'].map((n, i) => new Expedition(n, 'team-radio', localBot(game, 'function run(d){ return new Wait(5); }', i), { dungeon: w }));
+            c.enterLevel(2);
+            const energy = a.energy;
+            a.doSay(new Say('shaft found')); a.doSay(new Say('going down'));
+            assert.strictEqual(a.energy, energy);
+            assert.strictEqual(a.myData().messages.length, 0, 'a robot hears itself');
+            for (const r of [b, c]) {
+                assert.deepStrictEqual(Array.from(radio(r.myData()), m => m.text), team ? ['going down', 'shaft found'] : []);
+                if (team) { const m = radio(r.myData())[0]; assert.deepStrictEqual([m.name, m.robotID, m.depth, m.age], ['A', 0, 1, 0]); }
+            }
+            for (let i = 0; i < 80; i++) a.doSay(new Say('again'));
+            assert.strictEqual(b.myData().messages.length, team ? R.radioMemory : 0);
+        }
+    });
+
+    await check('expedition team: loot adds up; depth and Wardens count once', async () => {
+        const World = game.get('World');
+        const w = new World('team-score', { calm: true, team: true });
+        const [a, b] = ['A', 'B'].map((n, i) => new Expedition(n, 'team-score', localBot(game, 'function run(d){ return new Wait(5); }', i), { dungeon: w }));
+        for (const r of [a, b]) r.vault.push(game.get('makeItem')('Ruby', 1));
+        a.depth = 22; a.deepestStation = 21; b.depth = 21; b.deepestStation = 21;
+        assert.ok(a.wealth > 0);
+        assert.strictEqual(w.teamScore, a.wealth + b.wealth + R.depthScore * 22 * 22 + R.wardenBonus);
+    });
+
+    await check('expedition team: the same team in the same dungeon plays the same', async () => {
+        const codes = [sample('lessons/lesson1-recharger.js'), sample('first-steps.js')];
+        const play = async () => { const list = await runShared(game, codes, 'team-replay', [], { team: true }); return [list[0].dungeon.teamScore, ...list.map(e => `${e.time} ${e.ended.text}`)]; };
+        assert.deepStrictEqual(await play(), await play());
+    });
+
+    // Robots of one team on a level (A, B, C...), idle: the tests make their moves.
+    const teamOn = (seed, depth, n = 2, team = true) => {
+        const w = new (game.get('World'))(seed, { team });
+        const robots = ['A', 'B', 'C'].slice(0, n).map((name, i) => new Expedition(name, seed, localBot(game, 'function run(d){ return new Wait(5); }', i), { dungeon: w }));
+        for (const r of robots) if (depth > 1) r.enterLevel(depth);
+        return { w, robots };
+    };
+    // One helper's answer on a robot's turn, as its program would get it.
+    const ask = (e, code) => localBot(game, `function run(myData) { return ${code}; }`, 1).decide(e.myData()).then(d => { if (d.error) throw new Error(d.error); return d.action; });
+
+    await check('expedition team: monsters are on the shared map, and none carry over from the level above', async () => {
+        const { robots: [a, b] } = teamOn('team-monsters', 16);
+        assert.strictEqual(b.myData().monsters.length, a.myData().monsters.length);
+        const m = a.monsters.find(x => x.alive && !b.knownMonsters.has(x.id));
+        a.see(m);
+        assert.ok(b.myData().monsters.some(x => x.id === m.id && x.isAlive));
+        a.enterLevel(17);
+        assert.ok(a.knownMonsters !== b.knownMonsters);
+        const rivals = teamOn('team-monsters', 16, 2, false).robots;
+        rivals[0].see(rivals[0].monsters.find(x => x.id === m.id));
+        assert.ok(!rivals[1].knownMonsters.has(m.id), 'rivals share monsters');
+    });
+
+    await check('team calls: made once, listed for the others, and ended when met or the robot leaves', async () => {
+        const { robots: [a, b] } = teamOn('team-calls', 3);
+        a.energy = 1000;
+        const call = await ask(a, 'charge(here(myData), 3)');
+        assert.deepStrictEqual([call.command, call.kind, call.priority], ['call', 'charge', 3]);
+        const energy = a.energy;
+        a.doCall(call);
+        assert.strictEqual(a.energy, energy);
+        const heard = await ask(b, "triage(myData).filter(c => c.flagged).map(c => [c.kind, c.name, c.priority, c.robotID])");
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(heard)), [['charge', 'A', 3, 0]]);
+        assert.strictEqual(await ask(a, 'charge(here(myData), 3)'), null, 'the same call twice');
+        assert.strictEqual(await ask(a, 'heal(here(myData))'), null, 'nothing to repair');
+        a.energy = a.stats().maxEnergy;
+        assert.strictEqual(b.myData().teammates[0].flags.charge, null, 'answered');
+        a.energy = 1000; a.doCall(call); a.enterLevel(4);
+        assert.strictEqual(b.myData().teammates[0].flags.charge, null, 'it left the level');
+        // Nobody to call outside a team.
+        const { robots: [lone] } = teamOn('team-calls', 3, 2, false);
+        lone.energy = 1000;
+        assert.strictEqual(await ask(lone, 'charge(here(myData), 3) || scout(here(myData)) || askForHelp(myData) || helpTeam(myData)'), null);
+        lone.doCall(call);
+        assert.strictEqual(lone.lastAction.status, 'failed');
+    });
+
+    await check('team calls: helpTeam brings a Battery Cell or Repair Kit to the robot that called', async () => {
+        const { robots: [a, b] } = teamOn('team-rescue', 18);
+        const makeItem = game.get('makeItem');
+        a.energy = 500;
+        a.doCall(await ask(a, 'askForHelp(myData)'));
+        assert.strictEqual(await ask(b, 'helpTeam(myData)'), null, 'nothing to give');
+        b.energy = b.stats().maxEnergy;
+        b.items.push(makeItem('Battery Cell', 3));
+        const use = await ask(b, 'helpTeam(myData)');
+        assert.strictEqual(use.command, 'use');
+        const mine = b.energy;
+        b.doUse(use);
+        assert.ok(a.energy === a.stats().maxEnergy && b.energy < mine, `A has ${a.energy}`);
+        assert.ok(!b.items.some(i => i.name === 'Battery Cell') && a.flags().charge === null);
+        const plate = makeItem('Armor', 15); plate.isEquipped = true; plate.stats.armor = 1; a.items.push(plate);
+        a.doCall(await ask(a, 'askForHelp(myData)'));
+        b.items.push(makeItem('Repair Kit', 3));
+        b.doUse(await ask(b, 'helpTeam(myData)'));
+        assert.ok(a.stats().armor > 1 && b.used['Repair Kit'] === 1);
+    });
+
+    await check("teammates: a robot sees its team's stats, items and energy on any level, and rivals' only as before", async () => {
+        const makeItem = game.get('makeItem');
+        const { robots: [a, b, c] } = teamOn('team-see', 18, 3);
+        c.enterLevel(19);
+        a.items.push(makeItem('Repair Kit', 3)); a.energy = 1234;
+        const list = JSON.parse(JSON.stringify(await ask(b, 'teammates(myData).map(m => [m.name, m.depth, m.energy, m.items.map(i => i.name), m.distance < Infinity])')));
+        assert.deepStrictEqual(list, JSON.parse(JSON.stringify([['A', 18, 1234, a.items.map(i => i.name), true], ['C', 19, c.energy, c.items.map(i => i.name), false]])));
+        // Its data seen as A is what A sees.
+        const own = await ask(a, '({ e: energyToStation(myData), c: carriedWorth(myData), n: needsOf(myData) })');
+        const seen = await ask(b, '(v => ({ e: energyToStation(v), c: carriedWorth(v), n: needsOf(v) }))(asTeammate(myData, teammates(myData)[0]))');
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(seen)), JSON.parse(JSON.stringify(own)));
+        const far = await ask(b, 'energyToStation(asTeammate(myData, teammates(myData)[1]))');
+        assert.ok(Number.isFinite(far) && far > 0);
+        assert.strictEqual(b.myData().robots[2], null, 'a robot on another level is not on this map');
+        // Changing the data doesn't change the teammate.
+        b.myData().teammates[0].items.length = 0;
+        assert.ok(a.items.length > 0);
+        const { robots: [r, q] } = teamOn('team-see', 18, 2, false);
+        r.seeRobot(q);
+        assert.ok(r.myData().robots[1].items === undefined && r.myData().teammates.length === 0);
+    });
+
+    await check('teammates: helpTeam brings energy to a robot that never called', async () => {
+        const { robots: [a, b] } = teamOn('team-quiet', 18);
+        a.energy = 300; b.energy = b.stats().maxEnergy;
+        b.items.push(game.get('makeItem')('Battery Cell', 3));
+        assert.ok(Object.values(b.myData().teammates[0].flags).every(f => f === null));
+        assert.strictEqual((await ask(b, 'teammates(myData)[0].needs.charge')), 3);
+        b.doUse(await ask(b, 'helpTeam(myData)'));
+        assert.ok(a.energy === a.stats().maxEnergy && !b.items.some(i => i.name === 'Battery Cell'));
+        assert.strictEqual(await ask(b, 'helpTeam(myData)'), null, 'A is fine now');
+        // A robot with a cell of its own is left to use it.
+        a.energy = 300; a.items.push(game.get('makeItem')('Battery Cell', 3)); b.items.push(game.get('makeItem')('Battery Cell', 3));
+        assert.strictEqual(await ask(b, 'helpTeam(myData)'), null);
+    });
+
+    await check('triage: flags and needs seen, in one list, the most urgent first, then the nearest', async () => {
+        const Vector = game.get('Vector');
+        const { robots: [a, b, c] } = teamOn('team-triage', 18, 3);
+        const line = async () => JSON.parse(JSON.stringify(await ask(c, 'triage(myData).map(t => [t.kind, t.name, t.priority, t.flagged])')));
+        for (const r of [a, b, c]) r.energy = r.stats().maxEnergy;
+        a.doCall(await ask(a, 'scout(here(myData), 1)'));
+        a.doCall(await ask(a, 'attack(here(myData), 2)'));
+        b.energy = 300;                                             // short of energy, and says nothing
+        assert.deepStrictEqual(await line(), [['charge', 'B', 3, false], ['attack', 'A', 2, true], ['scout', 'A', 1, true]]);
+        a.energy = 300;                                             // as urgent, but farther away
+        a.pos = new Vector(a.level.shaft.x, a.level.shaft.y);
+        assert.deepStrictEqual((await line()).slice(0, 2).map(t => t[1]), ['B', 'A']);
+        assert.deepStrictEqual(Array.from(await ask(c, "triage(myData, 'attack').map(t => t.name)")), ['A']);
+        assert.strictEqual(await ask(c, 'triage(myData, "", 3).length'), 2);
+    });
+
+    await check('team calls: a Scout short of energy gets it from the robots waiting for its map', async () => {
+        const { robots: [a, b] } = teamOn('team-waiting', 18);
+        a.energy = 1200; b.energy = b.stats().maxEnergy;
+        b.items.push(game.get('makeItem')('Battery Cell', 3));
+        a.doCall(await ask(a, 'scout(here(myData))'));
+        assert.strictEqual((await ask(b, 'helpTeam(myData)')).command, 'use');
+    });
+
+    await check('team calls: attack is about the monster there, and ends when it is destroyed', async () => {
+        const { robots: [a, b] } = teamOn('team-attack', 16);
+        const m = a.monsters.find(x => x.alive && !x.disguised && a.pos.getDistanceTo(x.pos) > 2);
+        a.see(m);
+        a.doCall(await ask(a, `attack({ x: ${m.pos.x}, y: ${m.pos.y} }, 3)`));
+        assert.strictEqual(b.myData().teammates[0].flags.attack.monsterID, m.id);
+        b.knownMonsters.get(m.id).isAlive = false;
+        assert.strictEqual(a.myData().robots[0].flags.attack, null);
+    });
+
+    await check('the sample team works through the calls: the Scout scouts, two attack together, the Hauler waits', async () => {
+        const list = await runShared(game, ['scout', 'fighter', 'hauler'].map(n => sample(`team/${n}.js`)), 'fresh-3', ['Scout', 'Fighter', 'Hauler'], { team: true });
+        const [scout, fighter, hauler] = list;
+        for (const e of list) assert.strictEqual(e.errors, 0, `${e.name}: ${e.firstError}`);
+        assert.ok(scout.log.some(l => /^Calls the team: scout/.test(l.text)));
+        for (const e of [scout, fighter]) assert.ok(e.log.some(l => /^Calls the team: attack/.test(l.text)), `${e.name} never called attack`);
+        assert.ok(!list.some(e => e.log.some(l => /^Says/.test(l.text))), 'no private words');
+        assert.ok(list.some(e => e.log.some(l => /^Uses a (Battery Cell|Repair Kit) on (Scout|Fighter|Hauler)/.test(l.text))), 'nobody helped a teammate');
+        assert.ok(hauler.deepest > 20, 'the team got past the first Warden');
+    });
+
+    await check('the Scout waits at the shaft for a cell when it is short, and only if a teammate has one', async () => {
+        const seed = 'team-shaft', w = new (game.get('World'))(seed, { team: true });
+        const [s, b] = [sample('team/scout.js'), 'function run(d){ return helpTeam(d) || new Wait(5); }'].map((code, i) => new Expedition('SB'[i], seed, localBot(game, code, i), { dungeon: w }));
+        for (const r of [s, b]) { r.enterLevel(12); r.energy = r.stats().maxEnergy; r.pos = new (game.get('Vector'))(r.level.shaft.x, r.level.shaft.y); r.doScan(); }
+        const act = async e => { const d = await e.bot.decide(e.myData()); if (d.error) throw new Error(d.error); return d.action; };
+        s.energy = 1000;
+        s.doCall(await act(s));                                     // "I'm scouting here"
+        assert.strictEqual((await act(s)).command, 'call', 'the usual request, for energy');
+        s.doCall(await act(s));
+        assert.strictEqual((await act(s)).command, 'descend', 'nobody has a cell: down it goes');
+        b.items.push(game.get('makeItem')('Battery Cell', 12));
+        assert.ok(['wait', 'call'].includes((await act(s)).command), 'B has one: it waits');
+        b.doUse(await act(b));
+        assert.strictEqual(s.energy, s.stats().maxEnergy);
+        assert.strictEqual((await act(s)).command, 'descend');
+    });
+
+    await check('the Supplier brings a Battery Cell to whoever would run flat first, unasked', async () => {
+        const seed = 'team-supplier', w = new (game.get('World'))(seed, { team: true });
+        const idle = 'function run(d){ return new Wait(5); }';
+        const [a, b, s] = [idle, idle, sample('team/supplier.js')].map((code, i) => new Expedition(['A', 'B', 'S'][i], seed, localBot(game, code, i), { dungeon: w }));
+        for (const r of [a, b, s]) { r.enterLevel(18); r.energy = r.stats().maxEnergy; }
+        for (let i = 0; i < 2; i++) s.items.push(game.get('makeItem')('Battery Cell', 18));
+        a.energy = 1500; b.energy = 900;
+        const act = async () => { const d = await s.bot.decide(s.myData()); if (d.error) throw new Error(d.error); return d.action; };
+        s.doUse(await act());
+        assert.deepStrictEqual([a.energy, b.energy], [1500, b.stats().maxEnergy], 'B was worse off');
+        s.doUse(await act());
+        assert.strictEqual(a.energy, a.stats().maxEnergy);
     });
 
     await check('pages made from Markdown are up to date (node tools/pages.js)', () => {

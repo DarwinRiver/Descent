@@ -5,7 +5,7 @@
  * it's sent each turn, the action classes and the helpers. (The same design
  * as Advolition's sandbox.ts, for JavaScript robots.)
  */
-const API_CLASSES = [Vector, Action, Move, Scan, Take, Drop, Equip, Unequip, Attack, Say, Descend, Send, Wait, Use, Sell, Buy, Program];
+const API_CLASSES = [Vector, Action, Move, Scan, Take, Drop, Equip, Unequip, Attack, Say, Call, Descend, Send, Wait, Use, Sell, Buy, Program];
 /** The source of everything a program can use: classes, helpers and constants. */
 function botApiSource() {
     return [
@@ -58,6 +58,9 @@ function __loadProgram(code, seed) {
         throw new Error('its program has no run(myData) method (it must be called run, all in small letters).');
     }
     globalThis.show = (target, note) => program.show(target, note);
+    // The turn being played, for the calls to the team (callTeam).
+    const play = program.run;
+    program.run = (myData) => { globalThis.__turn = myData; return play.call(program, myData); };
     return program;
 }
 
@@ -464,6 +467,7 @@ self.onmessage = async (event) => {
         self.postMessage({ type: 'loaded', error });
     } else if (message.type === 'run') {
         try {
+            self.__turn = message.myData;
             const [action, failure, printed] = turn(run, message.myData);
             let shown = null;
             try { shown = __program.shown ? JSON.parse(JSON.stringify(__program.shown)) : null; } catch (e) {}

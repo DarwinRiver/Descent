@@ -22,7 +22,7 @@ const write = process.argv.includes('--write');
     await page.waitForFunction(() => typeof Cards !== 'undefined');
 
     const files = [];
-    for (const dir of ['Samples', 'Samples/lessons'])
+    for (const dir of ['Samples', 'Samples/lessons', 'Samples/team'])
         for (const f of fs.readdirSync(path.join(ROOT, dir)).sort()) if (/\.(js|py)$/.test(f)) files.push(path.join(dir, f));
     let failed = 0;
     for (const file of files) {

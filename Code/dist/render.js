@@ -298,9 +298,10 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity, showLabels = true
         g.stroke();
     }
     // Loot, as the robot last saw it.
+    const loot = e.knownItems();
     for (let x = 0; x < n; x++)
         for (let y = 0; y < n; y++) {
-            const items = e.itemMap[x][y];
+            const items = loot[x][y];
             if (items.length === 0)
                 continue;
             const treasure = items.some(i => i.isTreasure);
@@ -512,6 +513,7 @@ function drawLevel(canvas, e, colour, showPlan, at = Infinity, showLabels = true
  */
 function drawLabels(g, e, width) {
     const px = TILE_PX, n = e.level.size;
+    const loot = e.knownItems();
     const labels = [];
     for (let x = 0; x < n; x++)
         for (let y = 0; y < n; y++) {
@@ -520,7 +522,7 @@ function drawLabels(g, e, width) {
                 labels.push({ x, y, text: 'Station', colour: '#3cc8e6', rank: 0 });
             else if (tile === SHOP)
                 labels.push({ x, y, text: 'Shop', colour: '#7fe0c0', rank: 0 });
-            const items = e.itemMap[x][y];
+            const items = loot[x][y];
             if (items.length === 0)
                 continue;
             const best = items.reduce((a, b) => (b.stats.worth > a.stats.worth ? b : a));
@@ -528,6 +530,11 @@ function drawLabels(g, e, width) {
             const colour = best.isTreasure ? '#ffd34d' : best.name === UNKNOWN_DEVICE ? '#b48cff' : best.isDevice ? '#5fd3a8' : '#d5dbe3';
             labels.push({ x, y, text, colour, rank: best.isTreasure ? 1 : 2 });
         }
+    // The team's calls for help on this level.
+    if (e.dungeon.team)
+        for (const c of e.dungeon.openCalls())
+            if (c.depth === e.depth && c.kind !== 'scout')
+                labels.push({ x: c.pos.x, y: c.pos.y, text: `${c.name}: ${c.kind}${'!'.repeat(c.priority)}`, colour: '#ff8fa3', rank: -1 });
     labels.sort((a, b) => a.rank - b.rank); // Station and Shop first, then treasure
     g.font = '9px system-ui';
     g.textBaseline = 'middle';
