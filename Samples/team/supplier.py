@@ -67,6 +67,8 @@ def deliver(my):
     for share, mate, item in jobs:
         if mate.distance <= 1.5:
             return Use(item, mate.pos)
+        if danger(my):
+            continue                                # unarmed: it doesn't walk into a fight
         if energy_to(my, mate.pos) < 0.6 * my.energy:
             return go_to(my, mate.pos, f'{item} for {mate.name}')
     return None

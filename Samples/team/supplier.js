@@ -61,6 +61,7 @@ function deliver(myData) {
     jobs.sort((a, b) => a.share - b.share);
     for (const { mate, item } of jobs) {
         if (mate.distance <= 1.5) return new Use(item, mate.pos);
+        if (danger(myData)) continue;               // unarmed: it doesn't walk into a fight
         if (energyTo(myData, mate.pos) < 0.6 * myData.energy) return goTo(myData, mate.pos, `${item} for ${mate.name}`);
     }
     return null;
