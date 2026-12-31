@@ -9,7 +9,7 @@
 # @colour green
 # @traits Teamwork
 #
-# The team (tick Expedition team, and load all four):
+# The team (load all four and launch):
 #   Scout     goes first and finds the way; the others wait for it.
 #   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 #   Hauler    carries loot to the Stations, and keeps away from Wardens.
@@ -200,5 +200,6 @@ def run(my):
             or use_when_needed(my, margin=1)        # its own cells: only when it must
             or stay_alive(my) or recharge(my)
             or wait_for_clear(my) or ask_for_help(my) or help_team(my)
-            or stock_up(my) or collect(my) or (scan_when_useful(my) if my.hasStation else None) or open_vault(my) or search(my)
+            or stock_up(my) or collect(my) or (scan_when_useful(my) if my.hasStation else None) or open_vault(my) or open_twin_door(my)
+            or search(my)
             or head_down(my))

@@ -477,7 +477,7 @@ function heard(myData, withinTicks = 200) {
         .sort((a, b) => Math.hypot(a.pos.x - at.x, a.pos.y - at.y) - Math.hypot(b.pos.x - at.x, b.pos.y - at.y));
 }
 /**
- * In an expedition team: what your teammates have said (new Say(text)) in the
+ * In a team: what your teammates have said (new Say(text)) in the
  * last withinTicks ticks, newest first. Each has name and robotID (who said it),
  * depth and pos (where it was), time, text and age. Empty when you have no team.
  */
@@ -487,7 +487,7 @@ function radio(myData, withinTicks = Infinity) {
 }
 // ---------------------------------------------------------------- teammates
 /**
- * In an expedition team: your teammates still going, on any level, those on
+ * In a team: your teammates still going, on any level, those on
  * yours first, nearest first. You see all of each one that it sees of itself:
  * name, robotID, depth, pos, stats, items, energy, maxEnergy, credits,
  * onStation, stationCharge, lastHit, flags (what it asked for)... and also distance (Infinity on another
@@ -518,7 +518,7 @@ function asTeammate(myData, mate) {
     return { ...view, shaft: null, station: null, shop: null, monsters: [], tileMap: myData.tileMap.map((col) => col.map(() => -1)) };
 }
 /**
- * What a robot needs: { heal, charge, attack, scout }, each 0 (nothing), 1 (when
+ * What a robot needs: { heal, charge, attack, scout, unlock }, each 0 (nothing), 1 (when
  * you can), 2 (soon) or 3 (now). It's the priority of the flag the robot raised,
  * or for heal and charge what its armor and energy show, if that's more:
  *   heal     armor at half or less, and no Repair Kit;
@@ -539,7 +539,7 @@ function needsOf(myData, mate = null, flagged = true) {
         if (view.energy < 0.6 * need && view.energy < 0.8 * view.maxEnergy)
             charge = view.energy < 0.3 * need ? 3 : 2;
     }
-    return { heal: Math.max(heal, raised('heal')), charge: Math.max(charge, raised('charge')), attack: raised('attack'), scout: raised('scout') };
+    return { heal: Math.max(heal, raised('heal')), charge: Math.max(charge, raised('charge')), attack: raised('attack'), scout: raised('scout'), unlock: raised('unlock') };
 }
 /**
  * Everything your teammates on this level need (only this kind, if you give
@@ -557,8 +557,8 @@ function triage(myData, kind = '', minPriority = 1) {
             const priority = mate.needs[k], flag = mate.flags[k];
             if (priority < Math.max(1, minPriority) || (kind && k != kind))
                 continue;
-            // Repairs and energy go to where the robot is now; attack and scout are about a place.
-            const pos = flag && (k == 'attack' || k == 'scout') ? flag.pos : mate.pos;
+            // Repairs and energy go to where the robot is now; the others are about a place.
+            const pos = flag && k != 'heal' && k != 'charge' ? flag.pos : mate.pos;
             list.push({ kind: k, priority, pos, mate, name: mate.name, robotID: mate.robotID, distance: Math.hypot(pos.x - at.x, pos.y - at.y),
                 flagged: !!flag, age: flag ? flag.time - myData.gameTime : 0, monsterID: flag ? flag.monsterID : -1 });
         }
@@ -566,7 +566,7 @@ function triage(myData, kind = '', minPriority = 1) {
     return list.sort((a, b) => b.priority - a.priority || a.distance - b.distance);
 }
 // ------------------------------------------------------- calls to the team
-// In an expedition team, a robot asks for help with one of these calls, and
+// In a team, a robot asks for help with one of these calls, and
 // every robot understands them, whoever wrote it. A call raises a flag on your
 // robot, which your teammates see (triage, or mate.flags). Each call returns an
 // action to take now, or null if there's no team to call, nothing to ask for,
@@ -582,6 +582,8 @@ function charge(pos, priority = 2) { return callTeam('charge', pos, priority); }
 function attack(pos, priority = 2) { return callTeam('attack', pos, priority); }
 /** Tells the team you're finding the way on this level, so the others can wait for your map. */
 function scout(pos, priority = 2) { return callTeam('scout', pos, priority); }
+/** Calls a teammate to the Twin Door at pos: it opens once two robots stand next to it. */
+function unlock(pos, priority = 1) { return callTeam('unlock', pos, priority); }
 /** Makes one of the calls above: null with no team, nothing to ask for, or when your own call for the same thing stands already. */
 function callTeam(kind, pos, priority = 2) {
     checkArg(isPos(pos), kind, 'a position {x, y}', pos);
@@ -591,6 +593,8 @@ function callTeam(kind, pos, priority = 2) {
     // Nothing to ask for: armor whole, or the battery at 80% or more (the call would end at once).
     const { armor, maxArmor } = me(now).stats;
     if (kind == 'heal' && armor >= maxArmor || kind == 'charge' && now.energy >= 0.8 * now.maxEnergy)
+        return null;
+    if (kind == 'unlock' && !twinDoors(now).some(d => samePlace(d, pos)))
         return null;
     const mine = me(now).flags[kind];
     const same = mine && mine.priority >= priority && (kind == 'scout' || Math.hypot(mine.pos.x - pos.x, mine.pos.y - pos.y) <= 3);
@@ -632,6 +636,7 @@ function askForHelp(myData, patience = 400) {
  *   heal, charge   brings a Repair Kit or Battery Cell it can spare, and uses it on them;
  *   attack         comes and shoots, with a weapon and a fight the team would win
  *                  (with priority 3, any fight); at a place to gather, calls attack too: "I'm in";
+ *   unlock         comes to the Twin Door, if it can afford to (openTwinDoor);
  *   scout          waits while the Scout finds the way on.
  * Null when there's nothing it can do. minPriority: 2 or 3 leaves out what's less urgent.
  */
@@ -677,6 +682,11 @@ function helpTeam(myData, minPriority = 1) {
                 return new Attack(new Vector(monster.pos.x, monster.pos.y));
             if (canAfford(myData, monster.pos, 0, 1, 0))
                 return goTo(myData, monster.pos, `to ${c.name}`);
+        }
+        if (c.kind == 'unlock') {
+            const step = openTwinDoor(myData);
+            if (step)
+                return step;
         }
         if (c.kind == 'scout') {
             const way = myData.nextStation == myData.depth ? myData.station : myData.shaft;
@@ -992,6 +1002,46 @@ function openVault(myData) {
     }
     return null;
 }
+/** The Twin Doors on your map that are still shut. */
+function twinDoors(myData) {
+    const out = [];
+    const twin = myData.tiles.findIndex((t) => t.name == 'Twin Door');
+    for (let x = 0; x < myData.mapSize.x; x++)
+        for (let y = 0; y < myData.mapSize.y; y++)
+            if (myData.tileMap[x][y] == twin)
+                out.push(new Vector(x, y));
+    return out;
+}
+/**
+ * In a team: opens a Twin Door on your map, which takes two robots
+ * standing next to it. Calls unlock ("I'm in"), goes there and waits for a
+ * teammate. Null when there's no such door, no teammate on this level, or it
+ * can't afford the walk (margin as in canAfford); when nobody has answered 200 ticks after the call; and
+ * after patience ticks in any case.
+ */
+function openTwinDoor(myData, margin = 1.3, patience = 800) {
+    if (!myData.team)
+        return null;
+    const mates = teammates(myData).filter((m) => m.distance < Infinity);
+    if (!mates.length)
+        return null;
+    for (const door of twinDoors(myData)) {
+        const flagOf = (r) => (r.flags.unlock && samePlace(r.flags.unlock.pos, door) ? r.flags.unlock : null);
+        const mine = flagOf(me(myData)), others = mates.map(flagOf).filter((f) => f);
+        const age = Math.max(0, ...[mine, ...others].filter(f => f).map(f => f.time - myData.gameTime));
+        if (age >= patience || (mine && !others.length && age >= 200))
+            continue;
+        const there = here(myData).getDistanceTo(door) <= 1.5;
+        const beside = there ? here(myData) : nearestTile(myData, (x, y) => Math.max(Math.abs(x - door.x), Math.abs(y - door.y)) == 1 && canWalk(myData, x, y));
+        if (!beside || (!there && !canAfford(myData, beside, 0, margin)))
+            continue;
+        const call = mine ? null : unlock(door);
+        if (call)
+            return call;
+        return there ? new Wait(20) : goTo(myData, beside, 'Twin Door');
+    }
+    return null;
+}
 // ------------------------------------------------------------------- shops
 // The first Shop is on Depth 9; then one level in each stretch of five has one. Once
 // you've seen it, myData.shop is where it is and myData.stock its price
@@ -1081,6 +1131,6 @@ function visitShop(myData, keep = [], wants = ['Repair Kit', 'Battery Cell'], up
 const HELPERS = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
-    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, radio, teammates, asTeammate, needsOf, triage, heal, charge, attack, scout, callTeam, askForHelp, helpTeam, attackTogether, show,
+    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, radio, teammates, asTeammate, needsOf, triage, heal, charge, attack, scout, unlock, callTeam, askForHelp, helpTeam, attackTogether, show,
     goTo, lookAround, defend, flee, fetchGear, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
-    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, forSale, sellLoot, shopPick, visitShop];
+    trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, twinDoors, openTwinDoor, onShop, sellPrice, offer, forSale, sellLoot, shopPick, visitShop];

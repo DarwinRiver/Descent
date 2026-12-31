@@ -88,6 +88,18 @@ function robotVariant(name: string): number {
 }
 
 /** Draws a known tile from the sprite sheet; false if the sheet isn't ready. */
+/** A Twin Door: two blue leaves, each with a light, for the two robots it needs. */
+function twinDoor(g: CanvasRenderingContext2D, X: number, Y: number, across: boolean, seen: boolean) {
+    const px = TILE_PX, half = px / 2;
+    for (const k of [0, 1]) {
+        const [x, y, w, h] = across ? [X + half - 3, Y + 1 + k * half, 6, half - 2] : [X + 1 + k * half, Y + half - 3, half - 2, 6];
+        g.fillStyle = seen ? '#3f8fd9' : '#2c5f8f';
+        g.fillRect(x, y, w, h);
+        g.fillStyle = '#ffd34d';
+        g.fillRect(x + w / 2 - 1, y + h / 2 - 1, 2, 2);
+    }
+}
+
 function drawTileSprite(g: CanvasRenderingContext2D, e: Expedition, x: number, y: number, tile: number, seen: boolean): boolean {
     if (!spritesReady) return false;
     const X = x * TILE_PX, Y = y * TILE_PX, band = bandOf(e.depth) - 1, v = variantOf(x, y, e.depth);
@@ -96,7 +108,8 @@ function drawTileSprite(g: CanvasRenderingContext2D, e: Expedition, x: number, y
     if (tile === WALL) sprite(g, `wall-${band}-${v}`, X, Y);
     else {
         sprite(g, `floor-${band}-${v}`, X, Y);
-        if (tile === LOCKED) sprite(g, `locked-${across() ? 'across' : 'along'}`, X, Y);
+        if (tile === TWIN) twinDoor(g, X, Y, across(), true);   // (dimmed below when it's only remembered)
+        else if (tile === LOCKED) sprite(g, `locked-${across() ? 'across' : 'along'}`, X, Y);
         else if (tile === DOOR) sprite(g, `door-${band >= 2 ? 1 : 0}-${across() ? 'across' : 'along'}`, X, Y);
         else if (tile === LANDING) sprite(g, `landing-${two}`, X, Y);
         else if (tile === SHAFT) sprite(g, `shaft-${two}`, X, Y);
@@ -154,7 +167,8 @@ function drawLevel(canvas: HTMLCanvasElement, e: Expedition, colour: string, sho
         if (drawTileSprite(g, e, x, y, tile, seen)) continue;
         g.fillStyle = seen ? '#2a3039' : '#171b21';
         g.fillRect(X, Y, px, px);
-        if (tile === LOCKED) {
+        if (tile === TWIN) twinDoor(g, X, Y, knownWalkable(e, x - 1, y) || knownWalkable(e, x + 1, y), seen);
+        else if (tile === LOCKED) {
             // A Locked Door: a red bar with a keyhole.
             g.fillStyle = '#c0392b';
             const across = knownWalkable(e, x - 1, y) || knownWalkable(e, x + 1, y);

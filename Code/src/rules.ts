@@ -80,6 +80,7 @@ const DescentRules = {
     shockDamage: 10, alarmNoise: 20, pitDamage: 10, snareTicks: 100,
     trapStepCost: 30,           // findPath counts a step onto a known trap as this many steps
     vaultFrom: 29, vaultChance: 0.5,
+    twinFrom: 6, twinChance: 0.5, twinItems: 3, twinItemsEvery: 10,   // expedition teams: treasure behind a Twin Door
     shrineFrom: 25, shrineChance: 0.35,
     turretRoomFrom: 33, turretRoomChance: 0.3,
     // Shops

@@ -9,7 +9,7 @@
 // @colour sky
 // @traits Teamwork
 //
-// The team (tick Expedition team, and load all four):
+// The team (load all four and launch):
 //   Scout     goes first and finds the way; the others wait for it.
 //   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 //   Hauler    carries loot to the Stations, and keeps away from Wardens.
@@ -20,6 +20,7 @@
 //   scout(pos)             I'm finding the way here: wait for my map
 //   attack(pos, priority)  come and attack with me
 //   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
+//   unlock(pos)            come to the Twin Door with me: it takes two
 //
 // It is Lesson 5, plus the calls. On its own it plays as Lesson 5 does.
 //

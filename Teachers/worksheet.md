@@ -4,9 +4,9 @@ Name: ______________________   Robot (`@name`): ______________________   Date: _
 
 Dungeons (the names you type in the **Dungeon** box; keep them the same all the way through): ____________   ____________   ____________
 
-Use one row per change, and change one thing at a time. Before you change anything, press **Save card**. After the change, **Load card** that card into a second slot and **Launch** both in each of your dungeons: the old and new versions go down identical copies of the dungeon side by side. Write the new version's results, and how many dungeons it did better or worse in. In row 0, write the robot as it was.
+Use one row per change, and change one thing at a time. Keep one robot in the workshop. Before you change anything, press **Save card** and **Launch** it in each of your dungeons. After the change, launch it again in each: the results list both versions under **Runs in this dungeon**. Write the new version's results, and how many dungeons it did better or worse in. In row 0, write the robot as it was.
 
-To tell the two robots apart in the results, change `@version` (or `@name`) at the top of the edited copy, for example `@version 1.1`.
+To tell the two versions apart in the results, change `@version` (or `@name`) at the top of the edited copy, for example `@version 1.1`.
 
 If the edited robot has a mistake that stops it running (a syntax error), **Launch** stays in the workshop for a few seconds, then shows a red message under the broken robot and under **Launch**, with the cursor at the end of the line to fix. Fix it and press **Launch** again.
 

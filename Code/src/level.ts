@@ -21,8 +21,9 @@ const TILES: TileType[] = [
     { name: 'Water', key: '~', transparent: true, stepCost: 2 },
     { name: 'Vent', key: '^', transparent: true, stepCost: 1 },
     { name: 'Charging Pad', key: '=', transparent: true, stepCost: 1 },
+    { name: 'Twin Door', key: '&', transparent: false, stepCost: 1 },
 ];
-const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6, SHOP = 7, WATER = 8, VENT = 9, PAD = 10;
+const FLOOR = 0, WALL = 1, DOOR = 2, LANDING = 3, SHAFT = 4, STATION = 5, LOCKED = 6, SHOP = 7, WATER = 8, VENT = 9, PAD = 10, TWIN = 11;
 
 /** The depth bands: 1 Upper Workings (1-5), 2 Flooded Vaults (6-10), 3 The Foundry (11-15), 4 Data Crypts (16-20), 5 The Deep (21+). */
 const BANDS = ['', 'Upper Workings', 'Flooded Vaults', 'The Foundry', 'Data Crypts', 'The Deep'];
@@ -106,7 +107,7 @@ const TRAP_KINDS = [
 ];
 
 interface Trap { x: number, y: number, kind: string, sprung: boolean }
-interface SpecialRoom { kind: 'vault' | 'shrine' | 'turret' | 'nest' | 'lair', x1: number, y1: number, x2: number, y2: number }
+interface SpecialRoom { kind: 'vault' | 'shrine' | 'turret' | 'nest' | 'lair' | 'twin', x1: number, y1: number, x2: number, y2: number }
 const WALKABLE = ['Floor', 'Door', 'Landing', 'Shaft', 'Station', 'Shop', 'Water', 'Vent', 'Charging Pad'];
 
 class Level {
@@ -133,6 +134,8 @@ class Level {
     wardens: string[] = [];         // the Wardens guarding the Drop Shaft (Station levels)
     lair: Vector[] = [];            // the tiles around the Drop Shaft a Warden guards
     pedestals: Vector[] = [];       // where the Archivist moves between
+    twinDoor: Vector | null = null; // the door two robots open together (expedition teams only)
+    private dug: any[] = [];        // every room, as it was dug
     landingRoom: { left: number, right: number, top: number, bottom: number } | null = null;
     cache: { pos: Vector, item: Item }[] = [];   // the supply cache (Depth 5 and Depth 15)
 
@@ -187,6 +190,7 @@ class Level {
         const digger = new Digger(n, n, { dugPercentage: 0.32, roomWidth: [3, 8], roomHeight: [3, 6] });
         digger.create((x: number, y: number, wall: number) => { sketch[x][y] = wall ? '#' : '.'; });
         const rooms = digger.getRooms();
+        this.dug = rooms;
         for (const room of rooms) room.getDoors((x: number, y: number) => { sketch[x][y] = '+'; });
 
         this.tiles = sketch.map(col => col.map(key => TILES.findIndex(t => t.key === key)));
@@ -451,6 +455,55 @@ class Level {
             const item = makeItem(name, 0);
             this.items[p.x][p.y].unshift(item);
             this.cache.push({ pos: p, item });
+        }
+    }
+
+    /**
+     * For an expedition team: a treasure room behind a Twin Door, which opens
+     * when two robots stand next to it. Added to the finished level with its own
+     * random numbers, so the level is otherwise as it is for everyone else, and
+     * only to a room nothing else depends on: the way down never needs it.
+     */
+    addTwinVault() {
+        const r = DescentRules;
+        const random = mulberry32((this.seed ^ 0x2f6e2b1) >>> 0);
+        if (this.depth < r.twinFrom || random() >= r.twinChance) return;
+        const n = this.size;
+        const inside = (room: any, p: { x: number, y: number }) => p.x >= room.getLeft() && p.x <= room.getRight() && p.y >= room.getTop() && p.y <= room.getBottom();
+        const keep = [this.landing, this.shaft, this.station, this.shop, ...this.lair, ...this.guards, ...this.nests, ...this.pedestals, ...this.traps].filter(p => p) as { x: number, y: number }[];
+        const before = this.distancesFrom(this.landing);
+        const rooms = this.dug.filter(room => !keep.some(p => inside(room, p)));
+        while (rooms.length) {
+            const room = rooms.splice(Math.floor(random() * rooms.length), 1)[0];
+            const doors: Vector[] = [];
+            room.getDoors((x: number, y: number) => { doors.push(new Vector(x, y)); });
+            if (doors.length !== 1 || this.tiles[doors[0].x][doors[0].y] !== DOOR || !Number.isFinite(before[doors[0].x][doors[0].y])) continue;
+            const spots: Vector[] = [];
+            let keycard = false;
+            for (let x = room.getLeft(); x <= room.getRight(); x++) for (let y = room.getTop(); y <= room.getBottom(); y++) {
+                if (this.tiles[x][y] === FLOOR && !this.items[x][y].length) spots.push(new Vector(x, y));
+                if (this.items[x][y].some(i => i.name === 'Keycard')) keycard = true;
+            }
+            if (keycard || spots.length < 6) continue;
+            const door = doors[0];
+            this.tiles[door.x][door.y] = TWIN;
+            // It must close off that room, and nothing but that room.
+            const after = this.distancesFrom(this.landing);
+            let only = true;
+            for (let x = 0; x < n && only; x++) for (let y = 0; y < n && only; y++) {
+                if (!Number.isFinite(before[x][y]) || (x === door.x && y === door.y)) continue;
+                only = Number.isFinite(after[x][y]) !== inside(room, { x, y });
+            }
+            if (!only) { this.tiles[door.x][door.y] = DOOR; continue; }
+            this.twinDoor = door;
+            this.rooms.push({ kind: 'twin', x1: room.getLeft(), y1: room.getTop(), x2: room.getRight(), y2: room.getBottom() });
+            const count = r.twinItems + Math.floor(this.depth / r.twinItemsEvery);
+            for (let i = 0; i < count && spots.length; i++) {
+                const spot = spots.splice(Math.floor(random() * spots.length), 1)[0];
+                const a = randomTreasure(this.depth, random), b = randomTreasure(this.depth, random);
+                this.items[spot.x][spot.y].push(a.stats.worth >= b.stats.worth ? a : b);
+            }
+            return;
         }
     }
 

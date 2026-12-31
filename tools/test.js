@@ -1047,7 +1047,7 @@ async function check(name, fn) {
     });
 
     await check('the sample team works through the calls: the Scout scouts, two attack together, the Hauler waits', async () => {
-        const list = await runShared(game, ['scout', 'fighter', 'hauler'].map(n => sample(`team/${n}.js`)), 'fresh-3', ['Scout', 'Fighter', 'Hauler'], { team: true });
+        const list = await runShared(game, ['scout', 'fighter', 'hauler'].map(n => sample(`team/${n}.js`)), 'fresh-5', ['Scout', 'Fighter', 'Hauler'], { team: true });
         const [scout, fighter, hauler] = list;
         for (const e of list) assert.strictEqual(e.errors, 0, `${e.name}: ${e.firstError}`);
         assert.ok(scout.log.some(l => /^Calls the team: scout/.test(l.text)));
@@ -1055,6 +1055,89 @@ async function check(name, fn) {
         assert.ok(!list.some(e => e.log.some(l => /^Says/.test(l.text))), 'no private words');
         assert.ok(list.some(e => e.log.some(l => /^Uses a (Battery Cell|Repair Kit) on (Scout|Fighter|Hauler)/.test(l.text))), 'nobody helped a teammate');
         assert.ok(hauler.deepest > 20, 'the team got past the first Warden');
+    });
+
+    // Two robots at the Landing of a level with a Twin Door, which the team's map shows.
+    const twinTeam = (codeA, codeB) => {
+        for (let depth = 6; ; depth++) {
+            const w = new (game.get('World'))('twin-team', { team: true });
+            const robots = [codeA, codeB].map((code, i) => new Expedition('AB'[i], 'twin-team', localBot(game, `function run(myData) { ${code} }`, i), { dungeon: w }));
+            if (!w.floor(depth).level.twinDoor) continue;
+            const L = w.floor(depth).level;
+            w.floor(depth).monsters.length = 0; L.traps = [];
+            for (const r of robots) {
+                const cell = game.get('makeItem')('Capacitor', 5);
+                cell.isEquipped = true;
+                r.items.push(cell);
+                r.enterLevel(depth);
+                r.energy = r.stats().maxEnergy;
+            }
+            for (let x = 0; x < L.size; x++) for (let y = 0; y < L.size; y++) robots[0].tileMap[x][y] = L.tiles[x][y];
+            return { w, robots };
+        }
+    };
+
+    await check('Twin Doors: only in team dungeons, closing off one treasure room and nothing else', () => {
+        const Level = game.get('Level'), hashSeed = game.get('hashSeed'), R = game.get('DescentRules'), World = game.get('World');
+        const TWIN = game.get('TWIN');
+        let doors = 0, levels = 0;
+        for (const seedText of ['twin-a', 'twin-b', 'twin-c']) for (let d = 1; d <= 34; d++) {
+            const plain = new Level(hashSeed(seedText), d), L = new Level(hashSeed(seedText), d);
+            assert.ok(!plain.twinDoor && !plain.tiles.flat().includes(TWIN), 'none without a team');
+            L.addTwinVault();
+            if (d >= R.twinFrom) levels++;
+            if (!L.twinDoor) { assert.strictEqual(L.toText(), plain.toText()); continue; }
+            doors++;
+            assert.ok(d >= R.twinFrom);
+            const room = L.rooms.find(r => r.kind === 'twin'), was = plain.distancesFrom(plain.landing), now = L.distancesFrom(L.landing);
+            let worth = 0;
+            for (let x = 0; x < L.size; x++) for (let y = 0; y < L.size; y++) {
+                const inRoom = x >= room.x1 && x <= room.x2 && y >= room.y1 && y <= room.y2, isDoor = x === L.twinDoor.x && y === L.twinDoor.y;
+                if (inRoom) worth += L.items[x][y].reduce((sum, i) => sum + i.stats.worth, 0);
+                if (inRoom || isDoor) assert.ok(!Number.isFinite(now[x][y]), `${seedText} ${d}: not closed off`);
+                else {
+                    assert.strictEqual(Number.isFinite(now[x][y]), Number.isFinite(was[x][y]), `${seedText} ${d}: (${x}, ${y}) cut off`);
+                    assert.strictEqual(L.items[x][y].length, plain.items[x][y].length);
+                }
+            }
+            assert.ok(worth > 0);
+        }
+        assert.ok(doors > levels * 0.25 && doors < levels * 0.6, `${doors} doors on ${levels} levels`);
+        const w = new World('twin-a', { team: true });
+        new Expedition('Alone', 'twin-a', localBot(game, 'function run(){ return new Wait(5); }', 0), { dungeon: w });
+        for (let d = 6; d < 20; d++) assert.ok(!w.floor(d).level.twinDoor, 'a team of one has none');
+    });
+
+    await check('a Twin Door opens for two robots: one calls unlock, helpTeam answers, and the team sees the treasure', async () => {
+        const { w, robots: [a, b] } = twinTeam('return openTwinDoor(myData) || new Wait(5);', 'return helpTeam(myData) || new Wait(5);');
+        const L = a.level, door = L.twinDoor, TWIN = game.get('TWIN'), DOOR = game.get('DOOR'), room = L.rooms.find(r => r.kind === 'twin');
+        let called = false;
+        for (let i = 0; i < 400 && L.tiles[door.x][door.y] === TWIN; i++) {
+            await w.step();
+            called = called || !!a.flags().unlock;
+            if (L.tiles[door.x][door.y] === TWIN) assert.ok([a, b].filter(r => r.pos.getDistanceTo(door) <= 1.5).length < 2);
+        }
+        assert.ok(called && L.tiles[door.x][door.y] === DOOR, 'open');
+        assert.deepStrictEqual([a.twinDoors, b.twinDoors], [1, 1]);
+        assert.ok(!a.flags().unlock && !b.flags().unlock, 'the calls are answered');
+        const seen = [];
+        for (let x = room.x1; x <= room.x2; x++) for (let y = room.y1; y <= room.y2; y++) seen.push(...(b.itemMap[x][y] || []));
+        assert.ok(seen.length >= 3, 'both see what is inside');
+    });
+
+    await check('a Twin Door stays shut for one robot, which gives up when nobody answers, and does not ask again', async () => {
+        const { w, robots: [a, b] } = twinTeam("return openTwinDoor(myData) || new Say('gave up');", 'return new Wait(5);');
+        for (let i = 0; i < 900 && !b.messages.length; i++) await w.step();
+        assert.ok(b.messages.some(m => m.text === 'gave up'));
+        assert.strictEqual(a.level.tiles[a.level.twinDoor.x][a.level.twinDoor.y], game.get('TWIN'));
+        w.now += 3000; for (const r of w.robots) { r.robotReady += 3000; r.time = w.now; }      // long after a usual call would have ended
+        assert.ok(a.flags().unlock, 'the call stands');
+        const n = b.messages.length;
+        for (let i = 0; i < 6; i++) await w.step();
+        assert.ok(b.messages.length > n, 'and it carries on without waiting');
+        // With no teammate on the level, it doesn't stop at all.
+        b.enterLevel(b.depth + 1);
+        assert.strictEqual(await ask(a, 'openTwinDoor(myData)'), null);
     });
 
     await check('the Scout waits at the shaft for a cell when it is short, and only if a teammate has one', async () => {

@@ -9,7 +9,7 @@
 // @colour green
 // @traits Teamwork
 //
-// The team (tick Expedition team, and load all four):
+// The team (load all four and launch):
 //   Scout     goes first and finds the way; the others wait for it.
 //   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 //   Hauler    carries loot to the Stations, and keeps away from Wardens.
@@ -175,6 +175,6 @@ function run(myData) {
         || useWhenNeeded(myData, { margin: 1 })     // its own cells: only when it must
         || stayAlive(myData) || recharge(myData)
         || waitForClear(myData) || askForHelp(myData) || helpTeam(myData)
-        || stockUp(myData) || collect(myData) || (myData.hasStation ? scanWhenUseful(myData) : null) || openVault(myData) || search(myData)
+        || stockUp(myData) || collect(myData) || (myData.hasStation ? scanWhenUseful(myData) : null) || openVault(myData) || openTwinDoor(myData) || search(myData)
         || headDown(myData);
 }
