@@ -505,6 +505,14 @@ class Expedition {
         return p && this.tileMap[p.x][p.y] >= 0 ? { x: p.x, y: p.y } : null;
     }
     // ------------------------------------------------------- what it knows
+    /** The robot's requests to its team still standing, by kind: { pos, priority, time, monsterID } or null. */
+    flags() {
+        const mine = this.dungeon.team ? this.dungeon.openCalls().filter(c => c.robotID === this.index) : [];
+        return Object.fromEntries(CALL_KINDS.map(kind => {
+            const c = mine.find(m => m.kind === kind);
+            return [kind, c ? { pos: { ...c.pos }, priority: c.priority, time: c.time, monsterID: c.monsterID } : null];
+        }));
+    }
     /** What a robot knows of itself (robots[myID] in its myData). */
     selfInfo() {
         const base = new Stats();
@@ -525,6 +533,7 @@ class Expedition {
             lastScan: this.gameTime,
             lastAction: this.lastAction,
             lastHit: this.lastHit,
+            flags: this.flags(), // what it's asking its team for
             deathTime: -1,
         };
     }
@@ -571,7 +580,6 @@ class Expedition {
             shared: this.dungeon.shared,
             team: this.dungeon.team, // the robots share one map, radio and score
             teammates: mates, // the rest of the team, on any level: stats, items, energy, depth, pos...
-            calls: this.dungeon.team ? this.dungeon.openCalls() : [], // the team's calls for help still standing, its own too
             messages: this.messages, // what teammates have said, oldest first
             tiles: TILES,
             tileMap: this.tileMap,
@@ -1205,13 +1213,16 @@ class Expedition {
             this.addFeed(text, 'call');
         this.robotReady = this.time + 1;
     }
-    /** The teammate a Repair Kit or Battery Cell used on this tile is for: one that called for it first, else any other robot there. */
+    /** The teammate a Repair Kit or Battery Cell used on this tile is for: of several there, the one worst off. */
     teammateAt(target, kind) {
         if (!this.dungeon.team || !target)
             return null;
-        const there = this.others().filter(r => r.pos.isEqualTo(target));
-        const calling = this.dungeon.openCalls().filter(c => c.kind === kind).map(c => c.robotID);
-        return there.find(r => calling.includes(r.index)) || there[0] || null;
+        const left = (r) => {
+            const stats = r.stats();
+            return kind === 'charge' ? r.energy / stats.maxEnergy : stats.maxArmor > 0 ? stats.armor / stats.maxArmor : 1;
+        };
+        const there = this.others().filter(r => !r.ended && r.pos.isEqualTo(target));
+        return there.sort((a, b) => left(a) - left(b))[0] || null;
     }
     // -------------------------------------------------------------- devices
     /**

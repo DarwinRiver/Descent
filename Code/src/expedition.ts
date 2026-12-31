@@ -48,7 +48,8 @@ interface Chart { tileMap: number[][], itemMap: Item[][][], scanTime: number[][]
 
 /**
  * A robot's call to its team (heal, charge, attack or scout in helpers.ts), as
- * myData.calls lists it. It stands until it's answered (see World.openCalls).
+ * the game keeps it. Programs see it as a flag on the robot that called (see
+ * Expedition.flags). It stands until it's answered (see World.openCalls).
  */
 interface TeamCall {
     kind: string;                      // one of CALL_KINDS
@@ -544,6 +545,15 @@ class Expedition {
 
     // ------------------------------------------------------- what it knows
 
+    /** The robot's requests to its team still standing, by kind: { pos, priority, time, monsterID } or null. */
+    flags(): any {
+        const mine = this.dungeon.team ? this.dungeon.openCalls().filter(c => c.robotID === this.index) : [];
+        return Object.fromEntries(CALL_KINDS.map(kind => {
+            const c = mine.find(m => m.kind === kind);
+            return [kind, c ? { pos: { ...c.pos }, priority: c.priority, time: c.time, monsterID: c.monsterID } : null];
+        }));
+    }
+
     /** What a robot knows of itself (robots[myID] in its myData). */
     selfInfo() {
         const base = new Stats();
@@ -561,6 +571,7 @@ class Expedition {
             lastScan: this.gameTime,
             lastAction: this.lastAction,
             lastHit: this.lastHit,
+            flags: this.flags(),        // what it's asking its team for
             deathTime: -1,
         };
     }
@@ -607,7 +618,6 @@ class Expedition {
             shared: this.dungeon.shared,
             team: this.dungeon.team,                // the robots share one map, radio and score
             teammates: mates,                       // the rest of the team, on any level: stats, items, energy, depth, pos...
-            calls: this.dungeon.team ? this.dungeon.openCalls() : [],   // the team's calls for help still standing, its own too
             messages: this.messages,                // what teammates have said, oldest first
             tiles: TILES,
             tileMap: this.tileMap,
@@ -1143,12 +1153,15 @@ class Expedition {
         this.robotReady = this.time + 1;
     }
 
-    /** The teammate a Repair Kit or Battery Cell used on this tile is for: one that called for it first, else any other robot there. */
+    /** The teammate a Repair Kit or Battery Cell used on this tile is for: of several there, the one worst off. */
     teammateAt(target: Vector | null, kind: string): Expedition | null {
         if (!this.dungeon.team || !target) return null;
-        const there = this.others().filter(r => r.pos.isEqualTo(target));
-        const calling = this.dungeon.openCalls().filter(c => c.kind === kind).map(c => c.robotID);
-        return there.find(r => calling.includes(r.index)) || there[0] || null;
+        const left = (r: Expedition) => {
+            const stats = r.stats();
+            return kind === 'charge' ? r.energy / stats.maxEnergy : stats.maxArmor > 0 ? stats.armor / stats.maxArmor : 1;
+        };
+        const there = this.others().filter(r => !r.ended && r.pos.isEqualTo(target));
+        return there.sort((a, b) => left(a) - left(b))[0] || null;
     }
 
     // -------------------------------------------------------------- devices

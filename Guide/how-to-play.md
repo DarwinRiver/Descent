@@ -72,7 +72,7 @@ The robots work together and get one score:
 
 - **One map.** What one robot sees, the whole team knows: tiles, loot, traps and monsters, even on a level the others haven't reached yet. A monster is shown where a robot last saw it.
 - **They know each other.** A robot sees everything about its teammates that they see about themselves, on any level: position, energy, armor, items and so on. See below.
-- **Calls.** Robots ask each other for help with calls every robot understands: `heal`, `charge`, `attack` and `scout`. See below.
+- **Calls.** Robots ask each other for help with calls every robot understands: `heal`, `charge`, `attack` and `scout`. A call raises a flag on the robot, for its teammates to see. See below.
 - **Radio.** For anything else, `Say` sends a message to every teammate, on any level. It takes one tick and no energy. Messages arrive in `my.messages`, and `radio(my)` lists them, newest first, with who said it (`name`), where it was (`depth`, `pos`) and what it said (`text`).
 - **One score** = everything the team banked + 10 × depth² for the deepest robot + 2,000 for each Warden any robot got past. Depth and Wardens count once, however many robots get there, so it pays to send some robots deep while others collect and bank loot.
 - **Handing things over.** One robot can `Drop` an item for another to `Take`.
@@ -80,7 +80,7 @@ The robots work together and get one score:
 Each robot still has its own battery, Station charge and supply-cache items. A team run doesn't change the records on the robots' cards.
 
 #### Seeing what teammates need
-`teammates(my)` lists the rest of the team, those on your level first. Each one has the same fields as your own robot (`stats`, `items`, `energy`...), plus `depth`, `maxEnergy`, `credits`, `onStation`, `distance` and `needs`:
+`teammates(my)` lists the rest of the team, those on your level first. Each one has the same fields as your own robot (`stats`, `items`, `energy`...), plus `depth`, `maxEnergy`, `credits`, `onStation`, `distance`, `needs` and `flags`:
 
 ```python
 from descent import *
@@ -92,11 +92,12 @@ def run(my):
     return use_when_needed(my) or defend(my) or recharge(my) or head_down(my)
 ```
 
-- `needs.heal` and `needs.charge` are 0 (fine), 2 (soon) or 3 (now). They count only what the robot can't fix itself: one with its own Battery Cell doesn't need yours.
+- `needs` has `heal`, `charge`, `attack` and `scout`, each 0 (nothing), 1 (when you can), 2 (soon) or 3 (now). It covers what the robot asked for (its `flags`, below), and the repairs and energy you can see it needs even if it didn't ask. A robot with its own Battery Cell doesn't show as needing yours.
+- `triage(my)` puts all of it in one list, for every teammate on your level: the most urgent first, then the nearest. Each entry has `kind`, `priority`, `pos`, `mate`, `name`, `distance` and `flagged` (whether it asked). `triage(my, 'charge')` lists one kind.
 - `as_teammate(my, mate)` gives you the teammate's own `my`, so any helper works for it: `energy_to_station(as_teammate(my, mate))` is how much energy it needs. On another level you don't get its map, so distances there are estimates.
 
 #### Calls every robot understands
-Robots ask each other for help with four calls. They're built in, so robots written by people who have never met can work together:
+Robots ask each other for help with four calls. A call raises a flag on your robot, with the place and how urgent it is. The calls are built in, so robots written by people who have never met can work together:
 
 | Call | What it tells the team |
 |---|---|
@@ -105,12 +106,12 @@ Robots ask each other for help with four calls. They're built in, so robots writ
 | `attack(pos, priority)` | come and attack the monster at `pos` with me (with no monster there: gather at `pos` for an attack) |
 | `scout(pos, priority)` | I'm finding the way on this level: wait for my map |
 
-`priority` is 1 (when you can), 2 (soon, the default) or 3 (now). A call takes one tick and no energy, like `Say`. It stands until it's answered, the robot leaves the level, or 1,500 ticks pass. Each call returns `None` when the same call already stands or there's nothing to ask for, so you can chain them with `or`.
+`priority` is 1 (when you can), 2 (soon, the default) or 3 (now). A call takes one tick and no energy, like `Say`. The flag stays up until it's answered, the robot leaves the level, or 1,500 ticks pass. Each call returns `None` when the same flag is already up or there's nothing to ask for, so you can chain them with `or`.
 
 Two helpers do the usual asking and answering:
 
 - `ask_for_help(my)` calls `heal` when your armor is at half or less, and `charge` when your energy is well short of the next Station.
-- `help_team(my)` helps teammates on your level, the most urgent first. It answers their calls, and also sees for itself who needs repairs or energy, so even a robot that never calls gets help. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), or waits for a Scout's map.
+- `help_team(my)` works through `triage(my)`, so even a robot that never calls gets help. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), or waits for a Scout's map.
 
 Add both to any robot, just before it heads down, and it's a team player:
 
@@ -122,7 +123,7 @@ def run(my):
             or ask_for_help(my) or help_team(my) or head_down(my))
 ```
 
-To answer calls in your own way, `calls(my)` lists them: each has `kind`, `pos`, `priority`, `name` (who called), `age` and `distance`. To help by hand, stand next to a teammate and use a Repair Kit or Battery Cell on it: `Use('Battery Cell', mate.pos)`. On a Warden's Station, `attack_together(my)` calls `attack` and waits for a teammate to join.
+To help in your own way, start from `triage(my)`. To give supplies by hand, stand next to a teammate and use a Repair Kit or Battery Cell on it: `Use('Battery Cell', mate.pos)`. On a Warden's Station, `attack_together(my)` calls `attack` and waits for a teammate to join.
 
 ### After the launch
 When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
@@ -180,7 +181,7 @@ The samples are commented, with things to try:
 - **Brawler**: fights every monster it would beat, Wardens included.
 
 ### A sample team
-Load **Scout**, **Fighter** and **Hauler** into three slots and tick **Expedition team**. They work together through the calls every robot understands:
+Load **Scout**, **Fighter**, **Hauler** and **Supplier** into the four slots and tick **Expedition team**. They work together through the calls every robot understands:
 
 | Call | Who makes it | What the others do |
 |---|---|---|
@@ -188,7 +189,9 @@ Load **Scout**, **Fighter** and **Hauler** into three slots and tick **Expeditio
 | `attack` | the Scout and the Fighter, charged up on a Warden's level | when both have called, attack the Warden together |
 | `heal`, `charge` | any of them, when it runs low | a teammate with a Repair Kit or Battery Cell to spare brings it |
 
-The unarmed Hauler stays by the Station until the shared map shows the Warden destroyed. Calls end when the robot that made them is lost, so the team survives losing its Scout. Swap any of the three for a robot of your own: with `ask_for_help` and `help_team` in it, it fits in.
+The **Supplier** doesn't wait to be asked. It picks up and buys Battery Cells, watches every teammate's energy, and brings a cell to whoever would run flat first.
+
+The unarmed Hauler and Supplier stay by the Station until the shared map shows the Warden destroyed. Calls end when the robot that made them is lost, so the team survives losing its Scout. Swap any of the four for a robot of your own: with `ask_for_help` and `help_team` in it, it fits in.
 
 ## Debugging your robot
 - **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** keeps you in the workshop and puts the cursor on its line.

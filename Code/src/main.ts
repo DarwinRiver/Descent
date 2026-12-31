@@ -26,6 +26,7 @@ const SAMPLES: SampleRobot[] = [
         { file: `Samples/team/scout.${ext}`, label: 'Scout (finds the way)', group: `team-${ext}` },
         { file: `Samples/team/fighter.${ext}`, label: 'Fighter (beats Wardens with the Scout)', group: `team-${ext}` },
         { file: `Samples/team/hauler.${ext}`, label: 'Hauler (collects loot)', group: `team-${ext}` },
+        { file: `Samples/team/supplier.${ext}`, label: 'Supplier (keeps the team charged)', group: `team-${ext}` },
     ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];

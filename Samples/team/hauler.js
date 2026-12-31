@@ -10,10 +10,11 @@
 // @colour gold
 // @traits Teamwork
 //
-// The team (tick Expedition team, and load all three):
+// The team (tick Expedition team, and load all four):
 //   Scout     goes first and finds the way; the others wait for it.
 //   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 //   Hauler    carries loot to the Stations, and keeps away from Wardens.
+//   Supplier  keeps the others charged, and hauls loot when they're fine.
 //
 // They work together through the calls every robot understands, so any other
 // robot that uses askForHelp and helpTeam can join them:

@@ -9,10 +9,11 @@
 # @colour red
 # @traits Teamwork
 #
-# The team (tick Expedition team, and load all three):
+# The team (tick Expedition team, and load all four):
 #   Scout     goes first and finds the way; the others wait for it.
 #   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 #   Hauler    carries loot to the Stations, and keeps away from Wardens.
+#   Supplier  keeps the others charged, and hauls loot when they're fine.
 #
 # They work together through the calls every robot understands, so any other
 # robot that uses ask_for_help and help_team can join them:
@@ -110,7 +111,7 @@ def beats(my, warden):
     """Would it beat this Warden, with time to spare? Every teammate that has
     called attack here is shooting it too, so the Warden falls that much sooner."""
     t = threat(my, warden)
-    shooters = 1 + len(calls(my, 'attack'))
+    shooters = 1 + len(triage(my, 'attack'))
     return t.myTicks / shooters * WIN_MARGIN < t.theirTicks
 
 

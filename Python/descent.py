@@ -56,7 +56,7 @@ __all__ = [
     # monsters and fighting
     'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard', 'radio',
     # teammates, and calls to the team
-    'teammates', 'as_teammate', 'needs_of', 'heal', 'charge', 'attack', 'scout', 'calls', 'ask_for_help', 'help_team', 'attack_together',
+    'teammates', 'as_teammate', 'needs_of', 'triage', 'heal', 'charge', 'attack', 'scout', 'ask_for_help', 'help_team', 'attack_together',
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
@@ -791,17 +791,28 @@ def as_teammate(my, mate):
 
 
 def needs_of(my, mate=None):
-    """What a robot is short of and can't fix itself: heal and charge, each 0 (fine), 2 (soon) or
-    3 (now), like a call's priority. Yours if you leave out mate."""
+    """What a robot needs: heal, charge, attack and scout, each 0 (nothing), 1 (when you can),
+    2 (soon) or 3 (now). It's the priority of the flag the robot raised, or for heal and charge what
+    its armor and energy show, if that's more. Yours if you leave out mate."""
     return _call('needs_of', js.needsOf, my, mate)
+
+
+def triage(my, kind='', min_priority=1):
+    """Everything your teammates on this level need (only this kind, if you give one), the most urgent
+    first, then the nearest: flags they raised and needs you can see for yourself, in one list. Each
+    has kind, priority, pos, mate, name, robotID, distance, flagged (True if they asked), age (ticks
+    since they did) and monsterID (attack)."""
+    return _call('triage', js.triage, my, kind, min_priority)
 
 
 # ---------------------------------------------------------------- calls to the team
 # In an expedition team, a robot asks for help with one of these calls, and
-# every robot understands them, whoever wrote it. Each returns an action, or
-# None if there's no team to call, nothing to ask for, or the same call stands
-# already, so they chain with `or`. priority: 1 when you can, 2 soon, 3 now. A call ends by
-# itself once it's answered, or the robot leaves the level.
+# every robot understands them, whoever wrote it. A call raises a flag on your
+# robot, which your teammates see (triage, or mate.flags). Each returns an
+# action, or None if there's no team to call, nothing to ask for, or the same
+# flag is up already, so they chain with `or`. priority: 1 when you can, 2 soon,
+# 3 now. A flag comes down by itself once it's answered, or the robot leaves
+# the level.
 
 def heal(pos, priority=2):
     """Call the team for repairs to your armor at pos."""
@@ -823,12 +834,6 @@ def scout(pos, priority=2):
     return _call('scout', js.scout, pos, priority)
 
 
-def calls(my, kind=''):
-    """Your teammates' calls still standing on this level (of this kind, if you give one), most urgent
-    first. Each has kind, pos, priority, name and robotID (who called), monsterID (attack), age and distance."""
-    return _call('calls', js.calls, my, kind)
-
-
 def ask_for_help(my, patience=400):
     """Call for what you need: heal at half armor or less with no Repair Kit, charge when the energy left
     is well short of the next Station and you have no Battery Cell (and wait for an urgent charge, up to
@@ -837,8 +842,8 @@ def ask_for_help(my, patience=400):
 
 
 def help_team(my, min_priority=1):
-    """Help your teammates on this level, the most urgent first. It answers their calls, and sees for
-    itself who needs repairs or energy, so a robot that never calls gets help too: bring a Repair Kit or Battery
+    """Help your teammates on this level, with what triage lists, the most urgent first: what
+    they called for, and the repairs and energy it sees they need. Bring a Repair Kit or Battery
     Cell, join an attack the team would win (any, with priority 3), or wait while a Scout finds the way.
     None when there's nothing it can do. min_priority=2 or 3 leaves out what's less urgent."""
     return _call('help_team', js.helpTeam, my, min_priority)
