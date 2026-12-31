@@ -55,8 +55,8 @@ __all__ = [
     'find_items', 'best_item',
     # monsters and fighting
     'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard', 'radio',
-    # calls to the team
-    'heal', 'charge', 'attack', 'scout', 'calls', 'ask_for_help', 'help_team', 'attack_together',
+    # teammates, and calls to the team
+    'teammates', 'as_teammate', 'needs_of', 'heal', 'charge', 'attack', 'scout', 'calls', 'ask_for_help', 'help_team', 'attack_together',
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
@@ -773,6 +773,29 @@ def radio(my, within_ticks=INFINITY):
     return _call('radio', js.radio, my, within_ticks)
 
 
+# ---------------------------------------------------------------- teammates
+
+def teammates(my):
+    """In an expedition team: your teammates still going, on any level, those on yours first, nearest
+    first. You see all of each one that it sees of itself: name, robotID, depth, pos, stats, items,
+    energy, maxEnergy, credits, onStation, stationCharge, lastHit... and also distance (INFINITY on
+    another level) and needs (see needs_of)."""
+    return _call('teammates', js.teammates, my)
+
+
+def as_teammate(my, mate):
+    """Your data as this teammate would see it: its robot, energy and position with the team's map.
+    Any helper works on it, such as energy_to_station(as_teammate(my, mate)). On another level the map
+    isn't included, so distances there are typical ones."""
+    return _call('as_teammate', js.asTeammate, my, mate)
+
+
+def needs_of(my, mate=None):
+    """What a robot is short of and can't fix itself: heal and charge, each 0 (fine), 2 (soon) or
+    3 (now), like a call's priority. Yours if you leave out mate."""
+    return _call('needs_of', js.needsOf, my, mate)
+
+
 # ---------------------------------------------------------------- calls to the team
 # In an expedition team, a robot asks for help with one of these calls, and
 # every robot understands them, whoever wrote it. Each returns an action, or
@@ -814,9 +837,10 @@ def ask_for_help(my, patience=400):
 
 
 def help_team(my, min_priority=1):
-    """Answer your teammates' calls on this level, the most urgent first: bring a Repair Kit or Battery
+    """Help your teammates on this level, the most urgent first. It answers their calls, and sees for
+    itself who needs repairs or energy, so a robot that never calls gets help too: bring a Repair Kit or Battery
     Cell, join an attack the team would win (any, with priority 3), or wait while a Scout finds the way.
-    None when there's nothing it can do. min_priority=2 or 3 leaves out less urgent calls."""
+    None when there's nothing it can do. min_priority=2 or 3 leaves out what's less urgent."""
     return _call('help_team', js.helpTeam, my, min_priority)
 
 

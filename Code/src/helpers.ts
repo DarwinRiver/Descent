@@ -458,6 +458,60 @@ function radio(myData: any, withinTicks: number = Infinity): any[] {
         .filter((m: any) => m.age <= withinTicks).reverse();
 }
 
+// ---------------------------------------------------------------- teammates
+
+/**
+ * In an expedition team: your teammates still going, on any level, those on
+ * yours first, nearest first. You see all of each one that it sees of itself:
+ * name, robotID, depth, pos, stats, items, energy, maxEnergy, credits,
+ * onStation, stationCharge, lastHit... and also distance (Infinity on another
+ * level) and needs (see needsOf).
+ */
+function teammates(myData: any): any[] {
+    const at = here(myData);
+    return (myData.teammates || []).filter((m: any) => m.isAlive)
+        .map((m: any) => ({ ...m, distance: m.depth == myData.depth ? Math.hypot(m.pos.x - at.x, m.pos.y - at.y) : Infinity, needs: needsOf(myData, m) }))
+        .sort((a: any, b: any) => (a.distance == b.distance ? a.robotID - b.robotID : a.distance - b.distance));
+}
+
+/**
+ * Your data as this teammate would see it: its robot, energy and position with
+ * the team's map. Any helper works on it, such as
+ * energyToStation(asTeammate(myData, mate)). On another level the map isn't
+ * included, so distances there are typical ones.
+ */
+function asTeammate(myData: any, mate: any): any {
+    checkArg(mate && mate.stats && mate.items, 'asTeammate', 'a teammate (from teammates)', mate);
+    const robots = myData.robots.slice();
+    robots[mate.robotID] = mate;
+    const view = {
+        ...myData, robots, myID: mate.robotID, depth: mate.depth, energy: mate.energy, maxEnergy: mate.maxEnergy, credits: mate.credits,
+        nextStation: mate.nextStation, stationCharge: mate.stationCharge, vaultWorth: mate.vaultWorth,
+    };
+    if (mate.depth == myData.depth) return view;
+    return { ...view, shaft: null, station: null, shop: null, monsters: [], tileMap: myData.tileMap.map((col: number[]) => col.map(() => -1)) };
+}
+
+/**
+ * What a robot is short of and can't fix itself: { heal, charge }, each 0 (fine),
+ * 2 (soon) or 3 (now), like a call's priority. heal: armor at half or less, no
+ * Repair Kit. charge: energy well short of the next Station (60% of what it
+ * takes), no Battery Cell, and not on a Station that can charge it. Yours if you
+ * leave out mate.
+ */
+function needsOf(myData: any, mate: any = null): any {
+    const view = mate ? asTeammate(myData, mate) : myData;
+    const { stats, items } = me(view), has = (name: string) => items.some((i: any) => i.name == name);
+    const charging = (mate ? mate.onStation : onStation(myData)) && view.stationCharge > 0;
+    let heal = 0, charge = 0;
+    if (stats.maxArmor > 0 && stats.armor <= stats.maxArmor / 2 && !has('Repair Kit') && !charging) heal = stats.armor <= stats.maxArmor / 4 ? 3 : 2;
+    if (!has('Battery Cell') && !charging) {
+        const need = energyToStation(view);
+        if (view.energy < 0.6 * need && view.energy < 0.8 * view.maxEnergy) charge = view.energy < 0.3 * need ? 3 : 2;
+    }
+    return { heal, charge };
+}
+
 // ------------------------------------------------------- calls to the team
 // In an expedition team, a robot asks for help with one of these calls, and
 // every robot understands them, whoever wrote it. Each returns an action to
@@ -512,17 +566,16 @@ function calls(myData: any, kind: string = ''): any[] {
  */
 function askForHelp(myData: any, patience: number = 400) {
     if (!myData.team || onStation(myData)) return null;
-    const { stats } = me(myData), at = here(myData);
+    const at = here(myData), needs = needsOf(myData);
     const standing = (kind: string) => myData.calls.find((c: any) => c.robotID == myData.myID && c.kind == kind);
     // Calls once, and again only if it gets more urgent: helpers come to where you are now.
     const ask = (kind: string, priority: number) => (standing(kind)?.priority ?? 0) < priority ? callTeam(kind, at, priority) : null;
-    if (stats.maxArmor > 0 && stats.armor <= stats.maxArmor / 2 && !itemNamed(myData, 'Repair Kit')) {
-        const call = ask('heal', stats.armor <= stats.maxArmor / 4 ? 3 : 2);
+    if (needs.heal) {
+        const call = ask('heal', needs.heal);
         if (call) return call;
     }
-    const need = energyToStation(myData);
-    if (myData.energy < 0.6 * need && !itemNamed(myData, 'Battery Cell')) {
-        const call = ask('charge', myData.energy < 0.3 * need ? 3 : 2);
+    if (needs.charge) {
+        const call = ask('charge', needs.charge);
         if (call) return call;
         const mine = standing('charge');
         if (mine && mine.priority == 3 && mine.time - myData.gameTime < patience && otherRobots(myData).length > 0) return new Wait(20);
@@ -531,16 +584,23 @@ function askForHelp(myData: any, patience: number = 400) {
 }
 
 /**
- * Answers your teammates' calls on this level, the most urgent first, if it can:
+ * Helps your teammates on this level, the most urgent first, if it can. It
+ * answers their calls, and sees for itself who needs repairs or energy (needsOf),
+ * so a robot that never calls gets help too:
  *   heal, charge   brings a Repair Kit or Battery Cell it can spare, and uses it on them;
  *   attack         comes and shoots, with a weapon and a fight the team would win
  *                  (with priority 3, any fight); at a place to gather, calls attack too: "I'm in";
  *   scout          waits while the Scout finds the way on.
- * Null when there's nothing it can do. minPriority: 2 or 3 leaves out less urgent calls.
+ * Null when there's nothing it can do. minPriority: 2 or 3 leaves out what's less urgent.
  */
 function helpTeam(myData: any, minPriority: number = 1) {
-    const robot = me(myData), at = here(myData);
-    for (const c of calls(myData)) {
+    const robot = me(myData), at = here(myData), wanted = calls(myData);
+    // Needs nobody has called for.
+    for (const m of teammates(myData)) if (m.distance < Infinity) for (const kind of ['heal', 'charge'])
+        if (m.needs[kind] > 0 && !wanted.some((c: any) => c.robotID == m.robotID && c.kind == kind))
+            wanted.push({ kind, pos: m.pos, priority: m.needs[kind], robotID: m.robotID, name: m.name, monsterID: -1, distance: m.distance });
+    wanted.sort((a: any, b: any) => b.priority - a.priority || a.distance - b.distance);
+    for (const c of wanted) {
         if (c.priority < minPriority) continue;
         if (c.kind == 'heal' || c.kind == 'charge') {
             const mate = myData.robots[c.robotID], item = c.kind == 'heal' ? 'Repair Kit' : 'Battery Cell';
@@ -945,6 +1005,6 @@ function visitShop(myData: any, keep: string[] = [], wants: string[] = ['Repair 
 const HELPERS: Function[] = [checkArg, isPos, me, here, samePlace, itemNamed, itemsHere, lootItems, carriedWorth, onStation, wayDown,
     canWalk, distanceMap, findPath, walkingDistance, nearestTile, isUnseen, isFrontier, exploreTarget, unseenInRange, unknownInRange,
     drainAt, stepEnergy, energyTo, energyToStation, canAfford, shouldMoveOn, findItems, bestItem,
-    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, radio, heal, charge, attack, scout, callTeam, calls, askForHelp, helpTeam, attackTogether, show,
+    knownMonsters, otherRobots, weaponRange, canHit, hitDamage, duel, threat, dangerMap, heard, radio, teammates, asTeammate, needsOf, heal, charge, attack, scout, callTeam, calls, askForHelp, helpTeam, attackTogether, show,
     goTo, lookAround, defend, flee, fetchGear, gearUp, scanWhenUseful, bank, recharge, pickUpHere, headDown, explore,
     trapMap, isTrap, lockedDoors, useWhenNeeded, openVault, onShop, sellPrice, offer, forSale, sellLoot, shopPick, visitShop];

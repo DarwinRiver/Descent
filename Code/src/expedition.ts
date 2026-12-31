@@ -544,24 +544,18 @@ class Expedition {
 
     // ------------------------------------------------------- what it knows
 
-    /** Everything the robot's program is told, as plain data. */
-    myData(): any {
-        // A team always knows where its robots on this level are.
-        if (this.dungeon.team) {
-            this.knownRobots.clear();
-            for (const r of this.others()) this.seeRobot(r);
-        }
-        const stats = this.stats();
+    /** What a robot knows of itself (robots[myID] in its myData). */
+    selfInfo() {
         const base = new Stats();
         base.bulk = this.rules.baseBulk; base.maxCarry = this.rules.maxCarry; base.maxEquip = this.rules.maxEquip;
         base.maxEnergy = this.rules.maxEnergy; base.permissiveTerrain = WALKABLE.slice();
-        const me = {
+        return {
             robotID: this.index,
             name: this.name,
             isAlive: !this.ended,
             pos: { x: this.pos.x, y: this.pos.y },
             nest: { x: this.level.landing.x, y: this.level.landing.y },
-            stats, baseStats: base,
+            stats: this.stats(), baseStats: base,
             items: this.items,
             energy: this.energy,
             lastScan: this.gameTime,
@@ -569,6 +563,34 @@ class Expedition {
             lastHit: this.lastHit,
             deathTime: -1,
         };
+    }
+
+    /** What its teammates know of a robot: all it knows of itself, and where it is. */
+    teamInfo() {
+        const self = this.selfInfo();
+        return {
+            ...self,
+            depth: this.depth,
+            maxEnergy: self.stats.maxEnergy,
+            onStation: this.onStation,
+            stationCharge: this.level.hasStation ? Math.round(this.stationLeft) : 0,
+            nextStation: this.nextStation,
+            credits: this.credits,
+            vaultWorth: this.wealth,
+            loot: this.items.filter(i => !i.isEquipped).length,
+            lastSeen: this.gameTime,
+        };
+    }
+
+    /** Everything the robot's program is told, as plain data. */
+    myData(): any {
+        // A team knows all about its robots, on any level.
+        const mates = this.dungeon.team ? this.dungeon.robots.filter(r => r !== this).map(r => r.teamInfo()) : [];
+        if (this.dungeon.team) {
+            this.knownRobots.clear();
+            for (const m of mates) if (m.depth === this.depth) this.knownRobots.set(m.robotID, m);
+        }
+        const stats = this.stats(), me = this.selfInfo();
         return structuredClone({
             gameTime: this.gameTime,
             depth: this.depth,
@@ -584,6 +606,7 @@ class Expedition {
             robots: this.dungeon.robots.map((r, i) => i === this.index ? me : this.knownRobots.get(i) || null),
             shared: this.dungeon.shared,
             team: this.dungeon.team,                // the robots share one map, radio and score
+            teammates: mates,                       // the rest of the team, on any level: stats, items, energy, depth, pos...
             calls: this.dungeon.team ? this.dungeon.openCalls() : [],   // the team's calls for help still standing, its own too
             messages: this.messages,                // what teammates have said, oldest first
             tiles: TILES,

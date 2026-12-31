@@ -976,6 +976,42 @@ async function check(name, fn) {
         assert.ok(a.stats().armor > 1 && b.used['Repair Kit'] === 1);
     });
 
+    await check("teammates: a robot sees its team's stats, items and energy on any level, and rivals' only as before", async () => {
+        const makeItem = game.get('makeItem');
+        const { robots: [a, b, c] } = teamOn('team-see', 18, 3);
+        c.enterLevel(19);
+        a.items.push(makeItem('Repair Kit', 3)); a.energy = 1234;
+        const list = JSON.parse(JSON.stringify(await ask(b, 'teammates(myData).map(m => [m.name, m.depth, m.energy, m.items.map(i => i.name), m.distance < Infinity])')));
+        assert.deepStrictEqual(list, JSON.parse(JSON.stringify([['A', 18, 1234, a.items.map(i => i.name), true], ['C', 19, c.energy, c.items.map(i => i.name), false]])));
+        // Its data seen as A is what A sees.
+        const own = await ask(a, '({ e: energyToStation(myData), c: carriedWorth(myData), n: needsOf(myData) })');
+        const seen = await ask(b, '(v => ({ e: energyToStation(v), c: carriedWorth(v), n: needsOf(v) }))(asTeammate(myData, teammates(myData)[0]))');
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(seen)), JSON.parse(JSON.stringify(own)));
+        const far = await ask(b, 'energyToStation(asTeammate(myData, teammates(myData)[1]))');
+        assert.ok(Number.isFinite(far) && far > 0);
+        assert.strictEqual(b.myData().robots[2], null, 'a robot on another level is not on this map');
+        // Changing the data doesn't change the teammate.
+        b.myData().teammates[0].items.length = 0;
+        assert.ok(a.items.length > 0);
+        const { robots: [r, q] } = teamOn('team-see', 18, 2, false);
+        r.seeRobot(q);
+        assert.ok(r.myData().robots[1].items === undefined && r.myData().teammates.length === 0);
+    });
+
+    await check('teammates: helpTeam brings energy to a robot that never called', async () => {
+        const { robots: [a, b] } = teamOn('team-quiet', 18);
+        a.energy = 300; b.energy = b.stats().maxEnergy;
+        b.items.push(game.get('makeItem')('Battery Cell', 3));
+        assert.strictEqual(b.myData().calls.length, 0);
+        assert.strictEqual((await ask(b, 'teammates(myData)[0].needs.charge')), 3);
+        b.doUse(await ask(b, 'helpTeam(myData)'));
+        assert.ok(a.energy === a.stats().maxEnergy && !b.items.some(i => i.name === 'Battery Cell'));
+        assert.strictEqual(await ask(b, 'helpTeam(myData)'), null, 'A is fine now');
+        // A robot with a cell of its own is left to use it.
+        a.energy = 300; a.items.push(game.get('makeItem')('Battery Cell', 3)); b.items.push(game.get('makeItem')('Battery Cell', 3));
+        assert.strictEqual(await ask(b, 'helpTeam(myData)'), null);
+    });
+
     await check('team calls: attack is about the monster there, and ends when it is destroyed', async () => {
         const { robots: [a, b] } = teamOn('team-attack', 16);
         const m = a.monsters.find(x => x.alive && !x.disguised && a.pos.getDistanceTo(x.pos) > 2);

@@ -70,13 +70,30 @@ The dungeon's name is its seed: the same name always makes the same dungeon, and
 ### Expedition team
 The robots work together and get one score:
 
-- **One map.** What one robot sees, the whole team knows: tiles, loot, traps and monsters, even on a level the others haven't reached yet. A monster is shown where a robot last saw it. Robots always know where their teammates on the same level are.
+- **One map.** What one robot sees, the whole team knows: tiles, loot, traps and monsters, even on a level the others haven't reached yet. A monster is shown where a robot last saw it.
+- **They know each other.** A robot sees everything about its teammates that they see about themselves, on any level: position, energy, armor, items and so on. See below.
 - **Calls.** Robots ask each other for help with calls every robot understands: `heal`, `charge`, `attack` and `scout`. See below.
 - **Radio.** For anything else, `Say` sends a message to every teammate, on any level. It takes one tick and no energy. Messages arrive in `my.messages`, and `radio(my)` lists them, newest first, with who said it (`name`), where it was (`depth`, `pos`) and what it said (`text`).
 - **One score** = everything the team banked + 10 × depth² for the deepest robot + 2,000 for each Warden any robot got past. Depth and Wardens count once, however many robots get there, so it pays to send some robots deep while others collect and bank loot.
 - **Handing things over.** One robot can `Drop` an item for another to `Take`.
 
 Each robot still has its own battery, Station charge and supply-cache items. A team run doesn't change the records on the robots' cards.
+
+#### Seeing what teammates need
+`teammates(my)` lists the rest of the team, those on your level first. Each one has the same fields as your own robot (`stats`, `items`, `energy`...), plus `depth`, `maxEnergy`, `credits`, `onStation`, `distance` and `needs`:
+
+```python
+from descent import *
+
+def run(my):
+    for mate in teammates(my):
+        if mate.needs.charge and mate.distance <= 1.5 and item_named(my, 'Battery Cell'):
+            return Use('Battery Cell', mate.pos)
+    return use_when_needed(my) or defend(my) or recharge(my) or head_down(my)
+```
+
+- `needs.heal` and `needs.charge` are 0 (fine), 2 (soon) or 3 (now). They count only what the robot can't fix itself: one with its own Battery Cell doesn't need yours.
+- `as_teammate(my, mate)` gives you the teammate's own `my`, so any helper works for it: `energy_to_station(as_teammate(my, mate))` is how much energy it needs. On another level you don't get its map, so distances there are estimates.
 
 #### Calls every robot understands
 Robots ask each other for help with four calls. They're built in, so robots written by people who have never met can work together:
@@ -93,7 +110,7 @@ Robots ask each other for help with four calls. They're built in, so robots writ
 Two helpers do the usual asking and answering:
 
 - `ask_for_help(my)` calls `heal` when your armor is at half or less, and `charge` when your energy is well short of the next Station.
-- `help_team(my)` answers teammates on your level, the most urgent first. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), or waits for a Scout's map.
+- `help_team(my)` helps teammates on your level, the most urgent first. It answers their calls, and also sees for itself who needs repairs or energy, so even a robot that never calls gets help. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), or waits for a Scout's map.
 
 Add both to any robot, just before it heads down, and it's a team player:
 
