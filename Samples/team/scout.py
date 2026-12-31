@@ -230,6 +230,32 @@ def survive(my):
     return None
 
 
+LOW = 1.5            # short: less than this times what it takes to reach the next Station
+PATIENCE = 1500      # how long to wait for a cell
+short = {'depth': 0, 'since': 0}     # the level where it found itself short at the shaft
+
+
+def get_energy_first(my):
+    """At the shaft, short of energy: there's no way back up, so it gets some first.
+    It goes back to the Station if that has charge left, or waits for a teammate
+    that has a Battery Cell. None when neither can help: then deeper is better."""
+    at_shaft = my.shaft is not None and same_place(my.shaft, here(my))
+    room = my.maxEnergy - my.energy >= my.rules.batteryCharge / 2
+    if not my.team or not room or item_named(my, 'Battery Cell') or my.energy >= LOW * energy_to_station(my):
+        return None
+    if at_shaft and short['depth'] != my.depth:
+        short['depth'], short['since'] = my.depth, my.gameTime
+    if short['depth'] != my.depth:
+        return None                             # not at the shaft yet
+    if (my.station is not None and not on_station(my) and my.stationCharge >= 2000
+            and energy_to(my, my.station) * 1.2 < min(my.energy, my.stationCharge / 2)):
+        return go_to(my, my.station, 'top up')
+    helper = any(m.depth <= my.depth and any(i.name == 'Battery Cell' for i in m.items) for m in teammates(my))
+    if not helper or not at_shaft or short['since'] - my.gameTime >= PATIENCE:
+        return None
+    return charge(here(my), 3) or Wait(20)
+
+
 def run(my):
     return (scout(here(my)) or survive(my) or ask_for_help(my)
-            or help_team(my) or head_down(my))
+            or help_team(my) or get_energy_first(my) or head_down(my))

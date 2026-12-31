@@ -63,12 +63,12 @@ On 20 seeds, Sneak reaches Depth 16.3 on average and banks 1,175, Delver 15.3 an
 
 Four more samples are an [expedition team](Samples/team) that works through the built-in calls (load all four and tick **Expedition team**):
 
-- [scout](Samples/team/scout.py): goes first and finds the way; the others wait for it, then walk straight there.
+- [scout](Samples/team/scout.py): goes first and finds the way; the others wait for it, then walk straight there. Short of energy at a shaft, it tops up or waits for a cell before going down.
 - [fighter](Samples/team/fighter.py): follows, collects loot at Station levels, and attacks each Warden together with the Scout.
 - [hauler](Samples/team/hauler.py): carries no weapon and more loot, and stays by the Station on a Warden's level until the Warden is gone.
 - [supplier](Samples/team/supplier.py): picks up and buys Battery Cells, and brings one to whoever would run flat first.
 
-On 40 dungeons the four score 22,695 on average, and 19,115 without the Supplier (a second Hauler in its place does as well or better: 24,507). The calls work between strangers too: Lesson 5, Delver and Sneak score 10,658 as a team, and 12,786 with `askForHelp(myData) || helpTeam(myData)` added before `headDown` (`node tools/run.js` doesn't play teams; use `runShared` with `{ team: true }`).
+On 40 dungeons the four score 22,492 on average, and 18,925 without the Supplier (a second Hauler in its place does better: 25,433). The calls work between strangers too: Lesson 5, Delver and Sneak score 10,658 as a team, and 12,786 with `askForHelp(myData) || helpTeam(myData)` added before `headDown` (`node tools/run.js` doesn't play teams; use `runShared` with `{ team: true }`).
 
 Monster programs are in [Monsters](Monsters): reading them is how you find their weaknesses.
 

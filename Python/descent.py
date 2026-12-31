@@ -837,7 +837,7 @@ def scout(pos, priority=2):
 def ask_for_help(my, patience=400):
     """Call for what you need: heal at half armor or less with no Repair Kit, charge when the energy left
     is well short of the next Station and you have no Battery Cell (and wait for an urgent charge, up to
-    patience ticks, while a teammate is on this level). Else None."""
+    patience ticks, while a teammate on this level has a cell). Else None."""
     return _call('ask_for_help', js.askForHelp, my, patience)
 
 

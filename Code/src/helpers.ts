@@ -576,8 +576,8 @@ function callTeam(kind: string, pos: any, priority: number = 2) {
 /**
  * Calls for what you need: heal at half armor or less with no Repair Kit,
  * charge when the energy left is well short of the next Station (60% of what
- * it takes) and you have no Battery Cell. While an urgent call for a charge stands and a teammate is on
- * this level, waits for it (up to patience ticks). Else null.
+ * it takes) and you have no Battery Cell. While an urgent call for a charge stands and a teammate on
+ * this level has one, waits for it (up to patience ticks). Else null.
  */
 function askForHelp(myData: any, patience: number = 400) {
     if (!myData.team || onStation(myData)) return null;
@@ -593,7 +593,8 @@ function askForHelp(myData: any, patience: number = 400) {
         const call = ask('charge', needs.charge);
         if (call) return call;
         const mine = standing('charge');
-        if (mine && mine.priority == 3 && mine.time - myData.gameTime < patience && otherRobots(myData).length > 0) return new Wait(20);
+        if (mine && mine.priority == 3 && mine.time - myData.gameTime < patience
+            && teammates(myData).some((m: any) => m.distance < Infinity && m.items.some((i: any) => i.name == 'Battery Cell'))) return new Wait(20);
     }
     return null;
 }

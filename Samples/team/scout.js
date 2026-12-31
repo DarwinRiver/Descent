@@ -191,6 +191,25 @@ function survive(myData) {
     return null;
 }
 
+// At the shaft, short of energy: there's no way back up, so it gets some first.
+// It goes back to the Station if that has charge left, or waits for a teammate
+// that has a Battery Cell. Null when neither can help: then deeper is better.
+const LOW = 1.5;            // short: less than this times what it takes to reach the next Station
+const PATIENCE = 1500;      // how long to wait for a cell
+let short = { depth: 0, since: 0 };     // the level where it found itself short at the shaft
+function getEnergyFirst(myData) {
+    const atShaft = samePlace(myData.shaft, here(myData));
+    const room = myData.maxEnergy - myData.energy >= myData.rules.batteryCharge / 2;
+    if (!myData.team || !room || itemNamed(myData, 'Battery Cell') || myData.energy >= LOW * energyToStation(myData)) return null;
+    if (atShaft && short.depth != myData.depth) short = { depth: myData.depth, since: myData.gameTime };
+    if (short.depth != myData.depth) return null;               // not at the shaft yet
+    if (myData.station && !onStation(myData) && myData.stationCharge >= 2000
+        && energyTo(myData, myData.station) * 1.2 < Math.min(myData.energy, myData.stationCharge / 2)) return goTo(myData, myData.station, 'top up');
+    const helper = teammates(myData).some(m => m.depth <= myData.depth && m.items.some(i => i.name == 'Battery Cell'));
+    if (!helper || !atShaft || short.since - myData.gameTime >= PATIENCE) return null;
+    return charge(here(myData), 3) || new Wait(20);
+}
+
 function run(myData) {
-    return scout(here(myData)) || survive(myData) || askForHelp(myData) || helpTeam(myData) || headDown(myData);
+    return scout(here(myData)) || survive(myData) || askForHelp(myData) || helpTeam(myData) || getEnergyFirst(myData) || headDown(myData);
 }

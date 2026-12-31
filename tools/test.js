@@ -1057,6 +1057,23 @@ async function check(name, fn) {
         assert.ok(hauler.deepest > 20, 'the team got past the first Warden');
     });
 
+    await check('the Scout waits at the shaft for a cell when it is short, and only if a teammate has one', async () => {
+        const seed = 'team-shaft', w = new (game.get('World'))(seed, { team: true });
+        const [s, b] = [sample('team/scout.js'), 'function run(d){ return helpTeam(d) || new Wait(5); }'].map((code, i) => new Expedition('SB'[i], seed, localBot(game, code, i), { dungeon: w }));
+        for (const r of [s, b]) { r.enterLevel(12); r.energy = r.stats().maxEnergy; r.pos = new (game.get('Vector'))(r.level.shaft.x, r.level.shaft.y); r.doScan(); }
+        const act = async e => { const d = await e.bot.decide(e.myData()); if (d.error) throw new Error(d.error); return d.action; };
+        s.energy = 1000;
+        s.doCall(await act(s));                                     // "I'm scouting here"
+        assert.strictEqual((await act(s)).command, 'call', 'the usual request, for energy');
+        s.doCall(await act(s));
+        assert.strictEqual((await act(s)).command, 'descend', 'nobody has a cell: down it goes');
+        b.items.push(game.get('makeItem')('Battery Cell', 12));
+        assert.ok(['wait', 'call'].includes((await act(s)).command), 'B has one: it waits');
+        b.doUse(await act(b));
+        assert.strictEqual(s.energy, s.stats().maxEnergy);
+        assert.strictEqual((await act(s)).command, 'descend');
+    });
+
     await check('the Supplier brings a Battery Cell to whoever would run flat first, unasked', async () => {
         const seed = 'team-supplier', w = new (game.get('World'))(seed, { team: true });
         const idle = 'function run(d){ return new Wait(5); }';
