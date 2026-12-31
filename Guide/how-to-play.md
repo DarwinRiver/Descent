@@ -147,6 +147,17 @@ The samples are commented, with things to try:
 - **Sneak**: never starts a fight; keeps quiet near monsters and throws Decoys.
 - **Brawler**: fights every monster it would beat, Wardens included.
 
+### A sample team
+Load **Scout**, **Fighter** and **Hauler** into three slots and tick **Expedition team**. They talk in three words:
+
+| Word | Who says it | What the others do |
+|---|---|---|
+| `scouting` | the Scout, on each level | wait at the Landing, then walk straight to what it found |
+| `ready` | the Scout and the Fighter, charged up on a Warden's level | when both have said it, attack the Warden together |
+| `clear` | whoever sees the Warden destroyed | the Hauler leaves the Station and collects the loot |
+
+A robot that hears nothing for a while goes on alone, so the team survives losing its Scout.
+
 ## Debugging your robot
 - **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** keeps you in the workshop and puts the cursor on its line.
 - **`AttributeError: no field named …`** (Python): the fields of `my` keep the game's spelling (`my.stationCharge`, `my.maxEnergy`), while helpers use Python names (`go_to`). The message suggests the right name when it's close.

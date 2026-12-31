@@ -694,7 +694,7 @@ async function check(name, fn) {
     });
 
     await check('every JavaScript sample and lesson has a Python twin', () => {
-        for (const dir of ['Samples', 'Samples/lessons']) {
+        for (const dir of ['Samples', 'Samples/lessons', 'Samples/team']) {
             for (const file of fs.readdirSync(path.join(ROOT, dir)).filter(f => f.endsWith('.js'))) {
                 assert.ok(fs.existsSync(path.join(ROOT, dir, file.replace(/\.js$/, '.py'))), `${dir}/${file} has no .py twin`);
             }
@@ -906,6 +906,20 @@ async function check(name, fn) {
         const codes = [sample('lessons/lesson1-recharger.js'), sample('first-steps.js')];
         const play = async () => { const list = await runShared(game, codes, 'team-replay', [], { team: true }); return [list[0].dungeon.teamScore, ...list.map(e => `${e.time} ${e.ended.text}`)]; };
         assert.deepStrictEqual(await play(), await play());
+    });
+
+    await check('the sample team talks: the Scout calls, the fighters get ready together, and the Hauler waits for the all-clear', async () => {
+        const list = await runShared(game, ['scout', 'fighter', 'hauler'].map(n => sample(`team/${n}.js`)), 'fresh-1', ['Scout', 'Fighter', 'Hauler'], { team: true });
+        const [scout, fighter, hauler] = list;
+        for (const e of list) assert.strictEqual(e.errors, 0, `${e.name}: ${e.firstError}`);
+        const heard = (word, from) => hauler.messages.find(m => m.text === word && (!from || m.name === from));
+        assert.ok(scout.log.some(l => l.text === 'Says: scouting'));
+        for (const e of [scout, fighter]) assert.ok(e.log.some(l => l.text === 'Says: ready'), `${e.name} never got ready`);
+        const clear = heard('clear');
+        assert.ok(clear, 'nobody said clear');
+        // The Hauler sat on that level's Station until it heard.
+        const level = hauler.levels.find(l => l.depth === clear.depth);
+        assert.ok(level && (level.left < 0 || level.left > R.duration - clear.time), 'the Hauler left before the all-clear');
     });
 
     await check('pages made from Markdown are up to date (node tools/pages.js)', () => {

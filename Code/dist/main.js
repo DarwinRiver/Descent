@@ -21,9 +21,15 @@ const SAMPLES = [
         { file: `Samples/brawler.${ext}`, label: 'Brawler (hunts monsters)', group: ext },
         { file: `Samples/first-steps.${ext}`, label: 'First steps (the simplest robot)', group: ext },
     ]),
+    ...['py', 'js'].flatMap(ext => [
+        { file: `Samples/team/scout.${ext}`, label: 'Scout (finds the way)', group: `team-${ext}` },
+        { file: `Samples/team/fighter.${ext}`, label: 'Fighter (beats Wardens with the Scout)', group: `team-${ext}` },
+        { file: `Samples/team/hauler.${ext}`, label: 'Hauler (collects loot)', group: `team-${ext}` },
+    ]),
     ...['py', 'js'].flatMap(ext => LESSONS.map(([file, label]) => ({ file: `Samples/lessons/${file}.${ext}`, label, group: `lessons-${ext}` }))),
 ];
-const SAMPLE_GROUPS = [['lessons-py', 'Lessons (Python)'], ['lessons-js', 'Lessons (JavaScript)'], ['py', 'Samples (Python)'], ['js', 'Samples (JavaScript)']];
+const SAMPLE_GROUPS = [['lessons-py', 'Lessons (Python)'], ['lessons-js', 'Lessons (JavaScript)'], ['py', 'Samples (Python)'], ['js', 'Samples (JavaScript)'],
+    ['team-py', 'Expedition team (Python)'], ['team-js', 'Expedition team (JavaScript)']];
 const FIRST_ROBOT = 'Samples/lessons/lesson0-first-steps.py';
 function sampleOptions() {
     return SAMPLE_GROUPS.map(([group, title]) => `<optgroup label="${title}">${SAMPLES.filter(s => s.group === group)

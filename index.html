@@ -132,6 +132,37 @@
           </figure>
         </div>
       </div>
+
+      <div class="note">
+        <h3>An expedition team</h3>
+        <p>Three cards that work together by radio. Load all three in the workshop, tick <strong>Expedition team</strong> and launch.</p>
+        <div class="samples">
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/scout-card.png" download title="Download the Scout card"><img src="Samples/cards/scout-card.png" alt="Scout robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Scout</strong> <span class="sample-style">Team</span></div>
+              <p>Goes first and finds the way, so the others can walk straight there. Attacks each Warden with the Fighter.</p>
+              <div class="sample-links"><a href="Samples/cards/scout-card.png" download>Download card</a> · <a href="Samples/team/scout.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/team/scout.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/fighter-card.png" download title="Download the Fighter card"><img src="Samples/cards/fighter-card.png" alt="Fighter robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Fighter</strong> <span class="sample-style">Team</span></div>
+              <p>Follows the Scout, collects loot at Station levels, and tells the Hauler when a Warden is gone.</p>
+              <div class="sample-links"><a href="Samples/cards/fighter-card.png" download>Download card</a> · <a href="Samples/team/fighter.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/team/fighter.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+          <figure class="sample">
+            <a class="sample-card" href="Samples/cards/hauler-card.png" download title="Download the Hauler card"><img src="Samples/cards/hauler-card.png" alt="Hauler robot card" loading="lazy"></a>
+            <figcaption>
+              <div class="sample-title"><strong>Hauler</strong> <span class="sample-style">Team</span></div>
+              <p>Carries no weapon and more loot. Waits at the Station until it hears that the Warden is gone.</p>
+              <div class="sample-links"><a href="Samples/cards/hauler-card.png" download>Download card</a> · <a href="Samples/team/hauler.py" target="_blank" rel="noopener">Python</a> · <a href="Samples/team/hauler.js" target="_blank" rel="noopener">JavaScript</a></div>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
     </section>
 
     <!-- The workshop -->
@@ -290,6 +321,10 @@ warned = <span class="tok-number">0</span>
 <h2 id="help-sample-robots">Sample robots</h2>
 <p>The samples are commented, with things to try:</p>
 <ul><li><strong>First steps</strong>: the simplest robot. It charges at each Station, walks to each shaft and never picks anything up.</li><li><strong>Diver</strong>: dives, fights what it can beat, and grabs loot on Station levels.</li><li><strong>Delver</strong>: fights or flees, listens, keeps Repair Kits and Battery Cells for the way down, and searches Station levels for loot.</li><li><strong>Sneak</strong>: never starts a fight; keeps quiet near monsters and throws Decoys.</li><li><strong>Brawler</strong>: fights every monster it would beat, Wardens included.</li></ul>
+<h3 id="help-a-sample-team">A sample team</h3>
+<p>Load <strong>Scout</strong>, <strong>Fighter</strong> and <strong>Hauler</strong> into three slots and tick <strong>Expedition team</strong>. They talk in three words:</p>
+<div class="table-wrap"><table><thead><tr><th>Word</th><th>Who says it</th><th>What the others do</th></tr></thead><tbody><tr><td><code>scouting</code></td><td>the Scout, on each level</td><td>wait at the Landing, then walk straight to what it found</td></tr><tr><td><code>ready</code></td><td>the Scout and the Fighter, charged up on a Warden's level</td><td>when both have said it, attack the Warden together</td></tr><tr><td><code>clear</code></td><td>whoever sees the Warden destroyed</td><td>the Hauler leaves the Station and collects the loot</td></tr></tbody></table></div>
+<p>A robot that hears nothing for a while goes on alone, so the team survives losing its Scout.</p>
 <h2 id="help-debugging-your-robot">Debugging your robot</h2>
 <ul><li><strong>An error with a line number:</strong> the code has a mistake there; the message says what, often with a hint. A syntax error found at <strong>Launch</strong> keeps you in the workshop and puts the cursor on its line.</li><li><strong><code>AttributeError: no field named …</code></strong> (Python): the fields of <code>my</code> keep the game's spelling (<code>my.stationCharge</code>, <code>my.maxEnergy</code>), while helpers use Python names (<code>go_to</code>). The message suggests the right name when it's close.</li><li><strong><code>'NoneType' object has no attribute …</code>:</strong> a helper found nothing and returned <code>None</code>. Check with <code>if thing is not None:</code> first.</li><li><strong>The robot stands still and scans:</strong> it has charted everything it can reach, or it's waiting at a Station to charge. Watch its log.</li><li><strong>"Stranded":</strong> the battery ran flat between Stations. Charge at every Station, carry less, or buy Battery Cells.</li><li><strong>The old and new versions swap places from dungeon to dungeon:</strong> one dungeon is one test. Try more before deciding.</li></ul>
 <h2 id="help-for-teachers">For teachers</h2>

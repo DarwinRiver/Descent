@@ -61,6 +61,14 @@ The samples in [Samples](Samples) are commented, with things to try:
 
 On 20 seeds, Sneak reaches Depth 16.3 on average and banks 1,175, Delver 15.3 and 715, Brawler 14.9 and 914, and Diver 13.9 and 401. Unlike the lessons, they bank loot (the lessons sell theirs at Shops), and none of them buys at Shops.
 
+Three more samples are an [expedition team](Samples/team) that works by radio (load all three and tick **Expedition team**):
+
+- [scout](Samples/team/scout.py): goes first and finds the way; the others wait for it, then walk straight there.
+- [fighter](Samples/team/fighter.py): follows, collects loot at Station levels, and attacks each Warden together with the Scout.
+- [hauler](Samples/team/hauler.py): carries no weapon and more loot, and stays by the Station on a Warden's level until it hears the Warden is gone.
+
+On 40 dungeons the team scores 17,761 on average, and 15,678 with the radio switched off (`node tools/run.js` doesn't play teams; use `runShared` with `{ team: true }`).
+
 Monster programs are in [Monsters](Monsters): reading them is how you find their weaknesses.
 
 ## Building and testing
