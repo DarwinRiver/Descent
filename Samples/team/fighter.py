@@ -20,6 +20,7 @@
 #   scout(pos)             I'm finding the way here: wait for my map
 #   attack(pos, priority)  come and attack with me
 #   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
+#   unlock(pos)            come to the Twin Door with me: it takes two
 #
 # It is Lesson 5, plus the calls and a job: collecting. On its own it finds
 # its own way and fights only the Wardens it would beat alone.

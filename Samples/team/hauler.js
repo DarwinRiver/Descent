@@ -21,6 +21,7 @@
 //   scout(pos)             I'm finding the way here: wait for my map
 //   attack(pos, priority)  come and attack with me
 //   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
+//   unlock(pos)            come to the Twin Door with me: it takes two
 //
 // TRY THIS
 //   - Take out waitForClear. What does The Foreman do to a robot with a full
@@ -106,6 +107,6 @@ function run(myData) {
     return gearUp(myData) || fetchGear(myData, ['Capacitor']) || bankLoot(myData) || useWhenNeeded(myData)
         || stayAlive(myData) || recharge(myData)
         || waitForClear(myData) || askForHelp(myData) || helpTeam(myData)
-        || collect(myData) || (myData.hasStation ? scanWhenUseful(myData) : null) || openVault(myData) || search(myData)
+        || collect(myData) || (myData.hasStation ? scanWhenUseful(myData) : null) || openVault(myData) || openTwinDoor(myData) || search(myData)
         || headDown(myData);
 }

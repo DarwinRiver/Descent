@@ -68,7 +68,7 @@ Four more samples are an [expedition team](Samples/team) that works through the 
 - [hauler](Samples/team/hauler.py): carries no weapon and more loot, and stays by the Station on a Warden's level until the Warden is gone.
 - [supplier](Samples/team/supplier.py): picks up and buys Battery Cells, and brings one to whoever would run flat first.
 
-On 40 dungeons the four score 22,492 on average, and 18,925 without the Supplier (a second Hauler in its place does better: 25,433). The calls work between strangers too: Lesson 5, Delver and Sneak score 10,658 as a team, and 12,786 with `askForHelp(myData) || helpTeam(myData)` added before `headDown` (`node tools/run.js` doesn't play teams; use `runShared` with `{ team: true }`).
+On 40 dungeons the four score 22,353 on average, and 18,158 without the Supplier (a second Hauler in its place does better: 25,448). They also open Twin Doors, treasure rooms that take two robots. The calls work between strangers too: Lesson 5, Delver and Sneak score 10,658 as a team, and 12,786 with `askForHelp(myData) || helpTeam(myData)` added before `headDown` (`node tools/run.js` doesn't play teams; use `runShared` with `{ team: true }`).
 
 Monster programs are in [Monsters](Monsters): reading them is how you find their weaknesses.
 

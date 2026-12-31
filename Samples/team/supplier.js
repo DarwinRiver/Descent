@@ -175,6 +175,6 @@ function run(myData) {
         || useWhenNeeded(myData, { margin: 1 })     // its own cells: only when it must
         || stayAlive(myData) || recharge(myData)
         || waitForClear(myData) || askForHelp(myData) || helpTeam(myData)
-        || stockUp(myData) || collect(myData) || (myData.hasStation ? scanWhenUseful(myData) : null) || openVault(myData) || search(myData)
+        || stockUp(myData) || collect(myData) || (myData.hasStation ? scanWhenUseful(myData) : null) || openVault(myData) || openTwinDoor(myData) || search(myData)
         || headDown(myData);
 }

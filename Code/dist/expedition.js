@@ -41,6 +41,8 @@ class World {
                 level.traps = [];
                 level.guards = [];
             }
+            if (this.team && this.robots.length > 1)
+                level.addTwinVault();
             if (this.robots.length > 1)
                 level.copyCache(this.robots.length - 1);
             f = { depth, level, monsters: this.calm ? [] : spawnMonsters(level, this.seed, depth), noises: [], shots: [], chart: null };
@@ -77,12 +79,17 @@ class World {
     /**
      * The calls still standing. A call ends when it's answered (armor full,
      * battery at 80%, the monster destroyed), when its robot leaves the level or
-     * is lost, or after rules.callMemory ticks.
+     * is lost, or after rules.callMemory ticks. A call to unlock a Twin Door
+     * stands until the door opens, so a robot asks once and doesn't wait there again.
      */
     openCalls() {
         this.calls = this.calls.filter(c => {
             const r = this.robots[c.robotID];
-            if (r.ended || r.depth !== c.depth || c.time - (r.rules.duration - this.now) > r.rules.callMemory)
+            if (r.ended || r.depth !== c.depth)
+                return false;
+            if (c.kind === 'unlock')
+                return this.floors.get(c.depth).level.tiles[c.pos.x][c.pos.y] === TWIN; // until the door is open
+            if (c.time - (r.rules.duration - this.now) > r.rules.callMemory)
                 return false;
             const stats = r.stats();
             if (c.kind === 'heal')
@@ -168,6 +175,31 @@ class World {
             if (!r.ended && r !== next)
                 r.time = this.now;
         await next.step();
+        this.openTwinDoor(next);
+    }
+    /** A Twin Door opens for good once two robots of the team stand next to it, and the team sees what's inside. */
+    openTwinDoor(robot) {
+        const level = robot.level, door = level.twinDoor;
+        if (!this.team || robot.ended || !door || level.tiles[door.x][door.y] !== TWIN)
+            return;
+        const there = this.robotsOn(robot.depth).filter(r => r.pos.getDistanceTo(door) <= 1.5);
+        if (there.length < 2)
+            return;
+        level.tiles[door.x][door.y] = DOOR;
+        level.mask[door.x][door.y] = true;
+        const room = level.rooms.find(r => r.kind === 'twin');
+        for (let x = room.x1 - 1; x <= room.x2 + 1; x++)
+            for (let y = room.y1 - 1; y <= room.y2 + 1; y++) {
+                robot.tileMap[x][y] = level.tiles[x][y];
+                robot.itemMap[x][y] = robot.lookAt(x, y);
+                robot.scanTime[x][y] = robot.gameTime;
+            }
+        const names = there.map(r => r.name);
+        for (const r of there) {
+            r.twinDoors++;
+            r.addLog(`The Twin Door at (${door.x}, ${door.y}) opens for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+        }
+        robot.addFeed(`${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} opened a Twin Door on Depth ${robot.depth}`, 'device');
     }
     /** Runs a shared dungeon until every robot's expedition has ended, or until `untilTick`. */
     async run(untilTick = Infinity) {
@@ -231,6 +263,7 @@ class Expedition {
     failStreak = 0;
     lastFailure = '';
     bumps = {}; // moves blocked by a monster, by kind
+    twinDoors = 0; // Twin Doors it helped to open
     bumpStreak = 0; // moves in a row blocked by a monster
     repairTicks = 0; // Station time not yet turned into armor
     everEquipped = new Set();

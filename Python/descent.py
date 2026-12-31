@@ -56,10 +56,10 @@ __all__ = [
     # monsters and fighting
     'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard', 'radio',
     # teammates, and calls to the team
-    'teammates', 'as_teammate', 'needs_of', 'triage', 'heal', 'charge', 'attack', 'scout', 'ask_for_help', 'help_team', 'attack_together',
+    'teammates', 'as_teammate', 'needs_of', 'triage', 'heal', 'charge', 'attack', 'scout', 'unlock', 'ask_for_help', 'help_team', 'attack_together',
     # one-line steps for common jobs
     # devices and traps
-    'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
+    'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault', 'twin_doors', 'open_twin_door',
     # shops
     'for_sale', 'sell_loot', 'shop_pick', 'visit_shop',
     'go_to', 'look_around', 'defend', 'flee', 'fetch_gear', 'gear_up', 'scan_when_useful', 'bank', 'recharge', 'pick_up_here', 'head_down',
@@ -791,7 +791,7 @@ def as_teammate(my, mate):
 
 
 def needs_of(my, mate=None):
-    """What a robot needs: heal, charge, attack and scout, each 0 (nothing), 1 (when you can),
+    """What a robot needs: heal, charge, attack, scout and unlock, each 0 (nothing), 1 (when you can),
     2 (soon) or 3 (now). It's the priority of the flag the robot raised, or for heal and charge what
     its armor and energy show, if that's more. Yours if you leave out mate."""
     return _call('needs_of', js.needsOf, my, mate)
@@ -832,6 +832,11 @@ def attack(pos, priority=2):
 def scout(pos, priority=2):
     """Tell the team you're finding the way on this level, so the others can wait for your map."""
     return _call('scout', js.scout, pos, priority)
+
+
+def unlock(pos, priority=1):
+    """Call a teammate to the Twin Door at pos: it opens once two robots stand next to it."""
+    return _call('unlock', js.unlock, pos, priority)
 
 
 def ask_for_help(my, patience=400):
@@ -957,6 +962,19 @@ def visit_shop(my, keep=(), wants=('Repair Kit', 'Battery Cell'), up_to=2, keep_
 def open_vault(my):
     """With a Keycard: go to the nearest Locked Door you can afford to reach and open it, or None."""
     return _call('open_vault', js.openVault, my)
+
+
+def twin_doors(my):
+    """The Twin Doors on your map that are still shut."""
+    return _call('twin_doors', js.twinDoors, my)
+
+
+def open_twin_door(my, margin=1.3, patience=800):
+    """In an expedition team: open a Twin Door on your map, which takes two robots standing next to it.
+    Calls unlock, goes there and waits for a teammate. None when there's no such door, no teammate on
+    this level or the walk costs too much, when nobody has answered 200 ticks after the call, and
+    after patience ticks in any case."""
+    return _call('open_twin_door', js.openTwinDoor, my, margin, patience)
 
 
 def flee(my, away_from):

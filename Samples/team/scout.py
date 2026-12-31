@@ -20,6 +20,7 @@
 #   scout(pos)             I'm finding the way here: wait for my map
 #   attack(pos, priority)  come and attack with me
 #   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
+#   unlock(pos)            come to the Twin Door with me: it takes two
 #
 # It is Lesson 5, plus the calls. On its own it plays as Lesson 5 does.
 #

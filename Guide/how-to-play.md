@@ -97,7 +97,7 @@ def run(my):
 - `as_teammate(my, mate)` gives you the teammate's own `my`, so any helper works for it: `energy_to_station(as_teammate(my, mate))` is how much energy it needs. On another level you don't get its map, so distances there are estimates.
 
 #### Calls every robot understands
-Robots ask each other for help with four calls. A call raises a flag on your robot, with the place and how urgent it is. The calls are built in, so robots written by people who have never met can work together:
+Robots ask each other for help with five calls. A call raises a flag on your robot, with the place and how urgent it is. The calls are built in, so robots written by people who have never met can work together:
 
 | Call | What it tells the team |
 |---|---|
@@ -105,13 +105,14 @@ Robots ask each other for help with four calls. A call raises a flag on your rob
 | `charge(pos, priority)` | I need energy, at `pos` |
 | `attack(pos, priority)` | come and attack the monster at `pos` with me (with no monster there: gather at `pos` for an attack) |
 | `scout(pos, priority)` | I'm finding the way on this level: wait for my map |
+| `unlock(pos, priority)` | come and stand with me at the Twin Door at `pos` |
 
-`priority` is 1 (when you can), 2 (soon, the default) or 3 (now). A call takes one tick and no energy, like `Say`. The flag stays up until it's answered, the robot leaves the level, or 1,500 ticks pass. Each call returns `None` when the same flag is already up or there's nothing to ask for, so you can chain them with `or`.
+`priority` is 1 (when you can), 2 (soon, the default) or 3 (now). A call takes one tick and no energy, like `Say`. The flag stays up until it's answered, the robot leaves the level, or 1,500 ticks pass (an `unlock` stays until the door opens). Each call returns `None` when the same flag is already up or there's nothing to ask for, so you can chain them with `or`.
 
 Two helpers do the usual asking and answering:
 
 - `ask_for_help(my)` calls `heal` when your armor is at half or less, and `charge` when your energy is well short of the next Station.
-- `help_team(my)` works through `triage(my)`, so even a robot that never calls gets help. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), or waits for a Scout's map.
+- `help_team(my)` works through `triage(my)`, so even a robot that never calls gets help. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), comes to a Twin Door if it can afford to, or waits for a Scout's map.
 
 Add both to any robot, just before it heads down, and it's a team player:
 
@@ -124,6 +125,17 @@ def run(my):
 ```
 
 To help in your own way, start from `triage(my)`. To give supplies by hand, stand next to a teammate and use a Repair Kit or Battery Cell on it: `Use('Battery Cell', mate.pos)`. On a Warden's Station, `attack_together(my)` calls `attack` and waits for a teammate to join.
+
+#### Twin Doors
+From Depth 6, some levels of a team's dungeon have a **Twin Door**, blue with two lights. It opens for good when two robots stand next to it, and behind it is a room of treasure. It never blocks the way down, and dungeons without a team don't have them.
+
+`open_twin_door(my)` does the job: it calls `unlock`, goes to the door and waits for a teammate, and it gives up if nobody answers. Any teammate that uses `help_team` comes if it can afford to. Put it just before the robot heads down:
+
+```python
+    return ask_for_help(my) or help_team(my) or open_twin_door(my) or head_down(my)
+```
+
+A detour costs energy, so it only goes when it can still reach the next Station with energy to spare. `open_twin_door(my, 1)` takes more risks. `twin_doors(my)` lists the doors on your map.
 
 ### After the launch
 When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.

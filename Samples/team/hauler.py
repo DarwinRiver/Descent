@@ -21,6 +21,7 @@
 #   scout(pos)             I'm finding the way here: wait for my map
 #   attack(pos, priority)  come and attack with me
 #   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
+#   unlock(pos)            come to the Twin Door with me: it takes two
 #
 # TRY THIS
 #   - Take out wait_for_clear. What does The Foreman do to a robot with a full
@@ -123,5 +124,6 @@ def run(my):
     return (gear_up(my) or fetch_gear(my, ['Capacitor']) or bank_loot(my) or use_when_needed(my)
             or stay_alive(my) or recharge(my)
             or wait_for_clear(my) or ask_for_help(my) or help_team(my)
-            or collect(my) or (scan_when_useful(my) if my.hasStation else None) or open_vault(my) or search(my)
+            or collect(my) or (scan_when_useful(my) if my.hasStation else None) or open_vault(my) or open_twin_door(my)
+            or search(my)
             or head_down(my))
