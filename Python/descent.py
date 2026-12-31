@@ -55,6 +55,8 @@ __all__ = [
     'find_items', 'best_item',
     # monsters and fighting
     'known_monsters', 'other_robots', 'weapon_range', 'can_hit', 'hit_damage', 'duel', 'threat', 'danger_map', 'heard', 'radio',
+    # calls to the team
+    'heal', 'charge', 'attack', 'scout', 'calls', 'ask_for_help', 'help_team', 'attack_together',
     # one-line steps for common jobs
     # devices and traps
     'trap_map', 'is_trap', 'locked_doors', 'use_when_needed', 'open_vault',
@@ -769,6 +771,59 @@ def radio(my, within_ticks=INFINITY):
     ticks, newest first. Each has name and robotID (who said it), depth and pos (where it was),
     time, text and age. Empty when you have no team."""
     return _call('radio', js.radio, my, within_ticks)
+
+
+# ---------------------------------------------------------------- calls to the team
+# In an expedition team, a robot asks for help with one of these calls, and
+# every robot understands them, whoever wrote it. Each returns an action, or
+# None if there's no team to call, nothing to ask for, or the same call stands
+# already, so they chain with `or`. priority: 1 when you can, 2 soon, 3 now. A call ends by
+# itself once it's answered, or the robot leaves the level.
+
+def heal(pos, priority=2):
+    """Call the team for repairs to your armor at pos."""
+    return _call('heal', js.heal, pos, priority)
+
+
+def charge(pos, priority=2):
+    """Call the team for energy at pos."""
+    return _call('charge', js.charge, pos, priority)
+
+
+def attack(pos, priority=2):
+    """Call the team to attack the monster at pos with you; if there's none, to gather at pos for an attack."""
+    return _call('attack', js.attack, pos, priority)
+
+
+def scout(pos, priority=2):
+    """Tell the team you're finding the way on this level, so the others can wait for your map."""
+    return _call('scout', js.scout, pos, priority)
+
+
+def calls(my, kind=''):
+    """Your teammates' calls still standing on this level (of this kind, if you give one), most urgent
+    first. Each has kind, pos, priority, name and robotID (who called), monsterID (attack), age and distance."""
+    return _call('calls', js.calls, my, kind)
+
+
+def ask_for_help(my, patience=400):
+    """Call for what you need: heal at half armor or less with no Repair Kit, charge when the energy left
+    is well short of the next Station and you have no Battery Cell (and wait for an urgent charge, up to
+    patience ticks, while a teammate is on this level). Else None."""
+    return _call('ask_for_help', js.askForHelp, my, patience)
+
+
+def help_team(my, min_priority=1):
+    """Answer your teammates' calls on this level, the most urgent first: bring a Repair Kit or Battery
+    Cell, join an attack the team would win (any, with priority 3), or wait while a Scout finds the way.
+    None when there's nothing it can do. min_priority=2 or 3 leaves out less urgent calls."""
+    return _call('help_team', js.helpTeam, my, min_priority)
+
+
+def attack_together(my, patience=1200):
+    """On the Station of a level guarded by a Warden: call attack there, and wait up to patience ticks
+    until a teammate has called it too, so you go to the Warden together. Else None."""
+    return _call('attack_together', js.attackTogether, my, patience)
 
 
 # ---------------------------------------------------------------- one-line steps

@@ -2,36 +2,34 @@
 #
 # @name Fighter (Python)
 # @description Lets the Scout find the way, collects loot on Station
-#   levels, and attacks each Warden together with the Scout. Tells the
-#   Hauler when the Warden is gone.
+#   levels, and attacks each Warden together with the Scout. It answers
+#   any teammate's call for help.
 # @designer Descent samples
 # @version 1.0
 # @colour red
-# @traits Teamwork, Radio
+# @traits Teamwork
 #
 # The team (tick Expedition team, and load all three):
 #   Scout     goes first and finds the way; the others wait for it.
 #   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 #   Hauler    carries loot to the Stations, and keeps away from Wardens.
 #
-# What they say by radio, one word at a time:
-#   scouting  the Scout is at work here: wait, its map will show the way
-#   ready     charged and repaired on a guarded level: let's attack
-#   clear     the Warden is destroyed: the Hauler can come
+# They work together through the calls every robot understands, so any other
+# robot that uses ask_for_help and help_team can join them:
+#   scout(pos)             I'm finding the way here: wait for my map
+#   attack(pos, priority)  come and attack with me
+#   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
 #
-# It is Lesson 5, plus the radio and a job: collecting. On its own it finds
+# It is Lesson 5, plus the calls and a job: collecting. On its own it finds
 # its own way and fights only the Wardens it would beat alone.
 #
 # TRY THIS
 #   - WIN_MARGIN: with two robots shooting, can the team take bigger risks?
-#   - Add a word of your own: the Fighter Says 'energy' when it runs low, and
-#     the Hauler Drops a Battery Cell for it at the next Station.
+#   - help_team answers every call. Try help_team(my, 3): it then comes only
+#     when it's urgent. Better or worse for the team?
 
 from descent import *
 
-FOLLOW_TO = 19       # the deepest level where it lets the Scout find the way
-QUIET = 1500         # not heard from the Scout for this long: go on without it
-PATIENCE = 1500      # how long to wait for the Scout at a Station
 MARGIN = 0.8         # energy to keep: under 1, as the Scout's map saves so much walking
 SPARE = 300          # and keep this much on top
 MIN_WORTH = 10       # skip loot worth less than this (times the depth's drain)
@@ -109,10 +107,10 @@ def wardens_seen(my):
 
 
 def beats(my, warden):
-    """Would it beat this Warden, with time to spare? Every teammate that said
-    'ready' here is shooting it too, so the Warden falls that much sooner."""
+    """Would it beat this Warden, with time to spare? Every teammate that has
+    called attack here is shooting it too, so the Warden falls that much sooner."""
     t = threat(my, warden)
-    shooters = 1 + len(who_said(my, 'ready'))
+    shooters = 1 + len(calls(my, 'attack'))
     return t.myTicks / shooters * WIN_MARGIN < t.theirTicks
 
 
@@ -140,6 +138,9 @@ def warden_plan(my):
     # 2. One it would beat (and none it wouldn't): fight it for the Core.
     if len(easy) == len(seen) and not station_first:
         w = easy[0]
+        call = attack(w.pos, 3)         # every teammate with a weapon can join in
+        if call:
+            return call
         if can_hit(my, w.pos):
             return Attack(w.pos)
         return go_to(my, w.pos, w.name)
@@ -172,66 +173,6 @@ def warden_plan(my):
     return flee(my, seen[0]) or explore(my)
 
 
-# ---------------------------------------------------------------- the radio
-
-said = {}
-
-
-def say_once(my, word):
-    """Says a word to the team, once on each level. None if it has said it here."""
-    if not my.team or said.get(word) == my.depth:
-        return None
-    said[word] = my.depth
-    return Say(word)
-
-
-def who_said(my, word):
-    """The messages from teammates that said this word on this level."""
-    return [m for m in radio(my) if m.text == word and m.depth == my.depth]
-
-
-def follow(my):
-    """Wait at the Landing while the Scout finds the way: once it has, the way is
-    on this robot's map too. If the Scout goes quiet, or is on a deeper level
-    already, don't wait."""
-    if not my.team or my.depth > FOLLOW_TO:
-        return None
-    way = my.station if my.nextStation == my.depth else my.shaft
-    if way is not None:
-        return None
-    last = next((m for m in radio(my, QUIET) if m.text == 'scouting'), None)
-    if last is None:
-        # Not heard from: only wait at the very start, for its first call.
-        return Wait(20) if my.rules.duration - my.gameTime <= 50 else None
-    return Wait(20) if last.depth <= my.depth else None
-
-
-ready_since = 0
-
-
-def muster(my):
-    """On a guarded level's Station: say 'ready', and wait for the other fighting
-    robot to say it too, so both reach the Warden together."""
-    global ready_since
-    if not my.team or len(my.wardens) == 0 or not on_station(my):
-        return None
-    call = say_once(my, 'ready')
-    if call:
-        ready_since = my.gameTime
-        return call
-    if len(who_said(my, 'ready')) > 0 or ready_since - my.gameTime > PATIENCE:
-        return None
-    return Wait(20)
-
-
-def all_clear(my):
-    """The Wardens here are destroyed: tell the Hauler, who is waiting for it."""
-    if len(my.wardens) == 0:
-        return None
-    beaten = [m for m in my.monsters if m.warden and not m.isAlive]
-    return say_once(my, 'clear') if len(beaten) >= len(my.wardens) else None
-
-
 def collect(my):
     """Fetches the loot it can afford to, and banks it. None when it's time to move on."""
     if should_move_on(my, MARGIN, SPARE):
@@ -251,17 +192,17 @@ def collect(my):
 
 
 def survive(my):
-    """Everything Lesson 5 does to stay alive and charged, with the two radio calls
-    for a Warden's level. None when there's nothing to do but the robot's own job."""
+    """Everything Lesson 5 does to stay alive and charged, and attacking a
+    Warden together. None when there's nothing to do but the robot's own job."""
     # 1. Gear and shields, devices when needed, banking at Stations.
     action = (gear_up(my) or bank_loot(my) or fetch_gear(my)
               or swap_shield(my) or use_when_needed(my))
     if action:
         return action
 
-    # 2. Wardens: charge at the Station, get ready together, then the plan.
+    # 2. Wardens: charge at the Station, gather for the attack, then the plan.
     if len(my.wardens) > 0:
-        together = recharge(my) or muster(my) or all_clear(my)
+        together = recharge(my) or attack_together(my)
         if together:
             return together
     plan = warden_plan(my)
@@ -311,5 +252,5 @@ def survive(my):
 
 
 def run(my):
-    return (survive(my) or follow(my)
+    return (survive(my) or ask_for_help(my) or help_team(my)
             or (collect(my) if my.hasStation else None) or head_down(my))

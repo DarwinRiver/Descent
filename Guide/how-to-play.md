@@ -70,29 +70,44 @@ The dungeon's name is its seed: the same name always makes the same dungeon, and
 ### Expedition team
 The robots work together and get one score:
 
-- **One map.** What one robot sees, the whole team knows: tiles, loot and the traps it found, even on a level the others haven't reached yet. Monsters aren't on the shared map, so a robot that meets one can warn the others.
-- **Radio.** `Say` sends a message to every teammate, on any level. It takes one tick and no energy. Messages arrive in `my.messages`, and `radio(my)` lists them, newest first, with who said it (`name`), where it was (`depth`, `pos`) and what it said (`text`).
+- **One map.** What one robot sees, the whole team knows: tiles, loot, traps and monsters, even on a level the others haven't reached yet. A monster is shown where a robot last saw it. Robots always know where their teammates on the same level are.
+- **Calls.** Robots ask each other for help with calls every robot understands: `heal`, `charge`, `attack` and `scout`. See below.
+- **Radio.** For anything else, `Say` sends a message to every teammate, on any level. It takes one tick and no energy. Messages arrive in `my.messages`, and `radio(my)` lists them, newest first, with who said it (`name`), where it was (`depth`, `pos`) and what it said (`text`).
 - **One score** = everything the team banked + 10 × depth² for the deepest robot + 2,000 for each Warden any robot got past. Depth and Wardens count once, however many robots get there, so it pays to send some robots deep while others collect and bank loot.
 - **Handing things over.** One robot can `Drop` an item for another to `Take`.
 
 Each robot still has its own battery, Station charge and supply-cache items. A team run doesn't change the records on the robots' cards.
 
-This robot tells its team about the first monster it sees on each level:
+#### Calls every robot understands
+Robots ask each other for help with four calls. They're built in, so robots written by people who have never met can work together:
+
+| Call | What it tells the team |
+|---|---|
+| `heal(pos, priority)` | I need my armor repaired, at `pos` |
+| `charge(pos, priority)` | I need energy, at `pos` |
+| `attack(pos, priority)` | come and attack the monster at `pos` with me (with no monster there: gather at `pos` for an attack) |
+| `scout(pos, priority)` | I'm finding the way on this level: wait for my map |
+
+`priority` is 1 (when you can), 2 (soon, the default) or 3 (now). A call takes one tick and no energy, like `Say`. It stands until it's answered, the robot leaves the level, or 1,500 ticks pass. Each call returns `None` when the same call already stands or there's nothing to ask for, so you can chain them with `or`.
+
+Two helpers do the usual asking and answering:
+
+- `ask_for_help(my)` calls `heal` when your armor is at half or less, and `charge` when your energy is well short of the next Station.
+- `help_team(my)` answers teammates on your level, the most urgent first. It brings a Repair Kit or Battery Cell, joins an attack the team would win (or any attack with priority 3), or waits for a Scout's map.
+
+Add both to any robot, just before it heads down, and it's a team player:
 
 ```python
 from descent import *
 
-warned = 0
-
 def run(my):
-    global warned
-    seen = known_monsters(my)
-    if my.team and seen and warned < my.depth:
-        warned = my.depth
-        return Say(f'{seen[0].kind} on Depth {my.depth}')
-    return gear_up(my) or bank(my) or recharge(my) or head_down(my)
+    return (use_when_needed(my) or defend(my) or recharge(my)
+            or ask_for_help(my) or help_team(my) or head_down(my))
 ```
 
+To answer calls in your own way, `calls(my)` lists them: each has `kind`, `pos`, `priority`, `name` (who called), `age` and `distance`. To help by hand, stand next to a teammate and use a Repair Kit or Battery Cell on it: `Use('Battery Cell', mate.pos)`. On a Warden's Station, `attack_together(my)` calls `attack` and waits for a teammate to join.
+
+### After the launch
 When every expedition has ended, the results rank the robots by score, with a recap and a tip for each. **Again in the same dungeon** and **Again in a new dungeon** launch again.
 
 **In The Dungeon:** the **Speed** slider starts at 1× and runs from 0.05× (a robot step every few seconds) up to Max; drag it all the way left to pause. The keys `-` and `+` halve and double it, and space pauses and resumes. The race waits while you look at another screen. Each map shows where its robot is heading, and names the loot, Stations and Shops it knows of.
@@ -148,15 +163,15 @@ The samples are commented, with things to try:
 - **Brawler**: fights every monster it would beat, Wardens included.
 
 ### A sample team
-Load **Scout**, **Fighter** and **Hauler** into three slots and tick **Expedition team**. They talk in three words:
+Load **Scout**, **Fighter** and **Hauler** into three slots and tick **Expedition team**. They work together through the calls every robot understands:
 
-| Word | Who says it | What the others do |
+| Call | Who makes it | What the others do |
 |---|---|---|
-| `scouting` | the Scout, on each level | wait at the Landing, then walk straight to what it found |
-| `ready` | the Scout and the Fighter, charged up on a Warden's level | when both have said it, attack the Warden together |
-| `clear` | whoever sees the Warden destroyed | the Hauler leaves the Station and collects the loot |
+| `scout` | the Scout, on each level | wait at the Landing, then walk straight to what it found |
+| `attack` | the Scout and the Fighter, charged up on a Warden's level | when both have called, attack the Warden together |
+| `heal`, `charge` | any of them, when it runs low | a teammate with a Repair Kit or Battery Cell to spare brings it |
 
-A robot that hears nothing for a while goes on alone, so the team survives losing its Scout.
+The unarmed Hauler stays by the Station until the shared map shows the Warden destroyed. Calls end when the robot that made them is lost, so the team survives losing its Scout. Swap any of the three for a robot of your own: with `ask_for_help` and `help_team` in it, it fits in.
 
 ## Debugging your robot
 - **An error with a line number:** the code has a mistake there; the message says what, often with a hint. A syntax error found at **Launch** keeps you in the workshop and puts the cursor on its line.

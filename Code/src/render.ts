@@ -377,6 +377,9 @@ function drawLabels(g: CanvasRenderingContext2D, e: Expedition, width: number) {
         const colour = best.isTreasure ? '#ffd34d' : best.name === UNKNOWN_DEVICE ? '#b48cff' : best.isDevice ? '#5fd3a8' : '#d5dbe3';
         labels.push({ x, y, text, colour, rank: best.isTreasure ? 1 : 2 });
     }
+    // The team's calls for help on this level.
+    if (e.dungeon.team) for (const c of e.dungeon.openCalls()) if (c.depth === e.depth && c.kind !== 'scout')
+        labels.push({ x: c.pos.x, y: c.pos.y, text: `${c.name}: ${c.kind}${'!'.repeat(c.priority)}`, colour: '#ff8fa3', rank: -1 });
     labels.sort((a, b) => a.rank - b.rank);   // Station and Shop first, then treasure
     g.font = '9px system-ui';
     g.textBaseline = 'middle';

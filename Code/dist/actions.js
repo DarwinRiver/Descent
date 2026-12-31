@@ -39,6 +39,20 @@ class Attack extends Action {
 class Say extends Action {
     constructor(message) { super(); this.command = 'say'; this.message = message; }
 }
+/** The calls a robot can make to its team: every robot understands these. */
+const CALL_KINDS = ['heal', 'charge', 'attack', 'scout'];
+/** A call to the team. Programs make one with heal, charge, attack or scout (helpers.ts). */
+class Call extends Action {
+    kind;
+    priority;
+    constructor(kind, pos, priority = 2) {
+        super();
+        this.command = 'call';
+        this.kind = kind;
+        this.priority = priority;
+        this.target = new Vector(pos.x, pos.y);
+    }
+}
 class Descend extends Action {
     constructor() { super(); this.command = 'descend'; }
 }

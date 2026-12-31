@@ -2,34 +2,32 @@
 //
 // @name Fighter
 // @description Lets the Scout find the way, collects loot on Station
-//   levels, and attacks each Warden together with the Scout. Tells the
-//   Hauler when the Warden is gone.
+//   levels, and attacks each Warden together with the Scout. It answers
+//   any teammate's call for help.
 // @designer Descent samples
 // @version 1.0
 // @colour red
-// @traits Teamwork, Radio
+// @traits Teamwork
 //
 // The team (tick Expedition team, and load all three):
 //   Scout     goes first and finds the way; the others wait for it.
 //   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 //   Hauler    carries loot to the Stations, and keeps away from Wardens.
 //
-// What they say by radio, one word at a time:
-//   scouting  the Scout is at work here: wait, its map will show the way
-//   ready     charged and repaired on a guarded level: let's attack
-//   clear     the Warden is destroyed: the Hauler can come
+// They work together through the calls every robot understands, so any other
+// robot that uses askForHelp and helpTeam can join them:
+//   scout(pos)             I'm finding the way here: wait for my map
+//   attack(pos, priority)  come and attack with me
+//   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
 //
-// It is Lesson 5, plus the radio and a job: collecting. On its own it finds
+// It is Lesson 5, plus the calls and a job: collecting. On its own it finds
 // its own way and fights only the Wardens it would beat alone.
 //
 // TRY THIS
 //   - WIN_MARGIN: with two robots shooting, can the team take bigger risks?
-//   - Add a word of your own: the Fighter Says 'energy' when it runs low, and
-//     the Hauler Drops a Battery Cell for it at the next Station.
+//   - helpTeam answers every call. Try helpTeam(myData, 3): it then comes only
+//     when it's urgent. Better or worse for the team?
 
-const FOLLOW_TO = 19;       // the deepest level where it lets the Scout find the way
-const QUIET = 1500;         // not heard from the Scout for this long: go on without it
-const PATIENCE = 1500;      // how long to wait for the Scout at a Station
 const MARGIN = 0.8;         // energy to keep: under 1, as the Scout's map saves so much walking
 const SPARE = 300;          // and keep this much on top
 const MIN_WORTH = 10;       // skip loot worth less than this (times the depth's drain)
@@ -93,11 +91,11 @@ function wardensSeen(myData) {
     return knownMonsters(myData, 60).filter(m => m.warden);
 }
 
-// Would it beat this Warden, with time to spare? Every teammate that said
-// 'ready' here is shooting it too, so the Warden falls that much sooner.
+// Would it beat this Warden, with time to spare? Every teammate that has
+// called attack here is shooting it too, so the Warden falls that much sooner.
 function beats(myData, warden) {
     const t = threat(myData, warden);
-    const shooters = 1 + whoSaid(myData, 'ready').length;
+    const shooters = 1 + calls(myData, 'attack').length;
     return t.myTicks / shooters * WIN_MARGIN < t.theirTicks;
 }
 
@@ -121,6 +119,8 @@ function wardenPlan(myData) {
     // 2. One it would beat (and none it wouldn't): fight it for the Core.
     if (easy.length == seen.length && !stationFirst) {
         const w = easy[0];
+        const call = attack(w.pos, 3);          // every teammate with a weapon can join in
+        if (call) return call;
         if (canHit(myData, w.pos)) return new Attack(w.pos);
         return goTo(myData, w.pos, w.name);
     }
@@ -147,52 +147,6 @@ function wardenPlan(myData) {
     return flee(myData, seen[0]) || explore(myData);
 }
 
-// ---------------------------------------------------------------- the radio
-
-// Says a word to the team, once on each level. Null if it has said it here.
-const said = {};
-function sayOnce(myData, word) {
-    if (!myData.team || said[word] == myData.depth) return null;
-    said[word] = myData.depth;
-    return new Say(word);
-}
-
-// The messages from teammates that said this word on this level.
-function whoSaid(myData, word) {
-    return radio(myData).filter(m => m.text == word && m.depth == myData.depth);
-}
-
-// Wait at the Landing while the Scout finds the way: once it has, the way is
-// on this robot's map too. If the Scout goes quiet, or is on a deeper level
-// already, don't wait.
-function follow(myData) {
-    if (!myData.team || myData.depth > FOLLOW_TO) return null;
-    const way = myData.nextStation == myData.depth ? myData.station : myData.shaft;
-    if (way) return null;
-    const last = radio(myData, QUIET).find(m => m.text == 'scouting');
-    // Not heard from: only wait at the very start, for its first call.
-    if (!last) return myData.rules.duration - myData.gameTime <= 50 ? new Wait(20) : null;
-    return last.depth <= myData.depth ? new Wait(20) : null;
-}
-
-// On a guarded level's Station: say 'ready', and wait for the other fighting
-// robot to say it too, so both reach the Warden together.
-let readySince = 0;
-function muster(myData) {
-    if (!myData.team || myData.wardens.length == 0 || !onStation(myData)) return null;
-    const call = sayOnce(myData, 'ready');
-    if (call) { readySince = myData.gameTime; return call; }
-    if (whoSaid(myData, 'ready').length > 0 || readySince - myData.gameTime > PATIENCE) return null;
-    return new Wait(20);
-}
-
-// The Wardens here are destroyed: tell the Hauler, who is waiting for it.
-function allClear(myData) {
-    if (myData.wardens.length == 0) return null;
-    const beaten = myData.monsters.filter(m => m.warden && !m.isAlive);
-    return beaten.length >= myData.wardens.length ? sayOnce(myData, 'clear') : null;
-}
-
 // Fetches the loot it can afford to, and banks it. Null when it's time to move on.
 function collect(myData) {
     if (shouldMoveOn(myData, MARGIN, SPARE)) return null;
@@ -207,15 +161,15 @@ function collect(myData) {
     return null;
 }
 
-// Everything Lesson 5 does to stay alive and charged, with the two radio calls
-// for a Warden's level. Null when there's nothing to do but the robot's own job.
+// Everything Lesson 5 does to stay alive and charged, and attacking a
+// Warden together. Null when there's nothing to do but the robot's own job.
 function survive(myData) {
     // 1. Gear and shields, devices when needed, banking at Stations.
     const action = gearUp(myData) || bankLoot(myData) || fetchGear(myData) || swapShield(myData) || useWhenNeeded(myData);
     if (action) return action;
-    // 2. Wardens: charge at the Station, get ready together, then the plan.
+    // 2. Wardens: charge at the Station, gather for the attack, then the plan.
     if (myData.wardens.length > 0) {
-        const together = recharge(myData) || muster(myData) || allClear(myData);
+        const together = recharge(myData) || attackTogether(myData);
         if (together) return together;
     }
     const plan = wardenPlan(myData);
@@ -255,6 +209,6 @@ function survive(myData) {
 }
 
 function run(myData) {
-    return survive(myData) || follow(myData)
+    return survive(myData) || askForHelp(myData) || helpTeam(myData)
         || (myData.hasStation ? collect(myData) : null) || headDown(myData);
 }

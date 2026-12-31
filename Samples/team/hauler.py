@@ -4,21 +4,22 @@
 # @description Carries no weapon, so it has room for more loot. Waits
 #   for the Scout to find the way, collects what it can afford on every
 #   level, banks it at the Stations, and stays by the Station on a Warden's
-#   level until it hears that the Warden is gone.
+#   level until the Warden is gone.
 # @designer Descent samples
 # @version 1.0
 # @colour gold
-# @traits Teamwork, Radio
+# @traits Teamwork
 #
 # The team (tick Expedition team, and load all three):
 #   Scout     goes first and finds the way; the others wait for it.
 #   Fighter   follows, collects loot, and fights the Wardens with the Scout.
 #   Hauler    carries loot to the Stations, and keeps away from Wardens.
 #
-# What they say by radio, one word at a time:
-#   scouting  the Scout is at work here: wait, its map will show the way
-#   ready     charged and repaired on a guarded level: let's attack
-#   clear     the Warden is destroyed: the Hauler can come
+# They work together through the calls every robot understands, so any other
+# robot that uses ask_for_help and help_team can join them:
+#   scout(pos)             I'm finding the way here: wait for my map
+#   attack(pos, priority)  come and attack with me
+#   heal(pos, priority), charge(pos, priority)  I need repairs, or energy
 #
 # TRY THIS
 #   - Take out wait_for_clear. What does The Foreman do to a robot with a full
@@ -28,8 +29,6 @@
 
 from descent import *
 
-FOLLOW_TO = 19       # the deepest level where it lets the Scout find the way
-QUIET = 1500         # not heard from the Scout for this long: go on without it
 PATIENCE = 3000      # how long to wait at a Station for the Warden to be beaten
 MARGIN = 0.8         # energy to keep: under 1, as the Scout's map saves so much walking
 SPARE = 300          # and keep this much on top
@@ -77,37 +76,16 @@ def stay_alive(my):
     return None
 
 
-# ---------------------------------------------------------------- the radio
-
-def who_said(my, word):
-    """The messages from teammates that said this word on this level."""
-    return [m for m in radio(my) if m.text == word and m.depth == my.depth]
-
-
-def follow(my):
-    """Wait at the Landing while the Scout finds the way: once it has, the way is
-    on this robot's map too. If the Scout goes quiet, or is on a deeper level
-    already, don't wait."""
-    if not my.team or my.depth > FOLLOW_TO:
-        return None
-    way = my.station if my.nextStation == my.depth else my.shaft
-    if way is not None:
-        return None
-    last = next((m for m in radio(my, QUIET) if m.text == 'scouting'), None)
-    if last is None:
-        # Not heard from: only wait at the very start, for its first call.
-        return Wait(20) if my.rules.duration - my.gameTime <= 50 else None
-    return Wait(20) if last.depth <= my.depth else None
-
-
 waiting = {'depth': 0, 'since': 0}
 
 
 def wait_for_clear(my):
-    """On a Warden's level: stay on the Station until the team says 'clear'."""
+    """On a Warden's level: stay on the Station until the team's map shows
+    every Warden here destroyed."""
     if not my.team or len(my.wardens) == 0 or not on_station(my):
         return None
-    if len(who_said(my, 'clear')) > 0:
+    beaten = [m for m in my.monsters if m.warden and not m.isAlive]
+    if len(beaten) >= len(my.wardens):
         return None
     if waiting['depth'] != my.depth:
         waiting['depth'], waiting['since'] = my.depth, my.gameTime
@@ -143,6 +121,6 @@ def search(my):
 def run(my):
     return (gear_up(my) or fetch_gear(my, ['Capacitor']) or bank_loot(my) or use_when_needed(my)
             or stay_alive(my) or recharge(my)
-            or wait_for_clear(my) or follow(my)
+            or wait_for_clear(my) or ask_for_help(my) or help_team(my)
             or collect(my) or (scan_when_useful(my) if my.hasStation else None) or open_vault(my) or search(my)
             or head_down(my))

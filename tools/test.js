@@ -908,18 +908,93 @@ async function check(name, fn) {
         assert.deepStrictEqual(await play(), await play());
     });
 
-    await check('the sample team talks: the Scout calls, the fighters get ready together, and the Hauler waits for the all-clear', async () => {
-        const list = await runShared(game, ['scout', 'fighter', 'hauler'].map(n => sample(`team/${n}.js`)), 'fresh-1', ['Scout', 'Fighter', 'Hauler'], { team: true });
+    // Robots of one team on a level (A, B, C...), idle: the tests make their moves.
+    const teamOn = (seed, depth, n = 2, team = true) => {
+        const w = new (game.get('World'))(seed, { team });
+        const robots = ['A', 'B', 'C'].slice(0, n).map((name, i) => new Expedition(name, seed, localBot(game, 'function run(d){ return new Wait(5); }', i), { dungeon: w }));
+        for (const r of robots) if (depth > 1) r.enterLevel(depth);
+        return { w, robots };
+    };
+    // One helper's answer on a robot's turn, as its program would get it.
+    const ask = (e, code) => localBot(game, `function run(myData) { return ${code}; }`, 1).decide(e.myData()).then(d => { if (d.error) throw new Error(d.error); return d.action; });
+
+    await check('expedition team: monsters are on the shared map, and none carry over from the level above', async () => {
+        const { robots: [a, b] } = teamOn('team-monsters', 16);
+        assert.strictEqual(b.myData().monsters.length, a.myData().monsters.length);
+        const m = a.monsters.find(x => x.alive && !b.knownMonsters.has(x.id));
+        a.see(m);
+        assert.ok(b.myData().monsters.some(x => x.id === m.id && x.isAlive));
+        a.enterLevel(17);
+        assert.ok(a.knownMonsters !== b.knownMonsters);
+        const rivals = teamOn('team-monsters', 16, 2, false).robots;
+        rivals[0].see(rivals[0].monsters.find(x => x.id === m.id));
+        assert.ok(!rivals[1].knownMonsters.has(m.id), 'rivals share monsters');
+    });
+
+    await check('team calls: made once, listed for the others, and ended when met or the robot leaves', async () => {
+        const { robots: [a, b] } = teamOn('team-calls', 3);
+        a.energy = 1000;
+        const call = await ask(a, 'charge(here(myData), 3)');
+        assert.deepStrictEqual([call.command, call.kind, call.priority], ['call', 'charge', 3]);
+        const energy = a.energy;
+        a.doCall(call);
+        assert.strictEqual(a.energy, energy);
+        const heard = await ask(b, "calls(myData).map(c => [c.kind, c.name, c.priority, c.robotID])");
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(heard)), [['charge', 'A', 3, 0]]);
+        assert.strictEqual(await ask(a, 'charge(here(myData), 3)'), null, 'the same call twice');
+        assert.strictEqual(await ask(a, 'heal(here(myData))'), null, 'nothing to repair');
+        a.energy = a.stats().maxEnergy;
+        assert.strictEqual(b.myData().calls.length, 0, 'answered');
+        a.energy = 1000; a.doCall(call); a.enterLevel(4);
+        assert.strictEqual(b.myData().calls.length, 0, 'it left the level');
+        // Nobody to call outside a team.
+        const { robots: [lone] } = teamOn('team-calls', 3, 2, false);
+        lone.energy = 1000;
+        assert.strictEqual(await ask(lone, 'charge(here(myData), 3) || scout(here(myData)) || askForHelp(myData) || helpTeam(myData)'), null);
+        lone.doCall(call);
+        assert.strictEqual(lone.lastAction.status, 'failed');
+    });
+
+    await check('team calls: helpTeam brings a Battery Cell or Repair Kit to the robot that called', async () => {
+        const { robots: [a, b] } = teamOn('team-rescue', 18);
+        const makeItem = game.get('makeItem');
+        a.energy = 500;
+        a.doCall(await ask(a, 'askForHelp(myData)'));
+        assert.strictEqual(await ask(b, 'helpTeam(myData)'), null, 'nothing to give');
+        b.energy = b.stats().maxEnergy;
+        b.items.push(makeItem('Battery Cell', 3));
+        const use = await ask(b, 'helpTeam(myData)');
+        assert.strictEqual(use.command, 'use');
+        const mine = b.energy;
+        b.doUse(use);
+        assert.ok(a.energy === a.stats().maxEnergy && b.energy < mine, `A has ${a.energy}`);
+        assert.ok(!b.items.some(i => i.name === 'Battery Cell') && b.myData().calls.length === 0);
+        const plate = makeItem('Armor', 15); plate.isEquipped = true; plate.stats.armor = 1; a.items.push(plate);
+        a.doCall(await ask(a, 'askForHelp(myData)'));
+        b.items.push(makeItem('Repair Kit', 3));
+        b.doUse(await ask(b, 'helpTeam(myData)'));
+        assert.ok(a.stats().armor > 1 && b.used['Repair Kit'] === 1);
+    });
+
+    await check('team calls: attack is about the monster there, and ends when it is destroyed', async () => {
+        const { robots: [a, b] } = teamOn('team-attack', 16);
+        const m = a.monsters.find(x => x.alive && !x.disguised && a.pos.getDistanceTo(x.pos) > 2);
+        a.see(m);
+        a.doCall(await ask(a, `attack({ x: ${m.pos.x}, y: ${m.pos.y} }, 3)`));
+        assert.strictEqual(b.myData().calls[0].monsterID, m.id);
+        b.knownMonsters.get(m.id).isAlive = false;
+        assert.strictEqual(a.myData().calls.length, 0);
+    });
+
+    await check('the sample team works through the calls: the Scout scouts, two attack together, the Hauler waits', async () => {
+        const list = await runShared(game, ['scout', 'fighter', 'hauler'].map(n => sample(`team/${n}.js`)), 'fresh-3', ['Scout', 'Fighter', 'Hauler'], { team: true });
         const [scout, fighter, hauler] = list;
         for (const e of list) assert.strictEqual(e.errors, 0, `${e.name}: ${e.firstError}`);
-        const heard = (word, from) => hauler.messages.find(m => m.text === word && (!from || m.name === from));
-        assert.ok(scout.log.some(l => l.text === 'Says: scouting'));
-        for (const e of [scout, fighter]) assert.ok(e.log.some(l => l.text === 'Says: ready'), `${e.name} never got ready`);
-        const clear = heard('clear');
-        assert.ok(clear, 'nobody said clear');
-        // The Hauler sat on that level's Station until it heard.
-        const level = hauler.levels.find(l => l.depth === clear.depth);
-        assert.ok(level && (level.left < 0 || level.left > R.duration - clear.time), 'the Hauler left before the all-clear');
+        assert.ok(scout.log.some(l => /^Calls the team: scout/.test(l.text)));
+        for (const e of [scout, fighter]) assert.ok(e.log.some(l => /^Calls the team: attack/.test(l.text)), `${e.name} never called attack`);
+        assert.ok(!list.some(e => e.log.some(l => /^Says/.test(l.text))), 'no private words');
+        assert.ok(list.some(e => e.log.some(l => /^Uses a (Battery Cell|Repair Kit) on (Scout|Fighter|Hauler)/.test(l.text))), 'nobody helped a teammate');
+        assert.ok(hauler.deepest > 20, 'the team got past the first Warden');
     });
 
     await check('pages made from Markdown are up to date (node tools/pages.js)', () => {
