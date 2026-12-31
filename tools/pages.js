@@ -128,16 +128,16 @@ function render(md, ids, opts = {}) {
     return out.join('\n');
 }
 
-// The header on every page: three links, then The Library's menu. On index.html,
+// The header on every page: four links, then The Library's menu. On index.html,
 // links without .html are its screens.
-const NAV = [['home', 'Home'], ['workshop', 'The Workshop'], ['dungeon', 'The Dungeon']];
+const NAV = [['home', 'Home'], ['party', 'Party'], ['deck', 'Deck'], ['dungeon', 'The Dungeon']];
 const LIBRARY = [['help', 'How to play'], ['tutorials.html', 'Tutorials'], ['bestiary.html', 'Bestiary'], ['treasury.html', 'Treasury'],
     ['reference.html', 'Dictionary'], ['teachers.html', 'For teachers']];
 function nav(page) {
     const link = ([to, label], indent) => {
         const screen = !to.endsWith('.html');
         const href = screen ? (page === 'index.html' ? `#${to}` : `index.html#${to}`) : to;
-        return `${indent}<a href="${href}"${screen ? ` data-screen="${to}"` : ''}${to === page ? ' aria-current="page"' : ''}>${label}</a>`;
+        return `${indent}<a href="${href}"${screen ? ` data-screen="${to}"` : ''}${to === page ? ' aria-current="page"' : ''}>${label}${to === 'party' && page === 'index.html' ? ' <span class="nav-count"></span>' : ''}</a>`;
     };
     return `<nav class="site-nav">
 ${NAV.map(l => link(l, '      ')).join('\n')}
