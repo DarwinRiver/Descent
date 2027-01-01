@@ -123,12 +123,13 @@ button.dice { padding: 4px 6px; line-height: 0; }
 #leaderboard tr.team td { font-weight: 700; border-top: 1px solid var(--muted); }
 #leaderboard .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 #views { display: flex; flex-wrap: wrap; gap: 16px; }
-.view { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; border-top: 4px solid var(--view-colour); width: 566px; }
+.view { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; border-top: 4px solid var(--view-colour); width: 566px; max-width: 100%; }
 .view h3 { margin: 0 0 4px; font-size: 16px; }
 .view .status { color: var(--muted); font-size: 13px; min-height: 2.9em; }
 .view .board { display: flex; gap: 6px; }
-.view canvas.level { width: 480px; height: 480px; image-rendering: pixelated; border-radius: 4px; }
-.view canvas.gauge { width: 56px; height: 480px; border-radius: 4px; }
+.view canvas { min-width: 0; height: auto; }   /* both shrink together on a phone */
+.view canvas.level { flex: 0 1 480px; aspect-ratio: 1; image-rendering: pixelated; border-radius: 4px; }
+.view canvas.gauge { flex: 0 1 56px; aspect-ratio: 56 / 480; border-radius: 4px; }
 .energy { position: relative; height: 14px; background: #0b0d10; border: 1px solid var(--line); border-radius: 4px; margin: 8px 0 4px; overflow: hidden; }
 .energy .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #4cc471; }
 .energy .marker { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; }
@@ -141,7 +142,8 @@ button.dice { padding: 4px 6px; line-height: 0; }
 .recap { margin-top: 8px; padding: 10px; background: #0b0d10; border-radius: 6px; font-size: 13.5px; }
 .recap .ended { color: #ff8f8f; font-weight: 600; }
 .recap .tip { color: #9fd3a8; margin-top: 6px; }
-#results { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+#results { margin: 8px 0 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+#results .table-wrap { overflow-x: auto; }
 #results table { border-collapse: collapse; }
 #results td, #results th { padding: 4px 16px 4px 0; text-align: left; }
 
@@ -372,3 +374,22 @@ a.button { display: inline-block; text-decoration: none; }
 .nav-menu-list a { white-space: nowrap; -webkit-tap-highlight-color: transparent; }
 /* When the header wraps (phones), The Library sits at the left: open its menu rightwards. */
 @media (max-width: 720px) { .nav-menu-list { left: 0; right: auto; } }
+/* The Dungeon on a phone: a shorter header, and only the columns that fit (each robot's energy and load are under its map). */
+@media (max-width: 720px) {
+  .topbar { padding: 8px 16px; }
+  .site-nav a, .nav-menu-button { padding: 4px 8px; }
+  .topbar #race-controls { justify-content: flex-start; gap: 6px 12px; }
+  #speed { width: 150px; }
+  .controls .seed-label { margin-left: 0; }
+  main { padding: 16px; }
+  #leaderboard th:nth-child(3), #leaderboard td:nth-child(3), #leaderboard th:nth-child(4), #leaderboard td:nth-child(4) { display: none; }
+  #leaderboard th, #leaderboard td, #results th, #results td { padding-right: 10px; }
+  #results { padding: 12px; }
+  /* How each robot ended goes on a line of its own. */
+  #results .ends, #results .ends tbody { display: block; }
+  #results .ends tr { display: grid; grid-template-columns: 1fr repeat(2, 64px); padding: 4px 0; border-top: 1px solid var(--line); }
+  #results .ends.solo tr { grid-template-columns: 1fr repeat(3, 60px); }
+  #results .ends tr:first-child { border: 0; }
+  #results .ends th:last-child { display: none; }
+  #results .ends td:last-child { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+}
