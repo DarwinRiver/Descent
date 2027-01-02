@@ -317,6 +317,7 @@ function startArena(list: Runner[]) {
     if (isPaused()) { ($('speed') as HTMLInputElement).value = resumeAt; showSpeed(); }
     $('arena-seed').textContent = seedText;
     $('results').hidden = true;
+    $('leaderboard').hidden = false;
     const views = $('views');
     views.innerHTML = '';
     for (const r of runners) {
@@ -511,20 +512,23 @@ function showResults() {
     const headline = team ? `The team scored ${w.teamScore}` : `${escapeHTML(sorted[0].expedition.name)} scored ${sorted[0].expedition.score}`;
     const how = team ? `${teamSum(w)}.` : 'It went down alone. Add another card to your party, and they go down as a team.';
     const table = team
-        ? `<table><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>How it ended</th></tr>
+        ? `<table class="ends"><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>How it ended</th></tr>
         ${runners.map(r => `<tr><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`
-        : `<table><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
+        : `<table class="ends solo"><tr><th>Robot</th><th>Depth</th><th>Banked</th><th>Score</th><th>How it ended</th></tr>
         ${runners.map(r => `<tr><td>${escapeHTML(r.expedition.name)}</td><td>${r.expedition.depth}</td><td>${r.expedition.wealth}</td><td><strong>${r.expedition.score}</strong></td><td>${escapeHTML(endedBrief(r))}</td></tr>`).join('')}</table>`;
     box.innerHTML = `<h3>${headline} in <strong>${escapeHTML(seedText)}</strong></h3>${how ? `<p class="muted">${how}</p>` : ''}
-        ${table}
-        ${watching ? '' : runsHere(w)}
+        <div class="table-wrap">${table}</div>
+        ${watching ? '' : `<div class="table-wrap">${runsHere(w)}</div>`}
         <div class="row"><button id="again" class="primary">Again in the same dungeon</button><button id="again-new">Again in a new dungeon</button></div>`;
+    // The results take the live table's place at the top of the page, and the page goes there.
     box.hidden = false;
+    $('leaderboard').hidden = true;
+    if (currentScreen === 'dungeon') window.scrollTo({ top: 0, behavior: 'smooth' });
     $('again').addEventListener('click', () => again(seedText));
     $('again-new').addEventListener('click', () => again(''));
 }
 
-/** How a run ended, for the results table: a program error is only named (its robot's summary below quotes it). */
+/** How a run ended, for the results table: a program error is only named (its robot's summary, under its map, quotes it). */
 function endedBrief(r: Runner): string {
     const e = r.expedition, line = /\bline (\d+)\b/.exec(e.lastFailure);
     if (e.ended!.reason === 'halted') return `Stopped on Depth ${e.depth}: a program error${line ? ` on line ${line[1]}` : ''}, every turn (see its summary)`;
